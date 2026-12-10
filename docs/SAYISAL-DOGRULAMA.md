@@ -69,6 +69,19 @@ neredeyse rank eksiktir ve birçok paket bu veride bir terimi düşürür. Motor
 seti çözüyor; Filip testi, motorun bir gün çözemezse sessizce yanlış sonuç
 vermek yerine açık hata döndürmesini de güvence altına alır.
 
+## Kontrol grafiği sabitleri
+
+d2(n) ve d3(n), açıklık dağılımının integrallerinden sayısal olarak hesaplanıp
+`crates/engine/src/spc/d2_d3_table.in` dosyasına yazıldı (n = 2-50; betik:
+`docs/scripts/d2_d3.py`). Testler n = 2 ve 3 için kesin değerlerle (2/√π, 3/√π,
+√(2 − 4/π)) en az 9 basamak, n = 2-25 için yayımlanmış 3 basamaklı tablolarla
+tam uyumu denetler. c4(n) kapalı formülle (gamma fonksiyonu) hesaplanır.
+
+Kontrol grafiği ve yeterlilik hesaplarının testleri elle çözülmüş örneklere ve
+yayımlanmış A2, A3, D4, B4 sabitlerine dayanır. Montgomery ve AIAG el
+kitaplarındaki çözümlü örneklerle karşılaştırma uzman incelemesiyle
+eklenecek.
+
 ## Diğer referanslar
 
 - **Normal dağılım:** Φ ve Φ⁻¹ değerleri 50 basamak duyarlıkla (mpmath)
@@ -90,3 +103,11 @@ Birden çok tanımı olan istatistiklerde seçilen tanım burada kayıtlıdır.
 | Basıklık | Düzeltilmiş fazlalık G2 = n(n+1) / ((n−1)(n−2)(n−3)) · Σ z⁴ − 3(n−1)² / ((n−2)(n−3)) |
 | Öz ilişki (gecikme 1) | Σ (xₜ − x̄)(xₜ₊₁ − x̄) / Σ (xₜ − x̄)² |
 | Sabitsiz modelde R² | Merkezlenmemiş: 1 − KT_hata / Σ y² |
+| Kontrol sınırları | Merkez ± 3σ; alt grup ortalamasında σ/√nᵢ, alt grup büyüklüğüne göre noktadan noktaya değişir. Açıklık ve std sapma grafiklerinde alt sınır sıfırın altına düşerse sınır yoktur. |
+| I-MR σ | Ortalama hareketli açıklık (uzunluk 2) / d2(2) |
+| Xbar-R σ | Ortalama(Rᵢ / d2(nᵢ)), tek gözlemli alt gruplar hariç |
+| Xbar-S σ | Ortalama(sᵢ / c4(nᵢ)), tek gözlemli alt gruplar hariç |
+| Yeterlilikte alt grup içi σ | Alt grup büyüklüğü 1 ise MR̄ / d2(2); aksi halde birleştirilmiş std sapma / c4(Σ(nᵢ−1)+1) |
+| Yeterlilikte genel σ | Tüm verinin örneklem std sapması (payda n − 1), c4 düzeltmesi yok |
+| Cpm | (ÜŞS − AŞS) / (6·√(Σ(x − T)² / (n − 1))) |
+| Özel neden testleri | Nelson (1984) varsayılanları: 1) 1 nokta > 3σ, 2) 9 nokta aynı tarafta, 3) 6 nokta sürekli artan/azalan, 4) 14 nokta sırayla aşağı-yukarı, 5) 3'ün 2'si aynı tarafta > 2σ, 6) 5'in 4'ü aynı tarafta > 1σ, 7) 15 nokta 1σ içinde, 8) 8 nokta 1σ dışında. Pencereyi tamamlayan son nokta işaretlenir; 5 ve 6'da son nokta da bölge dışında olmalıdır. Dağılım grafiklerinde (MR, R, S) yalnızca test 1 uygulanır. Eksik nokta pencereyi böler. |

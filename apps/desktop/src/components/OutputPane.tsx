@@ -1,4 +1,6 @@
-import type { AnalysisRecord, RegressionResult, Summary } from "../engine/types";
+import type { AnalysisRecord, AnalysisSpec, RegressionResult, Summary } from "../engine/types";
+import { CapabilityView } from "./CapabilityView";
+import { ControlChartView } from "./ControlChartView";
 import { type MessageKey, useI18n } from "../i18n";
 import { formatNumber } from "../lib/numbers";
 
@@ -7,7 +9,30 @@ export interface OutputEntry {
   error?: string;
   /** Sütun kimliğinden ada; regresyon terim adları için. */
   names: Record<string, string>;
+  /** Analiz çalıştığı andaki çalışma sayfasının parmak izi. */
+  dataKey: string;
 }
+
+/** Sonucun kullandığı gözlem sayısı (başlıkta gösterilir). */
+function observations(r: AnalysisRecord): number | null {
+  switch (r.output.kind) {
+    case "descriptive":
+      return null; // her sütunun N'i tabloda
+    case "regression":
+      return r.output.result.n;
+    case "capability":
+      return r.output.result.n;
+    case "control_chart":
+      return r.output.result.location.points.reduce((a, p) => a + p.size, 0);
+  }
+}
+
+const TITLES: Record<AnalysisRecord["output"]["kind"], MessageKey> = {
+  descriptive: "desc.title",
+  regression: "reg.title",
+  control_chart: "chart.title",
+  capability: "cap.title",
+};
 
 const SUMMARY_ROWS: [MessageKey, keyof Summary][] = [
   ["desc.n", "n"],
@@ -151,7 +176,13 @@ function RegressionView({ result, terms, response }: { result: RegressionResult;
   );
 }
 
-export function OutputPane({ entries }: { entries: OutputEntry[] }) {
+interface PaneProps {
+  entries: OutputEntry[];
+  currentDataKey: string;
+  onRerun: (spec: AnalysisSpec) => void;
+}
+
+export function OutputPane({ entries, currentDataKey, onRerun }: PaneProps) {
   const { t, locale } = useI18n();
   if (entries.length === 0) return <p className="muted">{t("output.empty")}</p>;
   return (
@@ -166,12 +197,20 @@ export function OutputPane({ entries }: { entries: OutputEntry[] }) {
         }
         const r = e.record!;
         const when = new Date(r.created_at).toLocaleString(locale);
+        const n = observations(r);
+        const stale = e.dataKey !== currentDataKey;
         return (
-          <section key={r.id} className="output-entry">
+          <section key={r.id} className={stale ? "output-entry stale" : "output-entry"}>
             <header>
-              <h3>{r.output.kind === "descriptive" ? t("desc.title") : t("reg.title")}</h3>
+              <h3>{t(TITLES[r.output.kind])}</h3>
+              {n !== null && <span className="badge">{t("output.n", { n })}</span>}
               <time>{when}</time>
             </header>
+            {stale && (
+              <p className="stale-note">
+                {t("output.stale")} <button onClick={() => onRerun(r.spec)}>{t("output.rerun")}</button>
+              </p>
+            )}
             {r.output.kind === "descriptive" && <DescriptiveTable columns={r.output.columns} />}
             {r.output.kind === "regression" && r.spec.kind === "regression" && (
               <RegressionView
@@ -180,6 +219,8 @@ export function OutputPane({ entries }: { entries: OutputEntry[] }) {
                 terms={r.spec.predictors.map((p) => e.names[p] ?? p)}
               />
             )}
+            {r.output.kind === "control_chart" && <ControlChartView result={r.output.result} />}
+            {r.output.kind === "capability" && <CapabilityView result={r.output.result} />}
           </section>
         );
       })}

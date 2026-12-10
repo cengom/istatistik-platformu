@@ -84,3 +84,31 @@ table.result thead th { color: var(--muted); font-weight: 500; }
 .dialog .field { display: flex; flex-direction: column; gap: 4px; }
 .dialog select { font: inherit; padding: 4px; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+
+.menubar select.samples { font: inherit; background: transparent; color: #fff; border: 1px solid rgba(255,255,255,0.25); border-radius: 6px; padding: 3px 6px; }
+.menubar select.samples option { color: var(--ink); }
+.sample-note { margin: 0 0 6px; font-size: 12px; background: #fff4ec; border: 1px solid #f3c9ab; border-radius: 6px; padding: 4px 8px; }
+.output-entry .badge { font-size: 12px; background: #efede8; border-radius: 10px; padding: 1px 8px; color: var(--muted); }
+.output-entry.stale { opacity: 0.6; border-left-color: var(--muted); }
+.stale-note { font-size: 12px; color: var(--muted); margin: 4px 0; }
+.stale-note button { font-size: 12px; padding: 1px 8px; margin-left: 6px; }
+.dialog .field-row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; margin: 8px 0; }
+.dialog .field-row .field { flex: 1; min-width: 110px; }
+.dialog input:not([type]), .dialog input.small { font: inherit; padding: 4px 6px; border: 1px solid var(--line); border-radius: 4px; }
+.dialog input.small { width: 56px; }
+.dialog .field { margin-bottom: 8px; }
+figure.chart { margin: 8px 0; }
+figure.chart figcaption { font-size: 12px; color: var(--muted); }
+figure.chart svg { width: 100%; max-width: 900px; height: auto; }
+.chart .axis { stroke: var(--line); }
+.chart .tick, .chart .chart-label { font-size: 10px; fill: var(--muted); }
+.chart .limit { stroke: #b42318; stroke-width: 1; fill: none; stroke-dasharray: 4 3; }
+.chart .center { stroke: #2f7a4b; stroke-width: 1; fill: none; }
+.chart .series { stroke: #1f2a44; stroke-width: 1.2; fill: none; }
+.chart .point { fill: #1f2a44; }
+.chart .point.fail { fill: #b42318; }
+.chart .fail-label { font-size: 10px; fill: #b42318; font-weight: 600; }
+.failures { margin: 4px 0; padding-left: 18px; font-size: 13px; }
+.failures li.muted { list-style: none; margin-left: -18px; }
+.side-by-side { display: flex; gap: 28px; flex-wrap: wrap; }
+table.result tr.key th, table.result tr.key td { font-weight: 700; }

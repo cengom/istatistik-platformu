@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
 import { AnalysisDialog, type DialogKind } from "./components/AnalysisDialog";
 import { OutputPane, type OutputEntry } from "./components/OutputPane";
+import { QualityDialog, type QualityKind } from "./components/QualityDialog";
+import { SAMPLES, sampleSheet } from "./samples";
 import { WorksheetGrid } from "./components/WorksheetGrid";
 import { putWorksheet, runAnalysis } from "./engine/api";
 import type { AnalysisSpec, CommandError } from "./engine/types";
@@ -25,19 +27,30 @@ export default function App() {
 
   const [sheet, setSheet] = useState<SheetState>(() => emptySheet(6, 40, t("sheet.columnDefault")));
   const [dialog, setDialog] = useState<DialogKind | null>(null);
+  const [quality, setQuality] = useState<QualityKind | null>(null);
   const [entries, setEntries] = useState<OutputEntry[]>([]);
+  const [note, setNote] = useState<string | null>(null);
   const worksheet = useMemo(() => toWorksheet(sheet), [sheet]);
+  const dataKey = useMemo(() => JSON.stringify(worksheet), [worksheet]);
 
   const run = async (spec: AnalysisSpec) => {
     setDialog(null);
+    setQuality(null);
     const names = Object.fromEntries(worksheet.columns.map((c) => [c.id, c.name]));
     try {
       await putWorksheet(worksheet);
       const record = await runAnalysis(spec);
-      setEntries((es) => [{ record, names }, ...es]);
+      setEntries((es) => [{ record, names, dataKey }, ...es]);
     } catch (e) {
-      setEntries((es) => [{ error: describeError(e, t), names }, ...es]);
+      setEntries((es) => [{ error: describeError(e, t), names, dataKey }, ...es]);
     }
+  };
+
+  const loadSample = (id: string) => {
+    const sample = SAMPLES.find((s) => s.id === id);
+    if (!sample) return;
+    setSheet(sampleSheet(sample, i18n.locale));
+    setNote(sample.note[lang]);
   };
 
   const addColumn = () =>
@@ -67,7 +80,18 @@ export default function App() {
             <span className="menu-label">{t("menu.stats")}</span>
             <button onClick={() => setDialog("descriptive")}>{t("menu.descriptive")}</button>
             <button onClick={() => setDialog("regression")}>{t("menu.regression")}</button>
+            <span className="menu-label">{t("menu.quality")}</span>
+            <button onClick={() => setQuality("control_chart")}>{t("menu.controlChart")}</button>
+            <button onClick={() => setQuality("capability")}>{t("menu.capability")}</button>
           </div>
+          <select className="samples" value="" onChange={(e) => loadSample(e.target.value)} aria-label={t("menu.samples")}>
+            <option value="">{t("menu.samples")}</option>
+            {SAMPLES.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.title[lang]}
+              </option>
+            ))}
+          </select>
           <button className="lang" onClick={() => setLang(lang === "tr" ? "en" : "tr")}>
             {t("menu.language")}
           </button>
@@ -75,7 +99,7 @@ export default function App() {
         <main className="panes">
           <section className="pane output-pane">
             <h2>{t("output.title")}</h2>
-            <OutputPane entries={entries} />
+            <OutputPane entries={entries} currentDataKey={dataKey} onRerun={run} />
           </section>
           <section className="pane sheet-pane">
             <div className="pane-header">
@@ -83,10 +107,13 @@ export default function App() {
               <button onClick={addColumn}>{t("sheet.addColumn")}</button>
               <button onClick={addRows}>{t("sheet.addRows")}</button>
             </div>
-            <p className="muted hint">{t("sheet.hint")}</p>
+            {note ? <p className="sample-note">{note}</p> : <p className="muted hint">{t("sheet.hint")}</p>}
             <WorksheetGrid sheet={sheet} onChange={setSheet} />
           </section>
         </main>
+        {quality && (
+          <QualityDialog kind={quality} worksheet={worksheet} onRun={run} onClose={() => setQuality(null)} />
+        )}
         {dialog && (
           <AnalysisDialog kind={dialog} worksheet={worksheet} onRun={run} onClose={() => setDialog(null)} />
         )}
