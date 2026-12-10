@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { AnalysisSpec, ChartType, SubgroupSpec, Worksheet } from "../engine/types";
 import { useI18n } from "../i18n";
 import { parseCell } from "../lib/numbers";
+import { VariablePicker } from "./VariablePicker";
 
 export type QualityKind = "control_chart" | "capability";
 
@@ -18,7 +19,8 @@ const num = (s: string) => parseCell(s);
 export function QualityDialog({ kind, worksheet, onRun, onClose }: Props) {
   const { t } = useI18n();
   const numeric = worksheet.columns.filter((c) => c.data.type === "numeric");
-  const [column, setColumn] = useState(numeric[numeric.length - 1]?.id ?? "");
+  const [picked, setPicked] = useState<string[]>([]);
+  const column = picked[0] ?? "";
   const [chart, setChart] = useState<ChartType>("i_mr");
   const [by, setBy] = useState<"size" | "column">("size");
   const [size, setSize] = useState("1");
@@ -83,16 +85,7 @@ export function QualityDialog({ kind, worksheet, onRun, onClose }: Props) {
                 </select>
               </label>
             )}
-            <label className="field">
-              <span>{t("dialog.column")}</span>
-              <select value={column} onChange={(e) => setColumn(e.target.value)}>
-                {numeric.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <VariablePicker columns={numeric} selected={picked} onChange={setPicked} label={t("dialog.column")} single />
             {!(kind === "control_chart" && chart === "i_mr") && (
               <div className="field-row">
                 <label className="check">

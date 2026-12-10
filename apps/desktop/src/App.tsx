@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { AnalysisDialog, type DialogKind } from "./components/AnalysisDialog";
+import { MenuButton } from "./components/MenuButton";
 import { OutputPane, type OutputEntry } from "./components/OutputPane";
 import { QualityDialog, type QualityKind } from "./components/QualityDialog";
 import { SAMPLES, sampleSheet } from "./samples";
@@ -77,12 +78,20 @@ export default function App() {
             {t("app.title")} <small>({t("app.workingName")})</small>
           </span>
           <div className="menu">
-            <span className="menu-label">{t("menu.stats")}</span>
-            <button onClick={() => setDialog("descriptive")}>{t("menu.descriptive")}</button>
-            <button onClick={() => setDialog("regression")}>{t("menu.regression")}</button>
-            <span className="menu-label">{t("menu.quality")}</span>
-            <button onClick={() => setQuality("control_chart")}>{t("menu.controlChart")}</button>
-            <button onClick={() => setQuality("capability")}>{t("menu.capability")}</button>
+            <MenuButton
+              label={t("menu.stats")}
+              items={[
+                { label: t("menu.descriptive"), onSelect: () => setDialog("descriptive") },
+                { label: t("menu.regression"), onSelect: () => setDialog("regression") },
+              ]}
+            />
+            <MenuButton
+              label={t("menu.quality")}
+              items={[
+                { label: t("menu.controlChart"), onSelect: () => setQuality("control_chart") },
+                { label: t("menu.capability"), onSelect: () => setQuality("capability") },
+              ]}
+            />
           </div>
           <select className="samples" value="" onChange={(e) => loadSample(e.target.value)} aria-label={t("menu.samples")}>
             <option value="">{t("menu.samples")}</option>

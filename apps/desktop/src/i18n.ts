@@ -130,6 +130,11 @@ const tr = {
   "cap.below": "< AŞS",
   "cap.above": "> ÜŞS",
   "cap.total": "Toplam",
+  "picker.available": "Sütunlar",
+  "picker.add": "Seç",
+  "picker.remove": "Çıkar",
+  "picker.addAll": "Tümü",
+  "picker.hint": "Sütunu çift tıklayarak ya da seçip ortadaki düğmeyle taşıyabilirsiniz. Birden çok seçim için ⌘ tuşunu basılı tutun.",
 };
 
 export type MessageKey = keyof typeof tr;
@@ -261,6 +266,11 @@ const en: Record<MessageKey, string> = {
   "cap.below": "< LSL",
   "cap.above": "> USL",
   "cap.total": "Total",
+  "picker.available": "Columns",
+  "picker.add": "Select",
+  "picker.remove": "Remove",
+  "picker.addAll": "All",
+  "picker.hint": "Double-click a column or use the buttons in the middle. Hold ⌘ to select several.",
 };
 
 export type Lang = "tr" | "en";
