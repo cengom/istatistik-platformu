@@ -43,7 +43,7 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
 .menubar button { background: transparent; color: #fff; border-color: rgba(255,255,255,0.25); }
 .menubar .lang { margin-left: auto; }
 
-.panes { flex: 1; display: grid; grid-template-rows: 2fr 3fr; gap: 8px; padding: 8px; min-height: 0; }
+.panes { flex: 1; display: grid; gap: 0; padding: 8px; min-height: 0; }
 .pane { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; overflow: auto; min-height: 0; display: flex; flex-direction: column; }
 .pane h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 4px 0 8px; }
 .pane-header { display: flex; align-items: center; gap: 8px; }
@@ -135,3 +135,13 @@ table.result tr.key th, table.result tr.key td { font-weight: 700; }
 .picker-buttons button { min-width: 76px; }
 .dialog .hint { margin: 4px 0 0; }
 .picker-list.single { height: 40px; }
+
+/* Bölmeler */
+.pane-body { overflow: auto; flex: 1; min-height: 0; }
+.output-pane { overflow: hidden; }
+.splitter { height: 6px; cursor: row-resize; margin: 1px 0; border-radius: 3px; }
+.splitter:hover, .splitter:active { background: #e9d3c3; }
+.pane-header button { font-size: 12px; padding: 2px 8px; }
+.output-entry header .spacer { flex: 1; }
+.output-entry header button.copy, figure.chart figcaption button.copy { font-size: 12px; padding: 1px 8px; }
+figure.chart figcaption { display: flex; align-items: center; gap: 10px; }

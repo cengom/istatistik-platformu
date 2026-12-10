@@ -135,6 +135,13 @@ const tr = {
   "picker.remove": "Çıkar",
   "picker.addAll": "Tümü",
   "picker.hint": "Sütunu çift tıklayarak ya da seçip ortadaki düğmeyle taşıyabilirsiniz. Birden çok seçim için ⌘ tuşunu basılı tutun.",
+  "output.copy": "Kopyala",
+  "output.copyChart": "Grafiği kopyala",
+  "output.copied": "Kopyalandı ✓",
+  "output.copyFailed": "Kopyalanamadı",
+  "output.clear": "Çıktıyı temizle",
+  "pane.maximize": "Büyüt",
+  "pane.restore": "Eski boyut",
 };
 
 export type MessageKey = keyof typeof tr;
@@ -271,6 +278,13 @@ const en: Record<MessageKey, string> = {
   "picker.remove": "Remove",
   "picker.addAll": "All",
   "picker.hint": "Double-click a column or use the buttons in the middle. Hold ⌘ to select several.",
+  "output.copy": "Copy",
+  "output.copyChart": "Copy chart",
+  "output.copied": "Copied ✓",
+  "output.copyFailed": "Copy failed",
+  "output.clear": "Clear output",
+  "pane.maximize": "Maximize",
+  "pane.restore": "Restore",
 };
 
 export type Lang = "tr" | "en";

@@ -1,3 +1,4 @@
+import { useRef, type ReactNode } from "react";
 import type { ChartSeries, ControlChartResult } from "../engine/types";
 import { type MessageKey, useI18n } from "../i18n";
 import { formatNumber } from "../lib/numbers";
@@ -7,8 +8,11 @@ const H = 200;
 const PAD = { l: 56, r: 92, t: 12, b: 24 };
 
 /** Motorun hesapladığı noktaları ve sınırları çizer; hiçbir hesap yapmaz. */
-function SeriesPlot({ series }: { series: ChartSeries }) {
+type CopyFactory = (svg: () => SVGSVGElement) => ReactNode;
+
+function SeriesPlot({ series, copyButton }: { series: ChartSeries; copyButton?: CopyFactory }) {
   const { t, locale } = useI18n();
+  const svgRef = useRef<SVGSVGElement>(null);
   const pts = series.points;
   const vals = pts.flatMap((p) => [p.value, p.ucl, p.lcl, p.center]).filter((v): v is number => v !== null);
   let lo = Math.min(...vals);
@@ -46,28 +50,32 @@ function SeriesPlot({ series }: { series: ChartSeries }) {
   const last = pts[pts.length - 1];
   const label = (v: number | null, name: string) =>
     v === null ? null : (
-      <text x={W - PAD.r + 6} y={y(v) + 4} className="chart-label">
+      <text x={W - PAD.r + 6} y={y(v) + 4} fontSize={10} fill="#6b7280" fontFamily="-apple-system, Segoe UI, sans-serif">
         {name} = {formatNumber(v, locale, 5)}
       </text>
     );
 
   return (
     <figure className="chart">
-      <figcaption>{t(`chart.${series.kind}` as MessageKey)}</figcaption>
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t(`chart.${series.kind}` as MessageKey)}>
-        <line x1={PAD.l} x2={PAD.l} y1={PAD.t} y2={H - PAD.b} className="axis" />
+      <figcaption>
+        {t(`chart.${series.kind}` as MessageKey)}
+        {copyButton && copyButton(() => svgRef.current!)}
+      </figcaption>
+      <svg ref={svgRef} xmlns="http://www.w3.org/2000/svg" width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t(`chart.${series.kind}` as MessageKey)}>
+        <rect width={W} height={H} fill="#ffffff" />
+        <line x1={PAD.l} x2={PAD.l} y1={PAD.t} y2={H - PAD.b} stroke="#e2dfd8" />
         {[lo + pad, (lo + hi) / 2, hi - pad].map((v) => (
-          <text key={v} x={PAD.l - 6} y={y(v) + 4} className="tick" textAnchor="end">
+          <text key={v} x={PAD.l - 6} y={y(v) + 4} fontSize={10} fill="#6b7280" fontFamily="-apple-system, Segoe UI, sans-serif" textAnchor="end">
             {formatNumber(v, locale, 4)}
           </text>
         ))}
-        <path d={stepLine((i) => pts[i].ucl)} className="limit" />
-        <path d={stepLine((i) => pts[i].lcl)} className="limit" />
-        <path d={stepLine((i) => pts[i].center)} className="center" />
-        <path d={line} className="series" />
+        <path d={stepLine((i) => pts[i].ucl)} stroke="#b42318" strokeWidth={1} fill="none" strokeDasharray="4 3" />
+        <path d={stepLine((i) => pts[i].lcl)} stroke="#b42318" strokeWidth={1} fill="none" strokeDasharray="4 3" />
+        <path d={stepLine((i) => pts[i].center)} stroke="#2f7a4b" strokeWidth={1} fill="none" />
+        <path d={line} stroke="#1f2a44" strokeWidth={1.2} fill="none" />
         {pts.map((p, i) =>
           p.value === null ? null : (
-            <circle key={i} cx={x(i)} cy={y(p.value)} r={p.failed_tests.length ? 4 : 2.5} className={p.failed_tests.length ? "point fail" : "point"}>
+            <circle key={i} cx={x(i)} cy={y(p.value)} r={p.failed_tests.length ? 4 : 2.5} fill={p.failed_tests.length ? "#b42318" : "#1f2a44"}>
               <title>
                 {i + 1}: {formatNumber(p.value, locale)}
                 {p.failed_tests.length ? ` (test ${p.failed_tests.join(", ")})` : ""}
@@ -77,13 +85,13 @@ function SeriesPlot({ series }: { series: ChartSeries }) {
         )}
         {pts.map((p, i) =>
           p.failed_tests.length && p.value !== null ? (
-            <text key={`f${i}`} x={x(i)} y={y(p.value) - 7} className="fail-label" textAnchor="middle">
+            <text key={`f${i}`} x={x(i)} y={y(p.value) - 7} fontSize={10} fontWeight={600} fill="#b42318" fontFamily="-apple-system, Segoe UI, sans-serif" textAnchor="middle">
               {p.failed_tests[0]}
             </text>
           ) : null,
         )}
         {[0, Math.floor((pts.length - 1) / 2), pts.length - 1].map((i) => (
-          <text key={`x${i}`} x={x(i)} y={H - 6} className="tick" textAnchor="middle">
+          <text key={`x${i}`} x={x(i)} y={H - 6} fontSize={10} fill="#6b7280" fontFamily="-apple-system, Segoe UI, sans-serif" textAnchor="middle">
             {i + 1}
           </text>
         ))}
@@ -112,7 +120,7 @@ function Failures({ series }: { series: ChartSeries }) {
   );
 }
 
-export function ControlChartView({ result }: { result: ControlChartResult }) {
+export function ControlChartView({ result, copyButton }: { result: ControlChartResult; copyButton?: CopyFactory }) {
   const { t, locale } = useI18n();
   const anyFail = [result.location, result.dispersion].some((s) => s.points.some((p) => p.failed_tests.length));
   return (
@@ -122,8 +130,8 @@ export function ControlChartView({ result }: { result: ControlChartResult }) {
         {result.mean_given ? ` (${t("chart.given")})` : ""} · {t("chart.sigma")} = {formatNumber(result.sigma, locale)}
         {result.sigma_given ? ` (${t("chart.given")})` : ""}
       </p>
-      <SeriesPlot series={result.location} />
-      <SeriesPlot series={result.dispersion} />
+      <SeriesPlot series={result.location} copyButton={copyButton} />
+      <SeriesPlot series={result.dispersion} copyButton={copyButton} />
       <h4>{t("chart.failures")}</h4>
       {anyFail ? (
         <>

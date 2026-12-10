@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { AnalysisDialog, type DialogKind } from "./components/AnalysisDialog";
 import { MenuButton } from "./components/MenuButton";
 import { OutputPane, type OutputEntry } from "./components/OutputPane";
@@ -45,6 +45,29 @@ export default function App() {
     } catch (e) {
       setEntries((es) => [{ error: describeError(e, t), names, dataKey }, ...es]);
     }
+  };
+
+  // Bölme boyutları: çıktı bölmesinin yüksekliği oranı ve büyütülmüş bölme.
+  const [split, setSplit] = useState(0.45);
+  const [maxed, setMaxed] = useState<"output" | "sheet" | null>(null);
+  const panesRef = useRef<HTMLElement>(null);
+  const paneStyle =
+    maxed === null ? { gridTemplateRows: `${split}fr 6px ${1 - split}fr` } : { gridTemplateRows: "1fr" };
+  const startDrag = (e: React.MouseEvent) => {
+    e.preventDefault();
+    const rect = panesRef.current!.getBoundingClientRect();
+    const move = (ev: MouseEvent) => {
+      const f = (ev.clientY - rect.top) / rect.height;
+      setSplit(Math.min(0.85, Math.max(0.12, f)));
+    };
+    const up = () => {
+      window.removeEventListener("mousemove", move);
+      window.removeEventListener("mouseup", up);
+      document.body.style.cursor = "";
+    };
+    document.body.style.cursor = "row-resize";
+    window.addEventListener("mousemove", move);
+    window.addEventListener("mouseup", up);
   };
 
   const loadSample = (id: string) => {
@@ -105,20 +128,44 @@ export default function App() {
             {t("menu.language")}
           </button>
         </nav>
-        <main className="panes">
-          <section className="pane output-pane">
-            <h2>{t("output.title")}</h2>
-            <OutputPane entries={entries} currentDataKey={dataKey} onRerun={run} />
-          </section>
-          <section className="pane sheet-pane">
-            <div className="pane-header">
-              <h2>{t("sheet.title")}</h2>
-              <button onClick={addColumn}>{t("sheet.addColumn")}</button>
-              <button onClick={addRows}>{t("sheet.addRows")}</button>
-            </div>
-            {note ? <p className="sample-note">{note}</p> : <p className="muted hint">{t("sheet.hint")}</p>}
-            <WorksheetGrid sheet={sheet} onChange={setSheet} />
-          </section>
+        <main className="panes" ref={panesRef} style={paneStyle}>
+          {maxed !== "sheet" && (
+            <section className="pane output-pane">
+              <div className="pane-header">
+                <h2>{t("output.title")}</h2>
+                {entries.length > 0 && <button onClick={() => setEntries([])}>{t("output.clear")}</button>}
+                <button onClick={() => setMaxed(maxed === "output" ? null : "output")}>
+                  {maxed === "output" ? t("pane.restore") : t("pane.maximize")}
+                </button>
+              </div>
+              <div className="pane-body">
+                <OutputPane entries={entries} currentDataKey={dataKey} onRerun={run} />
+              </div>
+            </section>
+          )}
+          {maxed === null && (
+            <div
+              className="splitter"
+              role="separator"
+              aria-orientation="horizontal"
+              onMouseDown={startDrag}
+              onDoubleClick={() => setSplit(0.45)}
+            />
+          )}
+          {maxed !== "output" && (
+            <section className="pane sheet-pane">
+              <div className="pane-header">
+                <h2>{t("sheet.title")}</h2>
+                <button onClick={addColumn}>{t("sheet.addColumn")}</button>
+                <button onClick={addRows}>{t("sheet.addRows")}</button>
+                <button onClick={() => setMaxed(maxed === "sheet" ? null : "sheet")}>
+                  {maxed === "sheet" ? t("pane.restore") : t("pane.maximize")}
+                </button>
+              </div>
+              {note ? <p className="sample-note">{note}</p> : <p className="muted hint">{t("sheet.hint")}</p>}
+              <WorksheetGrid sheet={sheet} onChange={setSheet} />
+            </section>
+          )}
         </main>
         {quality && (
           <QualityDialog kind={quality} worksheet={worksheet} onRun={run} onClose={() => setQuality(null)} />

@@ -1,4 +1,6 @@
 import type { AnalysisRecord, AnalysisSpec, RegressionResult, Summary } from "../engine/types";
+import { useRef, useState } from "react";
+import { copySection, copySvgImage } from "../lib/clipboard";
 import { CapabilityView } from "./CapabilityView";
 import { ControlChartView } from "./ControlChartView";
 import { type MessageKey, useI18n } from "../i18n";
@@ -182,48 +184,75 @@ interface PaneProps {
   onRerun: (spec: AnalysisSpec) => void;
 }
 
-export function OutputPane({ entries, currentDataKey, onRerun }: PaneProps) {
+function CopyButton({ action, label }: { action: () => Promise<void>; label: string }) {
+  const { t } = useI18n();
+  const [state, setState] = useState<"idle" | "done" | "failed">("idle");
+  const run = async () => {
+    try {
+      await action();
+      setState("done");
+    } catch {
+      setState("failed");
+    }
+    setTimeout(() => setState("idle"), 1800);
+  };
+  return (
+    <button className="copy" onClick={run}>
+      {state === "done" ? t("output.copied") : state === "failed" ? t("output.copyFailed") : label}
+    </button>
+  );
+}
+
+function Entry({ e, stale, onRerun }: { e: OutputEntry; stale: boolean; onRerun: (spec: AnalysisSpec) => void }) {
   const { t, locale } = useI18n();
+  const ref = useRef<HTMLElement>(null);
+  const r = e.record!;
+  const when = new Date(r.created_at).toLocaleString(locale);
+  const n = observations(r);
+  return (
+    <section ref={ref} className={stale ? "output-entry stale" : "output-entry"}>
+      <header>
+        <h3>{t(TITLES[r.output.kind])}</h3>
+        {n !== null && <span className="badge">{t("output.n", { n })}</span>}
+        <time>{when}</time>
+        <span className="spacer" />
+        <CopyButton label={t("output.copy")} action={() => copySection(ref.current!)} />
+      </header>
+      {stale && (
+        <p className="stale-note" data-no-copy>
+          {t("output.stale")} <button onClick={() => onRerun(r.spec)}>{t("output.rerun")}</button>
+        </p>
+      )}
+      {r.output.kind === "descriptive" && <DescriptiveTable columns={r.output.columns} />}
+      {r.output.kind === "regression" && r.spec.kind === "regression" && (
+        <RegressionView
+          result={r.output.result}
+          response={e.names[r.spec.response] ?? r.spec.response}
+          terms={r.spec.predictors.map((p) => e.names[p] ?? p)}
+        />
+      )}
+      {r.output.kind === "control_chart" && (
+        <ControlChartView result={r.output.result} copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />} />
+      )}
+      {r.output.kind === "capability" && <CapabilityView result={r.output.result} />}
+    </section>
+  );
+}
+
+export function OutputPane({ entries, currentDataKey, onRerun }: PaneProps) {
+  const { t } = useI18n();
   if (entries.length === 0) return <p className="muted">{t("output.empty")}</p>;
   return (
     <div className="output-list">
-      {entries.map((e, i) => {
-        if (e.error) {
-          return (
-            <section key={i} className="output-entry error">
-              {e.error}
-            </section>
-          );
-        }
-        const r = e.record!;
-        const when = new Date(r.created_at).toLocaleString(locale);
-        const n = observations(r);
-        const stale = e.dataKey !== currentDataKey;
-        return (
-          <section key={r.id} className={stale ? "output-entry stale" : "output-entry"}>
-            <header>
-              <h3>{t(TITLES[r.output.kind])}</h3>
-              {n !== null && <span className="badge">{t("output.n", { n })}</span>}
-              <time>{when}</time>
-            </header>
-            {stale && (
-              <p className="stale-note">
-                {t("output.stale")} <button onClick={() => onRerun(r.spec)}>{t("output.rerun")}</button>
-              </p>
-            )}
-            {r.output.kind === "descriptive" && <DescriptiveTable columns={r.output.columns} />}
-            {r.output.kind === "regression" && r.spec.kind === "regression" && (
-              <RegressionView
-                result={r.output.result}
-                response={e.names[r.spec.response] ?? r.spec.response}
-                terms={r.spec.predictors.map((p) => e.names[p] ?? p)}
-              />
-            )}
-            {r.output.kind === "control_chart" && <ControlChartView result={r.output.result} />}
-            {r.output.kind === "capability" && <CapabilityView result={r.output.result} />}
+      {entries.map((e, i) =>
+        e.error ? (
+          <section key={i} className="output-entry error">
+            {e.error}
           </section>
-        );
-      })}
+        ) : (
+          <Entry key={e.record!.id} e={e} stale={e.dataKey !== currentDataKey} onRerun={onRerun} />
+        ),
+      )}
     </div>
   );
 }
