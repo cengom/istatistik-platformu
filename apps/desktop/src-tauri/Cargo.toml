@@ -1,0 +1,21 @@
+[package]
+name = "desktop"
+version = "0.1.0"
+description = "Masaüstü kabuğu (Tauri 2)"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+# `_lib` soneki Windows'ta bin ve lib adlarının çakışmasını önler.
+name = "desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde.workspace = true
+serde_json.workspace = true
+stat-engine = { path = "../../../crates/engine" }
