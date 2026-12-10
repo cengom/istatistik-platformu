@@ -1,0 +1,2 @@
+# NIST veri dosyaları olduğu gibi (CRLF dahil) saklanır.
+*.dat -text

@@ -1,0 +1,86 @@
+/* Kendi görsel dilimiz: koyu lacivert üst çubuk, sıcak gri yüzeyler, turuncu vurgu. */
+:root {
+  --ink: #1d2433;
+  --muted: #6b7280;
+  --surface: #f6f5f2;
+  --panel: #ffffff;
+  --line: #e2dfd8;
+  --accent: #d9622b;
+  --accent-ink: #ffffff;
+  --bar: #1f2a44;
+  --error: #b42318;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+  font-size: 14px;
+  color: var(--ink);
+  background: var(--surface);
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+button {
+  font: inherit;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  border-radius: 6px;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: 0.5; cursor: default; }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+
+.app { display: flex; flex-direction: column; height: 100vh; }
+
+.menubar {
+  display: flex; align-items: center; gap: 16px;
+  padding: 8px 14px; background: var(--bar); color: #fff;
+}
+.menubar .brand { font-weight: 600; }
+.menubar .brand small { font-weight: 400; opacity: 0.7; }
+.menubar .menu { display: flex; align-items: center; gap: 8px; }
+.menubar .menu-label { opacity: 0.7; margin-right: 4px; }
+.menubar button { background: transparent; color: #fff; border-color: rgba(255,255,255,0.25); }
+.menubar .lang { margin-left: auto; }
+
+.panes { flex: 1; display: grid; grid-template-rows: 2fr 3fr; gap: 8px; padding: 8px; min-height: 0; }
+.pane { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; overflow: auto; min-height: 0; display: flex; flex-direction: column; }
+.pane h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 4px 0 8px; }
+.pane-header { display: flex; align-items: center; gap: 8px; }
+.pane-header h2 { margin-right: auto; }
+.muted { color: var(--muted); }
+.hint { margin: 0 0 6px; font-size: 12px; }
+
+.grid-scroll { overflow: auto; flex: 1; border: 1px solid var(--line); }
+table.grid { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+table.grid th, table.grid td { border: 1px solid var(--line); padding: 0; }
+table.grid thead th { position: sticky; background: #efede8; z-index: 1; }
+table.grid thead tr:first-child th { top: 0; }
+table.grid thead tr:nth-child(2) th { top: 22px; }
+table.grid .col-letter { font-weight: 500; color: var(--muted); height: 22px; font-size: 12px; }
+table.grid .corner, table.grid .row-num { background: #efede8; color: var(--muted); font-weight: 400; min-width: 40px; text-align: right; padding: 0 6px; font-size: 12px; }
+table.grid input { border: none; width: 110px; padding: 3px 6px; font: inherit; background: transparent; text-align: right; }
+table.grid input.col-name { text-align: left; font-weight: 600; }
+table.grid input:focus { outline: 2px solid var(--accent); outline-offset: -2px; background: #fff; }
+
+.output-list { display: flex; flex-direction: column; gap: 12px; }
+.output-entry { border-left: 3px solid var(--accent); padding: 2px 0 6px 12px; }
+.output-entry.error { border-left-color: var(--error); color: var(--error); }
+.output-entry header { display: flex; align-items: baseline; gap: 12px; }
+.output-entry h3 { margin: 0; font-size: 15px; }
+.output-entry h4 { margin: 10px 0 4px; font-size: 13px; color: var(--muted); }
+.output-entry time { color: var(--muted); font-size: 12px; }
+.equation { font-family: ui-monospace, Menlo, monospace; margin: 0; }
+table.result { border-collapse: collapse; font-variant-numeric: tabular-nums; margin-top: 4px; }
+table.result th, table.result td { padding: 3px 10px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+table.result tbody th { text-align: left; font-weight: 600; }
+table.result thead th { color: var(--muted); font-weight: 500; }
+
+.dialog-backdrop { position: fixed; inset: 0; background: rgba(15, 20, 30, 0.35); display: grid; place-items: center; }
+.dialog { background: var(--panel); border-radius: 10px; padding: 16px 20px; min-width: 360px; max-width: 480px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); }
+.dialog h2 { margin: 0 0 12px; font-size: 16px; }
+.dialog fieldset { border: 1px solid var(--line); border-radius: 6px; margin: 8px 0; max-height: 240px; overflow: auto; }
+.dialog .check { display: flex; align-items: center; gap: 6px; padding: 2px 0; }
+.dialog .field { display: flex; flex-direction: column; gap: 4px; }
+.dialog select { font: inherit; padding: 4px; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
