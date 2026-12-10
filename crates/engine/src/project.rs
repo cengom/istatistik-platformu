@@ -15,6 +15,10 @@ use crate::data::{ColumnId, Worksheet, WorksheetId};
 use crate::descriptive::{self, Summary};
 use crate::error::{StatError, StatResult};
 use crate::regression::{self, LinearModel, RegressionResult};
+use crate::spc::capability::{self, CapabilityResult, SpecLimits};
+use crate::spc::charts::{self, KnownParameters, SeriesKind, Subgrouping};
+use crate::spc::tests::TestSettings;
+use crate::spc::{ControlChartResult, SigmaMethod};
 
 /// Dosya biçimi sürümü. Biçim değiştiğinde artırılır ve okuma tarafında
 /// eski sürümden yeniye dönüştürme yazılır.
@@ -82,6 +86,47 @@ pub enum AnalysisSpec {
         predictors: Vec<ColumnId>,
         intercept: bool,
     },
+    ControlChart {
+        worksheet: WorksheetId,
+        column: ColumnId,
+        chart: ChartType,
+        subgroup: SubgroupSpec,
+        #[serde(default)]
+        known: KnownParameters,
+        #[serde(default)]
+        tests: TestSettings,
+    },
+    Capability {
+        worksheet: WorksheetId,
+        column: ColumnId,
+        subgroup: SubgroupSpec,
+        spec: SpecLimits,
+        #[serde(default = "default_within_method")]
+        within_method: SigmaMethod,
+    },
+}
+
+fn default_within_method() -> SigmaMethod {
+    SigmaMethod::Pooled
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ChartType {
+    /// Bireysel değerler ve hareketli açıklık.
+    IMr,
+    XbarR,
+    XbarS,
+}
+
+/// Alt grupların nasıl oluşturulacağı.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "by", rename_all = "snake_case")]
+pub enum SubgroupSpec {
+    /// Art arda `size` satır bir alt grup (1 = bireysel değerler).
+    Size { size: usize },
+    /// Bu sütundaki ardışık eşit değerler bir alt grup.
+    Column { column: ColumnId },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -96,6 +141,8 @@ pub struct ColumnSummary {
 pub enum AnalysisOutput {
     Descriptive { columns: Vec<ColumnSummary> },
     Regression { result: RegressionResult },
+    ControlChart { result: ControlChartResult },
+    Capability { result: CapabilityResult },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -146,6 +193,94 @@ impl AnalysisSpec {
                     result: regression::fit(&model)?,
                 })
             }
+            AnalysisSpec::ControlChart {
+                worksheet,
+                column,
+                chart,
+                subgroup,
+                known,
+                tests,
+            } => {
+                let ws = project.worksheet(worksheet)?;
+                let groups = subgroups(ws, column, subgroup)?;
+                let result = match chart {
+                    ChartType::IMr => {
+                        if groups.iter().any(|g| g.len() != 1) {
+                            return Err(StatError::InvalidArgument {
+                                name: "subgroup size must be 1".into(),
+                            });
+                        }
+                        let x: Vec<f64> = groups.into_iter().flatten().collect();
+                        charts::individuals_moving_range(&x, *known, tests)?
+                    }
+                    ChartType::XbarR => charts::xbar_chart(
+                        &groups,
+                        SeriesKind::Range,
+                        SigmaMethod::RBar,
+                        *known,
+                        tests,
+                    )?,
+                    ChartType::XbarS => charts::xbar_chart(
+                        &groups,
+                        SeriesKind::StdDev,
+                        SigmaMethod::SBar,
+                        *known,
+                        tests,
+                    )?,
+                };
+                Ok(AnalysisOutput::ControlChart { result })
+            }
+            AnalysisSpec::Capability {
+                worksheet,
+                column,
+                subgroup,
+                spec,
+                within_method,
+            } => {
+                let ws = project.worksheet(worksheet)?;
+                let groups = subgroups(ws, column, subgroup)?;
+                Ok(AnalysisOutput::Capability {
+                    result: capability::normal_capability(&groups, *spec, *within_method)?,
+                })
+            }
+        }
+    }
+}
+
+/// Bir sütunu alt gruplara böler; eksik değerler atılır, boş kalan alt
+/// gruplar çıkarılır.
+fn subgroups(ws: &Worksheet, column: &ColumnId, spec: &SubgroupSpec) -> StatResult<Vec<Vec<f64>>> {
+    let values = ws.column(column)?.as_numeric()?;
+    match spec {
+        SubgroupSpec::Size { size } => {
+            if *size == 0 {
+                return Err(StatError::InvalidArgument {
+                    name: "subgroup size".into(),
+                });
+            }
+            Ok(values
+                .chunks(*size)
+                .map(|c| c.iter().flatten().copied().collect::<Vec<f64>>())
+                .filter(|g| !g.is_empty())
+                .collect())
+        }
+        SubgroupSpec::Column { column: label_col } => {
+            let col = ws.column(label_col)?;
+            let labels: Vec<Option<String>> = match &col.data {
+                crate::data::ColumnData::Text(v) => v.clone(),
+                crate::data::ColumnData::Numeric(v) => {
+                    v.iter().map(|x| x.map(|x| x.to_string())).collect()
+                }
+                crate::data::ColumnData::Date(v) => {
+                    v.iter().map(|x| x.map(|x| x.to_string())).collect()
+                }
+            };
+            let (x, l): (Vec<f64>, Vec<String>) = values
+                .iter()
+                .zip(labels.iter())
+                .filter_map(|(v, l)| Some(((*v)?, l.clone()?)))
+                .unzip();
+            charts::split_subgroups(&x, &Subgrouping::Labels(&l))
         }
     }
 }
@@ -291,5 +426,90 @@ mod tests {
         let json = r#"{"format_version":1,"title":"x","created_at":"t","modified_at":"t","worksheets":[],"analyses":[]}"#;
         let p: Project = serde_json::from_str(json).unwrap();
         assert!(p.improvement.is_none());
+    }
+}
+
+#[cfg(test)]
+mod spc_spec_tests {
+    use super::*;
+    use crate::data::Column;
+
+    fn project_with(values: Vec<Option<f64>>, labels: Option<Vec<Option<String>>>) -> Project {
+        let mut p = Project::new("SPC", "t");
+        let mut ws = Worksheet::new("ws1", "Sayfa 1");
+        ws.columns.push(Column::numeric("x", "Çap", values));
+        if let Some(l) = labels {
+            ws.columns.push(Column::text("g", "Vardiya", l));
+        }
+        p.worksheets.push(ws);
+        p
+    }
+
+    #[test]
+    fn xbar_r_from_size_with_missing() {
+        let v = vec![
+            Some(1.0),
+            Some(2.0),
+            None,
+            Some(4.0),
+            Some(2.0),
+            Some(3.0),
+            Some(3.0),
+            Some(5.0),
+            Some(2.0),
+        ];
+        let p = project_with(v, None);
+        let spec = AnalysisSpec::ControlChart {
+            worksheet: WorksheetId("ws1".into()),
+            column: ColumnId("x".into()),
+            chart: ChartType::XbarR,
+            subgroup: SubgroupSpec::Size { size: 3 },
+            known: KnownParameters::default(),
+            tests: TestSettings::default(),
+        };
+        let AnalysisOutput::ControlChart { result } = spec.run(&p).unwrap() else {
+            panic!()
+        };
+        let sizes: Vec<usize> = result.location.points.iter().map(|p| p.size).collect();
+        assert_eq!(sizes, vec![2, 3, 3]);
+    }
+
+    #[test]
+    fn capability_by_label_column() {
+        let v = vec![Some(1.0), Some(2.0), Some(4.0), Some(5.0)];
+        let l = vec![
+            Some("A".to_string()),
+            Some("A".to_string()),
+            Some("B".to_string()),
+            Some("B".to_string()),
+        ];
+        let p = project_with(v, Some(l));
+        let spec = AnalysisSpec::Capability {
+            worksheet: WorksheetId("ws1".into()),
+            column: ColumnId("x".into()),
+            subgroup: SubgroupSpec::Column {
+                column: ColumnId("g".into()),
+            },
+            spec: SpecLimits {
+                lsl: Some(0.0),
+                usl: Some(6.0),
+                target: None,
+            },
+            within_method: SigmaMethod::Pooled,
+        };
+        let AnalysisOutput::Capability { result } = spec.run(&p).unwrap() else {
+            panic!()
+        };
+        assert_eq!(result.subgroup_count, 2);
+    }
+
+    #[test]
+    fn spec_json_defaults() {
+        let json = r#"{"kind":"control_chart","worksheet":"ws1","column":"x","chart":"i_mr","subgroup":{"by":"size","size":1}}"#;
+        let spec: AnalysisSpec = serde_json::from_str(json).unwrap();
+        let AnalysisSpec::ControlChart { tests, .. } = spec else {
+            panic!()
+        };
+        assert_eq!(tests.enabled.len(), 8);
     }
 }
