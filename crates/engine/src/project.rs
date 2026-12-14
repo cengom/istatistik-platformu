@@ -13,10 +13,12 @@ use serde::{Deserialize, Serialize};
 
 use crate::anova::{self, GageOptions, GageResult, OneWayResult};
 use crate::data::{ColumnId, Worksheet, WorksheetId};
+use crate::descriptive::Histogram;
 use crate::descriptive::{self, Summary};
 use crate::error::{StatError, StatResult};
 use crate::hypothesis::{self, Alternative, TestResult};
 use crate::regression::{self, LinearModel, RegressionResult};
+use crate::spc::attributes::{self, AttributeChart, AttributeChartResult};
 use crate::spc::capability::{self, CapabilityResult, SpecLimits};
 use crate::spc::charts::{self, KnownParameters, SeriesKind, Subgrouping};
 use crate::spc::tests::TestSettings;
@@ -106,6 +108,24 @@ pub enum AnalysisSpec {
         #[serde(default = "default_within_method")]
         within_method: SigmaMethod,
     },
+    /// Nitelik kontrol grafiği (P, NP, C, U).
+    AttributeChart {
+        worksheet: WorksheetId,
+        chart: AttributeChart,
+        /// Kusurlu (P, NP) ya da kusur (C, U) sayıları.
+        counts: ColumnId,
+        /// Örneklem büyüklüğü; C grafiğinde gerekmez.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        size: Option<SampleSize>,
+        #[serde(default = "attributes::attribute_test_defaults")]
+        tests: TestSettings,
+    },
+    Histogram {
+        worksheet: WorksheetId,
+        column: ColumnId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        bins: Option<usize>,
+    },
     /// Tek yönlü ANOVA; yanıt ve faktör (düzey etiketleri) ayrı sütunlarda.
     OneWayAnova {
         worksheet: WorksheetId,
@@ -193,6 +213,14 @@ pub enum ChartType {
     XbarS,
 }
 
+/// Nitelik grafiklerinde örneklem büyüklüğü.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "by", rename_all = "snake_case")]
+pub enum SampleSize {
+    Constant { size: f64 },
+    Column { column: ColumnId },
+}
+
 /// Alt grupların nasıl oluşturulacağı.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "by", rename_all = "snake_case")]
@@ -219,6 +247,8 @@ pub enum AnalysisOutput {
     Capability { result: Box<CapabilityResult> },
     HypothesisTest { result: TestResult },
     OneWayAnova { result: OneWayResult },
+    AttributeChart { result: AttributeChartResult },
+    Histogram { result: Histogram },
     GageRr { result: Box<GageResult> },
 }
 
@@ -322,6 +352,62 @@ impl AnalysisSpec {
                         *spec,
                         *within_method,
                     )?),
+                })
+            }
+            AnalysisSpec::AttributeChart {
+                worksheet,
+                chart,
+                counts,
+                size,
+                tests,
+            } => {
+                let ws = project.worksheet(worksheet)?;
+                let (c, n): (Vec<f64>, Option<Vec<f64>>) = match size {
+                    Some(SampleSize::Column { column }) => {
+                        let rows = ws.complete_rows(&[counts.clone(), column.clone()])?;
+                        let mut it = rows.into_iter();
+                        (it.next().unwrap_or_default(), it.next())
+                    }
+                    Some(SampleSize::Constant { size }) => {
+                        let c: Vec<f64> = ws
+                            .column(counts)?
+                            .as_numeric()?
+                            .iter()
+                            .flatten()
+                            .copied()
+                            .collect();
+                        let n = vec![*size; c.len()];
+                        (c, Some(n))
+                    }
+                    None => (
+                        ws.column(counts)?
+                            .as_numeric()?
+                            .iter()
+                            .flatten()
+                            .copied()
+                            .collect(),
+                        None,
+                    ),
+                };
+                Ok(AnalysisOutput::AttributeChart {
+                    result: attributes::attribute_chart(*chart, &c, n.as_deref(), tests)?,
+                })
+            }
+            AnalysisSpec::Histogram {
+                worksheet,
+                column,
+                bins,
+            } => {
+                let ws = project.worksheet(worksheet)?;
+                let x: Vec<f64> = ws
+                    .column(column)?
+                    .as_numeric()?
+                    .iter()
+                    .flatten()
+                    .copied()
+                    .collect();
+                Ok(AnalysisOutput::Histogram {
+                    result: descriptive::histogram(&x, *bins)?,
                 })
             }
             AnalysisSpec::OneWayAnova {
@@ -633,6 +719,26 @@ mod tests {
         )
         .unwrap();
         assert!(spec.run(&p).is_err());
+    }
+
+    #[test]
+    fn attribute_and_histogram_specs_run() {
+        let p = sample_project();
+        let spec: AnalysisSpec = serde_json::from_str(
+            r#"{"kind":"attribute_chart","worksheet":"ws1","chart":"p","counts":"x",
+                "size":{"by":"constant","size":10}}"#,
+        )
+        .unwrap();
+        let AnalysisOutput::AttributeChart { result } = spec.run(&p).unwrap() else {
+            panic!("wrong output kind");
+        };
+        assert!((result.center - 15.0 / 50.0).abs() < 1e-15);
+        let spec: AnalysisSpec =
+            serde_json::from_str(r#"{"kind":"histogram","worksheet":"ws1","column":"y"}"#).unwrap();
+        let AnalysisOutput::Histogram { result } = spec.run(&p).unwrap() else {
+            panic!("wrong output kind");
+        };
+        assert_eq!(result.n, 4);
     }
 
     #[test]

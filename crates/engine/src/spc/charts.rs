@@ -50,6 +50,14 @@ pub enum SeriesKind {
     Mean,
     Range,
     StdDev,
+    /// P grafiği: kusurlu oranı.
+    Proportion,
+    /// NP grafiği: kusurlu sayısı.
+    Defectives,
+    /// C grafiği: kusur sayısı.
+    Defects,
+    /// U grafiği: birim başına kusur.
+    DefectsPerUnit,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

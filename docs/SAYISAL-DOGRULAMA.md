@@ -98,6 +98,8 @@ eklenecek.
   kareler toplamları statsmodels `anova_lm` ile, F/p değerleri SciPy ile,
   varyans bileşenleri AIAG formülleriyle bağımsız olarak hesaplanan
   değerlerle karşılaştırılır (hem etkileşimli hem indirgenmiş model).
+- **Nitelik grafikleri:** Montgomery'nin çözümlü P (Örnek 7.1) ve C
+  (Örnek 7.3) grafiği örnekleri: merkez, sınırlar ve sınır dışı noktalar.
 - **Planlanan:** R ve SciPy ile rastgele üretilmiş binlerce veri setinde
   karşılaştırma; Montgomery ve AIAG el kitaplarındaki çözümlü örnekler
   (SPC, yeterlilik, MSA).
@@ -135,3 +137,5 @@ Birden çok tanımı olan istatistiklerde seçilen tanım burada kayıtlıdır.
 | Gage R&R (çaprazlı) | AIAG MSA 4. baskı ANOVA yöntemi; dengeli tasarım (her parça × operatör hücresinde aynı sayıda, en az 2 ölçüm) zorunlu. Tam modelde parça ve operatör F testleri etkileşim KO'suna, etkileşim hata KO'suna karşı. Etkileşimin p değeri 0,05'ten büyükse etkileşim hata terimine katılır ve bileşenler indirgenmiş modelden hesaplanır (isteğe bağlı olarak etkileşim her zaman tutulabilir). Negatif varyans bileşeni sıfır alınır |
 | Gage R&R çalışma varyasyonu | Varsayılan 6σ (isteğe bağlı 5,15σ). % çalışma var. = 100·σ_bileşen/σ_toplam; % tolerans = 100·k·σ_bileşen/tolerans |
 | Ayırt edilebilir kategori sayısı | ⌊1,41 · σ_parça/σ_GRR⌋, en az 1 (AIAG) |
+| P, NP, C, U grafikleri | Merkez ve sınırlar tüm veriden: p̄ = Σd/Σn, ū = Σc/Σn, c̄ = ortalama. Sınırlar ± 3σ, σ her noktanın örneklem büyüklüğüyle (P: √(p̄(1−p̄)/nᵢ), NP: √(nᵢp̄(1−p̄)), C: √c̄, U: √(ū/nᵢ)). Alt sınır sıfırın altına düşerse sınır yok; P'de üst sınır en çok 1. Varsayılan özel neden testleri 1–4 |
+| Histogram sınıfları | Sınıf sayısı Sturges (⌈log₂ n⌉ + 1); genişlik 1, 2, 2,5, 5 × 10ᵏ dizisinden yuvarlak bir sayıya büyütülür; sınıflar [a, b), en büyük değer son sınıfta. Normal eğri frekans ölçeğinde n · genişlik · φ, örneklem ortalaması ve std sapmasıyla |

@@ -1,5 +1,5 @@
 import { useRef, type ReactNode } from "react";
-import type { ChartSeries, ControlChartResult } from "../engine/types";
+import type { AttributeChartResult, ChartSeries, ControlChartResult } from "../engine/types";
 import { type MessageKey, useI18n } from "../i18n";
 import { formatNumber } from "../lib/numbers";
 
@@ -15,9 +15,13 @@ const CENTER_SYMBOL: Record<ChartSeries["kind"], string> = {
   moving_range: "MR̄",
   range: "R̄",
   std_dev: "s̄",
+  proportion: "p̄",
+  defectives: "np̄",
+  defects: "c̄",
+  defects_per_unit: "ū",
 };
 
-type CopyFactory = (svg: () => SVGSVGElement) => ReactNode;
+export type CopyFactory = (svg: () => SVGSVGElement) => ReactNode;
 
 function SeriesPlot({ series, copyButton }: { series: ChartSeries; copyButton?: CopyFactory }) {
   const { t, locale } = useI18n();
@@ -150,6 +154,26 @@ export function ControlChartView({ result, copyButton }: { result: ControlChartR
       ) : (
         <p>{t("chart.noFailures")}</p>
       )}
+    </>
+  );
+}
+
+export function AttributeChartView({ result, copyButton }: { result: AttributeChartResult; copyButton?: CopyFactory }) {
+  const { t, locale } = useI18n();
+  const s = result.series;
+  const varying = new Set(s.points.map((p) => p.size)).size > 1;
+  const anyFail = s.points.some((p) => p.failed_tests.length);
+  const sym = result.chart === "np" ? "p̄" : CENTER_SYMBOL[s.kind];
+  return (
+    <>
+      <p className="muted">
+        {sym} = {formatNumber(result.center, locale)} ·{" "}
+        {t("attr.totals", { count: formatNumber(result.total_count, locale), size: formatNumber(result.total_size, locale) })}
+        {varying ? ` · ${t("attr.varying")}` : ""}
+      </p>
+      <SeriesPlot series={s} copyButton={copyButton} />
+      <h4>{t("chart.failures")}</h4>
+      {anyFail ? <Failures series={s} /> : <p>{t("chart.noFailures")}</p>}
     </>
   );
 }

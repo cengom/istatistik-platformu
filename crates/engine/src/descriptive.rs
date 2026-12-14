@@ -202,6 +202,91 @@ pub fn summarize_complete(x: &[f64]) -> StatResult<Summary> {
     })
 }
 
+/// Histogram ve üstüne çizilecek normal eğri.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Histogram {
+    /// Sınıf sınırları (`counts.len() + 1` adet). Sınıflar [a, b) biçimindedir;
+    /// en büyük değer son sınıfa dahildir.
+    pub edges: Vec<f64>,
+    pub counts: Vec<usize>,
+    pub n: usize,
+    pub mean: f64,
+    pub std_dev: f64,
+    /// Normal eğri (x, beklenen frekans); frekans ölçeğinde: n · genişlik · φ.
+    pub normal_curve: Vec<(f64, f64)>,
+}
+
+/// 1, 2, 2,5, 5 × 10ᵏ dizisinden `w`'ye eşit ya da büyük ilk "yuvarlak" sayı.
+fn nice_width(w: f64) -> f64 {
+    let e = 10f64.powf(w.log10().floor());
+    for m in [1.0, 2.0, 2.5, 5.0, 10.0] {
+        if m * e >= w * (1.0 - 1e-12) {
+            return m * e;
+        }
+    }
+    10.0 * e
+}
+
+/// Histogram. `bins` verilmezse sınıf sayısı Sturges kuralıyla
+/// (⌈log₂ n⌉ + 1) seçilir ve genişlik yuvarlak bir sayıya büyütülür.
+pub fn histogram(x: &[f64], bins: Option<usize>) -> StatResult<Histogram> {
+    if x.len() < 2 {
+        return Err(StatError::NotEnoughData {
+            needed: 2,
+            got: x.len(),
+        });
+    }
+    let n = x.len();
+    let lo = x.iter().copied().fold(f64::INFINITY, f64::min);
+    let hi = x.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    let mean = mean(x)?;
+    let sd = std_dev(x)?;
+    let k = bins
+        .unwrap_or_else(|| (n as f64).log2().ceil() as usize + 1)
+        .max(1);
+    let (start, width, count) = if hi > lo {
+        let w = nice_width((hi - lo) / k as f64);
+        let start = (lo / w).floor() * w;
+        let count = (((hi - start) / w).floor() as usize + 1).max(1);
+        (start, w, count)
+    } else {
+        (lo - 0.5, 1.0, 1)
+    };
+    let edges: Vec<f64> = (0..=count).map(|i| start + i as f64 * width).collect();
+    let mut counts = vec![0usize; count];
+    for &v in x {
+        let i = (((v - start) / width).floor() as usize).min(count - 1);
+        counts[i] += 1;
+    }
+    let normal_curve = if sd > 0.0 {
+        let (a, b) = (
+            edges[0].min(mean - 3.5 * sd),
+            edges[count].max(mean + 3.5 * sd),
+        );
+        (0..=120)
+            .map(|i| {
+                let t = a + (b - a) * i as f64 / 120.0;
+                let z = (t - mean) / sd;
+                (
+                    t,
+                    n as f64 * width * (-0.5 * z * z).exp()
+                        / (sd * (2.0 * std::f64::consts::PI).sqrt()),
+                )
+            })
+            .collect()
+    } else {
+        vec![]
+    };
+    Ok(Histogram {
+        edges,
+        counts,
+        n,
+        mean,
+        std_dev: sd,
+        normal_curve,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -266,5 +351,29 @@ mod tests {
             summarize(&[None, None]),
             Err(StatError::NotEnoughData { .. })
         ));
+    }
+
+    #[test]
+    fn histogram_bins_and_counts() {
+        // n = 10 → Sturges 5 sınıf; açıklık 9 → genişlik 1,8 → yuvarlak 2.
+        let x = [1.0, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 10.0];
+        let h = histogram(&x, None).unwrap();
+        assert_eq!(h.edges, vec![0.0, 2.0, 4.0, 6.0, 8.0, 10.0, 12.0]);
+        assert_eq!(h.counts, vec![1, 3, 2, 2, 1, 1]);
+        assert_eq!(h.counts.iter().sum::<usize>(), 10);
+        // Normal eğrinin alanı ≈ n · genişlik (±3,5σ dışı ihmal edilebilir).
+        let area: f64 = h
+            .normal_curve
+            .windows(2)
+            .map(|w| (w[1].0 - w[0].0) * (w[0].1 + w[1].1) / 2.0)
+            .sum();
+        assert!((area / (10.0 * 2.0) - 1.0).abs() < 1e-3);
+    }
+
+    #[test]
+    fn histogram_constant_data() {
+        let h = histogram(&[3.0, 3.0, 3.0], None).unwrap();
+        assert_eq!(h.counts, vec![3]);
+        assert!(h.normal_curve.is_empty());
     }
 }

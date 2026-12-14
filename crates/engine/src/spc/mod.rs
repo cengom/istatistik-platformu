@@ -1,6 +1,7 @@
 //! İstatistiksel süreç kontrolü (SPC): kontrol grafikleri, özel neden testleri
-//! ve süreç yeterliliği.
+//! (değişken ve nitelik verisi) ve süreç yeterliliği.
 
+pub mod attributes;
 pub mod capability;
 pub mod charts;
 pub mod constants;

@@ -2,7 +2,7 @@
 // üretilen sentetik verilerdir; gerçek bir firmanın verisi değildir.
 
 import { type SheetState, newColumnId } from "../sheet";
-import { normalGenerator, round } from "./random";
+import { mulberry32, normalGenerator, round } from "./random";
 
 export interface SampleDataset {
   id: string;
@@ -118,6 +118,45 @@ export const SAMPLES: SampleDataset[] = [
           { name: "Parça", values: part },
           { name: "Operatör", values: op },
           { name: "Ölçüm", values: meas },
+        ],
+      };
+    },
+  },
+  {
+    id: "inspection",
+    title: { tr: "Son kontrol: kusurlu parça ve kusur sayıları (30 gün)", en: "Final inspection: defectives and defects (30 days)" },
+    note: {
+      tr: "Nitelik kontrol grafiği: P için Kusurlu ve örneklem sütunu Denetlenen; U için Yüzey kusuru ve Denetlenen; C için yalnız Yüzey kusuru. 21. günde süreç bozuluyor.",
+      en: "Attribute chart: P with Kusurlu and sample size column Denetlenen; U with Yüzey kusuru and Denetlenen; C with Yüzey kusuru alone. The process goes wrong on day 21.",
+    },
+    build: () => {
+      const u = mulberry32(5005);
+      const rnd = normalGenerator(5006);
+      const day: number[] = [];
+      const n: number[] = [];
+      const bad: number[] = [];
+      const defects: number[] = [];
+      for (let d = 1; d <= 30; d++) {
+        const size = Math.max(60, Math.round(rnd(100, 15)));
+        const p = d === 21 ? 0.16 : 0.04;
+        let k = 0;
+        for (let i = 0; i < size; i++) if (u() < p) k++;
+        // Poisson(λ) — Knuth yöntemi; λ birim başına 0,3 kusur (10 parça bir birim)
+        const lambda = (d === 21 ? 1.2 : 0.3) * (size / 10);
+        let c = 0;
+        for (let prod = u(); prod > Math.exp(-lambda); prod *= u()) c++;
+        day.push(d);
+        n.push(size);
+        bad.push(k);
+        defects.push(c);
+      }
+      return {
+        name: "Son kontrol",
+        columns: [
+          { name: "Gün", values: day },
+          { name: "Denetlenen", values: n },
+          { name: "Kusurlu", values: bad },
+          { name: "Yüzey kusuru", values: defects },
         ],
       };
     },

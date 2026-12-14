@@ -1,8 +1,10 @@
 import type { Bounds, CapabilityResult, Ppm } from "../engine/types";
 import { useI18n } from "../i18n";
 import { formatNumber } from "../lib/numbers";
+import type { CopyFactory } from "./ControlChartView";
+import { HistogramView } from "./HistogramView";
 
-export function CapabilityView({ result: r }: { result: CapabilityResult }) {
+export function CapabilityView({ result: r, copyButton }: { result: CapabilityResult; copyButton?: CopyFactory }) {
   const { t, locale } = useI18n();
   const f = (v: number | null) => formatNumber(v, locale, 4);
   const ppm = (p: Ppm) => [p.below_lsl, p.above_usl, p.total].map((v) => formatNumber(v, locale, 5));
@@ -16,6 +18,7 @@ export function CapabilityView({ result: r }: { result: CapabilityResult }) {
   ];
   return (
     <>
+      {r.histogram && <HistogramView result={r.histogram} spec={r.spec} copyButton={copyButton} title={t("cap.histogram")} />}
       <table className="result">
         <thead>
           <tr>

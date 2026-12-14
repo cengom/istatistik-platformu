@@ -3,7 +3,7 @@ import type { AnalysisSpec, Worksheet } from "../engine/types";
 import { useI18n } from "../i18n";
 import { VariablePicker } from "./VariablePicker";
 
-export type DialogKind = "descriptive" | "regression";
+export type DialogKind = "descriptive" | "regression" | "histogram";
 
 interface Props {
   kind: DialogKind;
@@ -19,11 +19,14 @@ export function AnalysisDialog({ kind, worksheet, onRun, onClose }: Props) {
   const [response, setResponse] = useState<string[]>([]);
   const [intercept, setIntercept] = useState(true);
 
-  const canRun = kind === "descriptive" ? selected.length > 0 : response.length === 1 && selected.length > 0;
+  const canRun =
+    kind === "regression" ? response.length === 1 && selected.length > 0 : kind === "histogram" ? selected.length === 1 : selected.length > 0;
 
   const run = () => {
     if (kind === "descriptive") {
       onRun({ kind, worksheet: worksheet.id, columns: selected });
+    } else if (kind === "histogram") {
+      onRun({ kind, worksheet: worksheet.id, column: selected[0] });
     } else {
       onRun({ kind, worksheet: worksheet.id, response: response[0], predictors: selected, intercept });
     }
@@ -32,11 +35,13 @@ export function AnalysisDialog({ kind, worksheet, onRun, onClose }: Props) {
   return (
     <div className="dialog-backdrop" role="dialog" aria-modal="true">
       <div className="dialog">
-        <h2>{kind === "descriptive" ? t("desc.title") : t("reg.title")}</h2>
+        <h2>{kind === "descriptive" ? t("desc.title") : kind === "histogram" ? t("hist.title") : t("reg.title")}</h2>
         {numeric.length === 0 ? (
           <p>{t("dialog.noNumeric")}</p>
         ) : kind === "descriptive" ? (
           <VariablePicker columns={numeric} selected={selected} onChange={setSelected} label={t("dialog.variables")} />
+        ) : kind === "histogram" ? (
+          <VariablePicker columns={numeric} selected={selected} onChange={setSelected} label={t("dialog.column")} single />
         ) : (
           <>
             <VariablePicker
