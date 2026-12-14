@@ -96,3 +96,27 @@ export function splitHeader(block: string[][]): { header: string[] | null; body:
   const restHasNumber = block.slice(1).some((r) => r.some((v) => typeof parseCell(v) === "number"));
   return firstIsText && restHasNumber ? { header: first, body: block.slice(1) } : { header: null, body: block };
 }
+
+/**
+ * Motorun çalışma sayfasını (ör. açılan proje dosyasından) arayüz durumuna
+ * çevirir. Sütun kimlikleri korunur, çünkü kayıtlı analizler onlara başvurur.
+ * Sayılar en kısa tam gösterimle yazılır (`String`), böylece tekrar
+ * okunduğunda aynı değer elde edilir; Türkçede ondalık ayırıcı virgüldür.
+ */
+export function fromWorksheet(ws: Worksheet, locale: string, minRows = 40): SheetState {
+  const comma = locale.startsWith("tr");
+  const num = (v: number) => (comma ? String(v).replace(".", ",") : String(v));
+  const rows = Math.max(minRows, ...ws.columns.map((c) => c.data.values.length + 5));
+  return {
+    id: ws.id,
+    name: ws.name,
+    rows,
+    columns: ws.columns.map((c) => {
+      const cells = (c.data.values as (number | string | null)[]).map((v) =>
+        v === null ? "" : typeof v === "number" ? num(v) : v,
+      );
+      while (cells.length < rows) cells.push("");
+      return { id: c.id, name: c.name, cells };
+    }),
+  };
+}

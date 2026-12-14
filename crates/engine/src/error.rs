@@ -21,6 +21,10 @@ pub enum StatError {
     ColumnNotFound { id: String },
     /// Sütun beklenen türde değil (ör. sayısal bekleniyordu).
     WrongColumnType { id: String, expected: String },
+    /// Proje dosyası bu sürümden daha yeni bir biçimde.
+    UnsupportedFormat { found: u32, supported: u32 },
+    /// Proje dosyası okunamadı (bozuk ya da proje dosyası değil).
+    InvalidFile { message: String },
 }
 
 impl fmt::Display for StatError {
@@ -43,6 +47,10 @@ impl fmt::Display for StatError {
             StatError::WrongColumnType { id, expected } => {
                 write!(f, "column {id} is not of type {expected}")
             }
+            StatError::UnsupportedFormat { found, supported } => {
+                write!(f, "file format {found} is newer than supported {supported}")
+            }
+            StatError::InvalidFile { message } => write!(f, "invalid project file: {message}"),
         }
     }
 }

@@ -8,11 +8,15 @@ import { OutputPane, type OutputEntry } from "./components/OutputPane";
 import { QualityDialog, type QualityKind } from "./components/QualityDialog";
 import { SAMPLES, sampleSheet } from "./samples";
 import { WorksheetGrid } from "./components/WorksheetGrid";
-import { putWorksheet, runAnalysis } from "./engine/api";
+import { clearAnalyses, newProject, openProject, putWorksheet, runAnalysis, saveProject } from "./engine/api";
 import type { AnalysisSpec, CommandError, HypothesisType } from "./engine/types";
 import { I18nContext, type Lang, type MessageKey, localeOf, makeTranslator, type Translate } from "./i18n";
-import { emptySheet, newColumnId, toWorksheet, type SheetState } from "./sheet";
+import { emptySheet, fromWorksheet, newColumnId, toWorksheet, type SheetState } from "./sheet";
 import "./App.css";
+
+/** Kısayol gösterimi: macOS'ta ⌘, diğerlerinde Ctrl. */
+const IS_MAC = typeof navigator !== "undefined" && /Mac/.test(navigator.platform);
+const shortcut = (key: string, shift = false) => (IS_MAC ? `${shift ? "⇧" : ""}⌘${key}` : `Ctrl+${shift ? "Shift+" : ""}${key}`);
 
 function describeError(e: unknown, t: Translate): string {
   const err = e as CommandError;
@@ -64,6 +68,90 @@ export default function App() {
   const worksheet = useMemo(() => toWorksheet(sheet), [sheet]);
   const dataKey = useMemo(() => JSON.stringify(worksheet), [worksheet]);
 
+  // Dosya durumu: kaydedilen andaki veri ve çıktı parmak izi ile karşılaştırılır.
+  const [fileName, setFileName] = useState<string | null>(null);
+  const contentKey = `${dataKey}|${entries.map((e) => e.record?.id ?? "x").join(",")}`;
+  const [savedKey, setSavedKey] = useState(contentKey);
+  const dirty = contentKey !== savedKey;
+  const [pending, setPending] = useState<null | (() => void)>(null);
+  const [flash, setFlash] = useState<string | null>(null);
+
+  const fileError = (e: unknown) => {
+    const message = describeError(e, t);
+    setEntries((es) => [{ error: t("file.error", { message }), names: {}, dataKey }, ...es]);
+  };
+
+  /** Kaydedilmemiş değişiklik varsa önce sorar. */
+  const guard = (action: () => void) => (dirty ? setPending(() => action) : action());
+
+  const save = async (saveAs: boolean): Promise<boolean> => {
+    try {
+      await putWorksheet(worksheet);
+      const name = await saveProject(saveAs);
+      if (!name) return false;
+      setFileName(name);
+      setSavedKey(contentKey);
+      setFlash(t("file.saved", { name }));
+      setTimeout(() => setFlash(null), 2500);
+      return true;
+    } catch (e) {
+      fileError(e);
+      return false;
+    }
+  };
+
+  const startNew = async () => {
+    try {
+      await newProject();
+      const fresh = emptySheet(6, 40, t("sheet.columnDefault"));
+      setSheet(fresh);
+      setEntries([]);
+      setNote(null);
+      setFileName(null);
+      setSavedKey(`${JSON.stringify(toWorksheet(fresh))}|`);
+    } catch (e) {
+      fileError(e);
+    }
+  };
+
+  const open = async () => {
+    try {
+      const r = await openProject();
+      if (!r) return;
+      const ws = r.project.worksheets[0];
+      const next = ws ? fromWorksheet(ws, i18n.locale) : emptySheet(6, 40, t("sheet.columnDefault"));
+      const key = JSON.stringify(toWorksheet(next));
+      const names = Object.fromEntries((ws?.columns ?? []).map((c) => [c.id, c.name]));
+      const loaded = [...r.project.analyses].reverse().map((record) => ({ record, names, dataKey: key }));
+      setSheet(next);
+      setEntries(loaded);
+      setNote(null);
+      setFileName(r.file_name);
+      setSavedKey(`${key}|${loaded.map((e) => e.record.id).join(",")}`);
+    } catch (e) {
+      fileError(e);
+    }
+  };
+
+  // ⌘S / Ctrl+S kaydet, ⇧ ile farklı kaydet; ⌘O aç.
+  const keyRef = useRef({ save, open: () => guard(open) });
+  keyRef.current = { save, open: () => guard(open) };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey)) return;
+      const k = e.key.toLowerCase();
+      if (k === "s") {
+        e.preventDefault();
+        void keyRef.current.save(e.shiftKey);
+      } else if (k === "o") {
+        e.preventDefault();
+        keyRef.current.open();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   const run = async (spec: AnalysisSpec) => {
     setDialog(null);
     setQuality(null);
@@ -113,8 +201,10 @@ export default function App() {
   const loadSample = (id: string) => {
     const sample = SAMPLES.find((s) => s.id === id);
     if (!sample) return;
-    setSheet(sampleSheet(sample, i18n.locale));
-    setNote(sample.note[lang]);
+    guard(() => {
+      setSheet(sampleSheet(sample, i18n.locale));
+      setNote(sample.note[lang]);
+    });
   };
 
   const addColumn = () =>
@@ -141,6 +231,15 @@ export default function App() {
             {t("app.title")} <small>({t("app.workingName")})</small>
           </span>
           <div className="menu">
+            <MenuButton
+              label={t("menu.file")}
+              items={[
+                { label: t("menu.new"), onSelect: () => guard(startNew) },
+                { label: `${t("menu.open")}  ${shortcut("O")}`, onSelect: () => guard(open) },
+                { label: `${t("menu.save")}  ${shortcut("S")}`, onSelect: () => void save(false) },
+                { label: `${t("menu.saveAs")}  ${shortcut("S", true)}`, onSelect: () => void save(true) },
+              ]}
+            />
             <MenuButton
               label={t("menu.stats")}
               items={[
@@ -175,6 +274,9 @@ export default function App() {
               </option>
             ))}
           </select>
+          <span className="file-state" title={dirty ? t("file.unsaved") : undefined}>
+            {flash ?? `${fileName ?? t("file.untitled")}${dirty ? " •" : ""}`}
+          </span>
           <button className="lang" onClick={() => setLang(lang === "tr" ? "en" : "tr")}>
             {t("menu.language")}
           </button>
@@ -184,7 +286,16 @@ export default function App() {
             <section className="pane output-pane">
               <div className="pane-header">
                 <h2>{t("output.title")}</h2>
-                {entries.length > 0 && <button onClick={() => setEntries([])}>{t("output.clear")}</button>}
+                {entries.length > 0 && (
+                  <button
+                    onClick={() => {
+                      setEntries([]);
+                      void clearAnalyses().catch(fileError);
+                    }}
+                  >
+                    {t("output.clear")}
+                  </button>
+                )}
                 <button onClick={() => setMaxed(maxed === "output" ? null : "output")}>
                   {maxed === "output" ? t("pane.restore") : t("pane.maximize")}
                 </button>
@@ -220,6 +331,36 @@ export default function App() {
         </main>
         {quality && (
           <QualityDialog kind={quality} worksheet={worksheet} onRun={run} onClose={() => setQuality(null)} />
+        )}
+        {pending && (
+          <div className="dialog-backdrop" role="dialog" aria-modal="true">
+            <div className="dialog confirm">
+              <h2>{t("file.confirmTitle")}</h2>
+              <p>{t("file.confirmBody")}</p>
+              <div className="dialog-actions">
+                <button onClick={() => setPending(null)}>{t("dialog.cancel")}</button>
+                <button
+                  onClick={() => {
+                    const action = pending;
+                    setPending(null);
+                    action();
+                  }}
+                >
+                  {t("file.discard")}
+                </button>
+                <button
+                  className="primary"
+                  onClick={async () => {
+                    const action = pending;
+                    setPending(null);
+                    if (await save(false)) action();
+                  }}
+                >
+                  {t("file.saveFirst")}
+                </button>
+              </div>
+            </div>
+          </div>
         )}
         {attrOpen && <AttributeDialog worksheet={worksheet} onRun={run} onClose={() => setAttrOpen(false)} />}
         {factorDialog && (

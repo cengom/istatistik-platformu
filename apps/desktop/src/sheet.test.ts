@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { emptySheet, pasteBlock, splitHeader, toColumn } from "./sheet";
+import { emptySheet, fromWorksheet, pasteBlock, splitHeader, toColumn, toWorksheet } from "./sheet";
+import type { Worksheet } from "./engine/types";
 
 describe("toColumn", () => {
   it("sayısal sütun, sondaki boşlar atılır, aradaki boş eksik değer", () => {
@@ -33,5 +34,22 @@ describe("splitHeader", () => {
   });
   it("sayısal ilk satır başlık değildir", () => {
     expect(splitHeader([["1", "2"], ["3", "4"]]).header).toBeNull();
+  });
+});
+
+describe("fromWorksheet", () => {
+  it("dosyadan açılan sayfa aynı değerlerle geri okunur", () => {
+    const ws: Worksheet = {
+      id: "ws1",
+      name: "Sayfa 1",
+      columns: [
+        { id: "a", name: "X", data: { type: "numeric", values: [0.1 + 0.2, null, -1.25e-7, 1234567.5] } },
+        { id: "b", name: "Op", data: { type: "text", values: ["A", null, "B", "C"] } },
+      ],
+    };
+    for (const locale of ["tr-TR", "en-US"]) {
+      const back = toWorksheet(fromWorksheet(ws, locale));
+      expect(back).toEqual(ws);
+    }
   });
 });

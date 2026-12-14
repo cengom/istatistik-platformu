@@ -286,7 +286,9 @@ export type EngineError =
   | { code: "rank_deficient"; rank: number; columns: number }
   | { code: "invalid_argument"; name: string }
   | { code: "column_not_found"; id: string }
-  | { code: "wrong_column_type"; id: string; expected: string };
+  | { code: "wrong_column_type"; id: string; expected: string }
+  | { code: "unsupported_format"; found: number; supported: number }
+  | { code: "invalid_file"; message: string };
 
 export type CommandError =
   | ({ source: "engine" } & EngineError)

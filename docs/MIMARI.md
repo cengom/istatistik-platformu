@@ -75,7 +75,13 @@ Kod düzeyinde karşılığı:
   saklar. Denetimde "bu değer nasıl hesaplandı?" sorusunun cevabı dosyadadır;
   veri değişirse tanım yeniden çalıştırılır.
 - **Sürümlü dosya biçimi.** `format_version` alanı var; biçim değiştiğinde
-  eski sürümden dönüştürme yazılır.
+  eski sürümden dönüştürme yazılır (`project::migrate`). Daha yeni sürümün
+  dosyası açılmaz, açık bir mesajla reddedilir.
+- **Dosya (`.istp`, JSON).** Okuma/yazma masaüstü kabuğundadır (motor G/Ç
+  yapmaz). Yol yalnızca işletim sisteminin kaydet/aç iletişim kutusundan
+  gelir; arayüz dosya yolu gönderemez. Yazma önce geçici dosyaya, sonra
+  taşıma ile yapılır; yazma yarıda kalırsa eski dosya bozulmaz. Sayılar
+  `float_roundtrip` ile yazılıp okunur, değerler bit düzeyinde korunur.
 
 ## Sayısal yöntem ilkeleri
 
