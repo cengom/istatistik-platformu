@@ -11,6 +11,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::anova::{self, GageOptions, GageResult, OneWayResult};
 use crate::data::{ColumnId, Worksheet, WorksheetId};
 use crate::descriptive::{self, Summary};
 use crate::error::{StatError, StatResult};
@@ -104,6 +105,23 @@ pub enum AnalysisSpec {
         spec: SpecLimits,
         #[serde(default = "default_within_method")]
         within_method: SigmaMethod,
+    },
+    /// Tek yönlü ANOVA; yanıt ve faktör (düzey etiketleri) ayrı sütunlarda.
+    OneWayAnova {
+        worksheet: WorksheetId,
+        response: ColumnId,
+        factor: ColumnId,
+        #[serde(default = "default_confidence")]
+        confidence: f64,
+    },
+    /// Çaprazlı Gage R&R (ANOVA yöntemi).
+    GageRr {
+        worksheet: WorksheetId,
+        measurement: ColumnId,
+        part: ColumnId,
+        operator: ColumnId,
+        #[serde(default)]
+        options: GageOptions,
     },
     HypothesisTest {
         worksheet: WorksheetId,
@@ -200,6 +218,8 @@ pub enum AnalysisOutput {
     ControlChart { result: ControlChartResult },
     Capability { result: Box<CapabilityResult> },
     HypothesisTest { result: TestResult },
+    OneWayAnova { result: OneWayResult },
+    GageRr { result: Box<GageResult> },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -304,6 +324,48 @@ impl AnalysisSpec {
                     )?),
                 })
             }
+            AnalysisSpec::OneWayAnova {
+                worksheet,
+                response,
+                factor,
+                confidence,
+            } => {
+                let ws = project.worksheet(worksheet)?;
+                let (y, l) = labelled_values(ws, response, factor)?;
+                let mut groups: Vec<(String, Vec<f64>)> = Vec::new();
+                for (v, label) in y.into_iter().zip(l) {
+                    match groups.iter_mut().find(|g| g.0 == label) {
+                        Some(g) => g.1.push(v),
+                        None => groups.push((label, vec![v])),
+                    }
+                }
+                Ok(AnalysisOutput::OneWayAnova {
+                    result: anova::one_way(&groups, *confidence)?,
+                })
+            }
+            AnalysisSpec::GageRr {
+                worksheet,
+                measurement,
+                part,
+                operator,
+                options,
+            } => {
+                let ws = project.worksheet(worksheet)?;
+                let y = ws.column(measurement)?.as_numeric()?;
+                let pl = labels(ws, part)?;
+                let ol = labels(ws, operator)?;
+                let (mut yy, mut pp, mut oo) = (vec![], vec![], vec![]);
+                for i in 0..y.len().min(pl.len()).min(ol.len()) {
+                    if let (Some(v), Some(a), Some(b)) = (y[i], &pl[i], &ol[i]) {
+                        yy.push(v);
+                        pp.push(a.clone());
+                        oo.push(b.clone());
+                    }
+                }
+                Ok(AnalysisOutput::GageRr {
+                    result: Box::new(anova::gage_crossed(&yy, &pp, &oo, *options)?),
+                })
+            }
             AnalysisSpec::HypothesisTest {
                 worksheet,
                 test,
@@ -383,24 +445,33 @@ fn subgroups(ws: &Worksheet, column: &ColumnId, spec: &SubgroupSpec) -> StatResu
                 .collect())
         }
         SubgroupSpec::Column { column: label_col } => {
-            let col = ws.column(label_col)?;
-            let labels: Vec<Option<String>> = match &col.data {
-                crate::data::ColumnData::Text(v) => v.clone(),
-                crate::data::ColumnData::Numeric(v) => {
-                    v.iter().map(|x| x.map(|x| x.to_string())).collect()
-                }
-                crate::data::ColumnData::Date(v) => {
-                    v.iter().map(|x| x.map(|x| x.to_string())).collect()
-                }
-            };
-            let (x, l): (Vec<f64>, Vec<String>) = values
-                .iter()
-                .zip(labels.iter())
-                .filter_map(|(v, l)| Some(((*v)?, l.clone()?)))
-                .unzip();
+            let (x, l) = labelled_values(ws, column, label_col)?;
             charts::split_subgroups(&x, &Subgrouping::Labels(&l))
         }
     }
+}
+
+/// Bir sütunun değerlerini düzey etiketi olarak okur (metin, sayı ya da tarih).
+fn labels(ws: &Worksheet, column: &ColumnId) -> StatResult<Vec<Option<String>>> {
+    Ok(match &ws.column(column)?.data {
+        crate::data::ColumnData::Text(v) => v.clone(),
+        crate::data::ColumnData::Numeric(v) => v.iter().map(|x| x.map(|x| x.to_string())).collect(),
+        crate::data::ColumnData::Date(v) => v.iter().map(|x| x.map(|x| x.to_string())).collect(),
+    })
+}
+
+/// Sayısal sütun ve etiket sütunu; ikisinden birinde eksik olan satırlar atılır.
+fn labelled_values(
+    ws: &Worksheet,
+    values: &ColumnId,
+    label_col: &ColumnId,
+) -> StatResult<(Vec<f64>, Vec<String>)> {
+    let v = ws.column(values)?.as_numeric()?;
+    let l = labels(ws, label_col)?;
+    Ok(v.iter()
+        .zip(l.iter())
+        .filter_map(|(v, l)| Some(((*v)?, l.clone()?)))
+        .unzip())
 }
 
 // ---------------------------------------------------------------------------
@@ -532,6 +603,36 @@ mod tests {
             "test":{"type":"normality","column":"x"}}"#;
         let spec: AnalysisSpec = serde_json::from_str(json).unwrap();
         assert!(spec.run(&p).is_ok());
+    }
+
+    #[test]
+    fn anova_and_gage_specs_run() {
+        let mut p = sample_project();
+        let ws = &mut p.worksheets[0];
+        ws.columns.push(Column::text(
+            "g",
+            "Grup",
+            ["a", "a", "b", "b", "b"]
+                .iter()
+                .map(|s| Some(s.to_string()))
+                .collect(),
+        ));
+        let spec: AnalysisSpec = serde_json::from_str(
+            r#"{"kind":"one_way_anova","worksheet":"ws1","response":"x","factor":"g"}"#,
+        )
+        .unwrap();
+        let AnalysisOutput::OneWayAnova { result } = spec.run(&p).unwrap() else {
+            panic!("wrong output kind");
+        };
+        assert_eq!(result.groups.len(), 2);
+        assert_eq!(result.groups[1].level, "b");
+
+        // Dengesiz Gage verisi açık bir hatayla reddedilir.
+        let spec: AnalysisSpec = serde_json::from_str(
+            r#"{"kind":"gage_rr","worksheet":"ws1","measurement":"x","part":"g","operator":"g"}"#,
+        )
+        .unwrap();
+        assert!(spec.run(&p).is_err());
     }
 
     #[test]

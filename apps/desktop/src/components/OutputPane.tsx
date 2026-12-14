@@ -4,6 +4,7 @@ import { copySection, copySvgImage } from "../lib/clipboard";
 import { CapabilityView } from "./CapabilityView";
 import { ControlChartView } from "./ControlChartView";
 import { HypothesisView, hypothesisTitle } from "./HypothesisView";
+import { GageView, OneWayView } from "./AnovaView";
 import { type MessageKey, useI18n } from "../i18n";
 import { formatNumber, formatP } from "../lib/numbers";
 
@@ -30,6 +31,12 @@ function observations(r: AnalysisRecord): number | null {
       return r.output.result.n;
     case "control_chart":
       return r.output.result.location.points.reduce((a, p) => a + p.size, 0);
+    case "one_way_anova":
+      return r.output.result.n;
+    case "gage_rr": {
+      const g = r.output.result;
+      return g.parts * g.operators * g.replicates;
+    }
     case "hypothesis_test": {
       const s = r.output.result.samples;
       // Eşleştirilmiş testte son satır farklardır; N onun N'idir.
@@ -45,6 +52,8 @@ const TITLES: Record<AnalysisRecord["output"]["kind"], MessageKey> = {
   control_chart: "chart.title",
   capability: "cap.title",
   hypothesis_test: "hyp.title",
+  one_way_anova: "anova.title",
+  gage_rr: "gage.title",
 };
 
 function titleOf(r: AnalysisRecord): MessageKey {
@@ -263,6 +272,10 @@ function Entry({ e, stale, onRerun }: { e: OutputEntry; stale: boolean; onRerun:
         <ControlChartView result={r.output.result} copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />} />
       )}
       {r.output.kind === "capability" && <CapabilityView result={r.output.result} />}
+      {r.output.kind === "one_way_anova" && r.spec.kind === "one_way_anova" && (
+        <OneWayView result={r.output.result} factorName={e.names[r.spec.factor] ?? r.spec.factor} />
+      )}
+      {r.output.kind === "gage_rr" && <GageView result={r.output.result} />}
       {r.output.kind === "hypothesis_test" && r.spec.kind === "hypothesis_test" && (
         <HypothesisView spec={r.spec} result={r.output.result} names={e.names} />
       )}

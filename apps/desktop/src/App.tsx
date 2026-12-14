@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnalysisDialog, type DialogKind } from "./components/AnalysisDialog";
+import { FactorDialog, type FactorKind } from "./components/FactorDialog";
 import { HYPOTHESIS_TYPES, HypothesisDialog } from "./components/HypothesisDialog";
 import { MenuButton } from "./components/MenuButton";
 import { OutputPane, type OutputEntry } from "./components/OutputPane";
@@ -35,6 +36,10 @@ function specTitle(spec: AnalysisSpec): MessageKey {
       return "cap.title";
     case "hypothesis_test":
       return `hyp.type.${spec.test.type}` as MessageKey;
+    case "one_way_anova":
+      return "anova.title";
+    case "gage_rr":
+      return "gage.title";
   }
 }
 
@@ -47,6 +52,7 @@ export default function App() {
   const [dialog, setDialog] = useState<DialogKind | null>(null);
   const [quality, setQuality] = useState<QualityKind | null>(null);
   const [hypothesis, setHypothesis] = useState<HypothesisType | null>(null);
+  const [factorDialog, setFactorDialog] = useState<FactorKind | null>(null);
   const [entries, setEntries] = useState<OutputEntry[]>([]);
   const [note, setNote] = useState<string | null>(null);
   const worksheet = useMemo(() => toWorksheet(sheet), [sheet]);
@@ -56,6 +62,7 @@ export default function App() {
     setDialog(null);
     setQuality(null);
     setHypothesis(null);
+    setFactorDialog(null);
     const names = Object.fromEntries(worksheet.columns.map((c) => [c.id, c.name]));
     try {
       await putWorksheet(worksheet);
@@ -132,6 +139,7 @@ export default function App() {
               items={[
                 { label: t("menu.descriptive"), onSelect: () => setDialog("descriptive") },
                 { label: t("menu.regression"), onSelect: () => setDialog("regression") },
+                { label: t("menu.anova"), onSelect: () => setFactorDialog("one_way_anova") },
               ]}
             />
             <MenuButton
@@ -146,6 +154,7 @@ export default function App() {
               items={[
                 { label: t("menu.controlChart"), onSelect: () => setQuality("control_chart") },
                 { label: t("menu.capability"), onSelect: () => setQuality("capability") },
+                { label: t("menu.gage"), onSelect: () => setFactorDialog("gage_rr") },
               ]}
             />
           </div>
@@ -202,6 +211,9 @@ export default function App() {
         </main>
         {quality && (
           <QualityDialog kind={quality} worksheet={worksheet} onRun={run} onClose={() => setQuality(null)} />
+        )}
+        {factorDialog && (
+          <FactorDialog kind={factorDialog} worksheet={worksheet} onRun={run} onClose={() => setFactorDialog(null)} />
         )}
         {hypothesis && (
           <HypothesisDialog initial={hypothesis} worksheet={worksheet} onRun={run} onClose={() => setHypothesis(null)} />

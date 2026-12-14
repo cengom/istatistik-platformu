@@ -94,6 +94,10 @@ eklenecek.
   değerleri statsmodels OLS ile karşılaştırılır.
 - **Yeterlilik güven aralıkları:** Montgomery'nin çözümlü örnekleri (Cp ve
   Cpk) ve SciPy ki-kare yüzdelikleri.
+- **ANOVA ve Gage R&R:** tek yönlü ANOVA SciPy `f_oneway` ile; Gage R&R
+  kareler toplamları statsmodels `anova_lm` ile, F/p değerleri SciPy ile,
+  varyans bileşenleri AIAG formülleriyle bağımsız olarak hesaplanan
+  değerlerle karşılaştırılır (hem etkileşimli hem indirgenmiş model).
 - **Planlanan:** R ve SciPy ile rastgele üretilmiş binlerce veri setinde
   karşılaştırma; Montgomery ve AIAG el kitaplarındaki çözümlü örnekler
   (SPC, yeterlilik, MSA).
@@ -127,3 +131,7 @@ Birden çok tanımı olan istatistiklerde seçilen tanım burada kayıtlıdır.
 | Regresyon p değerleri | Katsayılar: iki yönlü t, SD = artık SD. Genel F: sağ kuyruk F(regresyon SD, artık SD) |
 | Cp, Pp güven aralığı | Ĉ·√(χ²_{α/2,ν}/ν) … Ĉ·√(χ²_{1−α/2,ν}/ν), %95. ν: genel σ için n − 1; alt grup içi σ birleştirilmiş std sapmaysa Σ(nᵢ − 1), MR̄ ile n − 1 (yaklaşık) |
 | Cpk, Ppk güven aralığı | Bissell yaklaşımı Ĉ ± z_{1−α/2}·√(1/(9n) + Ĉ²/(2ν)), ν yukarıdaki gibi (Montgomery, *Introduction to Statistical Quality Control*) |
+| Tek yönlü ANOVA grup aralıkları | Ortalama ± t_{1−α/2, n−k} · s_p/√nᵢ; s_p birleştirilmiş std sapma (√KO_hata) |
+| Gage R&R (çaprazlı) | AIAG MSA 4. baskı ANOVA yöntemi; dengeli tasarım (her parça × operatör hücresinde aynı sayıda, en az 2 ölçüm) zorunlu. Tam modelde parça ve operatör F testleri etkileşim KO'suna, etkileşim hata KO'suna karşı. Etkileşimin p değeri 0,05'ten büyükse etkileşim hata terimine katılır ve bileşenler indirgenmiş modelden hesaplanır (isteğe bağlı olarak etkileşim her zaman tutulabilir). Negatif varyans bileşeni sıfır alınır |
+| Gage R&R çalışma varyasyonu | Varsayılan 6σ (isteğe bağlı 5,15σ). % çalışma var. = 100·σ_bileşen/σ_toplam; % tolerans = 100·k·σ_bileşen/tolerans |
+| Ayırt edilebilir kategori sayısı | ⌊1,41 · σ_parça/σ_GRR⌋, en az 1 (AIAG) |
