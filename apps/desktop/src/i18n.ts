@@ -1,0 +1,170 @@
+// Basit çeviri sözlüğü. Türkçe birincil dildir; her anahtar iki dilde de
+// bulunmak zorundadır (TypeScript bunu denetler).
+
+import { createContext, useContext } from "react";
+
+const tr = {
+  "app.title": "İstatistik Platformu",
+  "app.workingName": "çalışma adı",
+  "menu.stats": "İstatistik",
+  "menu.descriptive": "Tanımlayıcı istatistikler…",
+  "menu.regression": "Doğrusal regresyon…",
+  "menu.language": "English",
+  "sheet.title": "Çalışma sayfası",
+  "sheet.addColumn": "Sütun ekle",
+  "sheet.addRows": "10 satır ekle",
+  "sheet.columnDefault": "Değişken",
+  "sheet.hint": "Excel'den kopyalayıp bir hücreye yapıştırabilirsiniz. Ondalık için virgül ya da nokta kullanılabilir; eksik değer için boş bırakın ya da * yazın.",
+  "output.title": "Çıktı",
+  "output.empty": "Henüz analiz yok. Üstteki menüden bir analiz seçin.",
+  "dialog.run": "Çalıştır",
+  "dialog.cancel": "Vazgeç",
+  "dialog.variables": "Değişkenler",
+  "dialog.response": "Yanıt (Y)",
+  "dialog.predictors": "Tahminciler (X)",
+  "dialog.intercept": "Sabit terimi modele ekle",
+  "dialog.noNumeric": "Sayısal sütun yok. Önce çalışma sayfasına veri girin.",
+  "desc.title": "Tanımlayıcı istatistikler",
+  "desc.variable": "Değişken",
+  "desc.n": "N",
+  "desc.missing": "Eksik",
+  "desc.mean": "Ortalama",
+  "desc.seMean": "Ort. std. hata",
+  "desc.stdev": "Std. sapma",
+  "desc.variance": "Varyans",
+  "desc.cv": "Değ. kats. (%)",
+  "desc.min": "En küçük",
+  "desc.q1": "Q1",
+  "desc.median": "Medyan",
+  "desc.q3": "Q3",
+  "desc.max": "En büyük",
+  "desc.range": "Açıklık",
+  "desc.iqr": "Çeyrekler arası",
+  "desc.skewness": "Çarpıklık",
+  "desc.kurtosis": "Basıklık",
+  "reg.title": "Doğrusal regresyon",
+  "reg.equation": "Regresyon denklemi",
+  "reg.coefficients": "Katsayılar",
+  "reg.term": "Terim",
+  "reg.constant": "Sabit",
+  "reg.coef": "Katsayı",
+  "reg.se": "Std. hata",
+  "reg.t": "t değeri",
+  "reg.summary": "Model özeti",
+  "reg.s": "S",
+  "reg.r2": "R²",
+  "reg.adjR2": "Düzeltilmiş R²",
+  "reg.anova": "Varyans analizi",
+  "reg.source": "Kaynak",
+  "reg.df": "SD",
+  "reg.ss": "KT",
+  "reg.ms": "KO",
+  "reg.f": "F",
+  "reg.regression": "Regresyon",
+  "reg.error": "Hata",
+  "reg.total": "Toplam",
+  "reg.n": "Gözlem sayısı",
+  "err.not_enough_data": "Yeterli veri yok: en az {needed} gözlem gerekli, {got} var.",
+  "err.length_mismatch": "Sütun uzunlukları uyuşmuyor.",
+  "err.rank_deficient": "Tahminciler arasında tam doğrusal bağımlılık var (tümleşiklik). Bir değişkeni çıkarın.",
+  "err.invalid_argument": "Geçersiz değer: {name}.",
+  "err.column_not_found": "Sütun bulunamadı.",
+  "err.wrong_column_type": "Sütun sayısal değil.",
+  "err.internal": "Beklenmeyen bir hata oluştu: {message}",
+};
+
+export type MessageKey = keyof typeof tr;
+
+const en: Record<MessageKey, string> = {
+  "app.title": "Statistics Platform",
+  "app.workingName": "working name",
+  "menu.stats": "Statistics",
+  "menu.descriptive": "Descriptive statistics…",
+  "menu.regression": "Linear regression…",
+  "menu.language": "Türkçe",
+  "sheet.title": "Worksheet",
+  "sheet.addColumn": "Add column",
+  "sheet.addRows": "Add 10 rows",
+  "sheet.columnDefault": "Variable",
+  "sheet.hint": "You can copy from Excel and paste into a cell. Use a comma or a point as the decimal separator; leave blank or type * for missing values.",
+  "output.title": "Output",
+  "output.empty": "No analyses yet. Choose one from the menu above.",
+  "dialog.run": "Run",
+  "dialog.cancel": "Cancel",
+  "dialog.variables": "Variables",
+  "dialog.response": "Response (Y)",
+  "dialog.predictors": "Predictors (X)",
+  "dialog.intercept": "Include constant term",
+  "dialog.noNumeric": "No numeric columns. Enter data in the worksheet first.",
+  "desc.title": "Descriptive statistics",
+  "desc.variable": "Variable",
+  "desc.n": "N",
+  "desc.missing": "Missing",
+  "desc.mean": "Mean",
+  "desc.seMean": "SE mean",
+  "desc.stdev": "Std. dev.",
+  "desc.variance": "Variance",
+  "desc.cv": "CV (%)",
+  "desc.min": "Minimum",
+  "desc.q1": "Q1",
+  "desc.median": "Median",
+  "desc.q3": "Q3",
+  "desc.max": "Maximum",
+  "desc.range": "Range",
+  "desc.iqr": "IQR",
+  "desc.skewness": "Skewness",
+  "desc.kurtosis": "Kurtosis",
+  "reg.title": "Linear regression",
+  "reg.equation": "Regression equation",
+  "reg.coefficients": "Coefficients",
+  "reg.term": "Term",
+  "reg.constant": "Constant",
+  "reg.coef": "Coef",
+  "reg.se": "SE coef",
+  "reg.t": "t value",
+  "reg.summary": "Model summary",
+  "reg.s": "S",
+  "reg.r2": "R²",
+  "reg.adjR2": "Adjusted R²",
+  "reg.anova": "Analysis of variance",
+  "reg.source": "Source",
+  "reg.df": "DF",
+  "reg.ss": "SS",
+  "reg.ms": "MS",
+  "reg.f": "F",
+  "reg.regression": "Regression",
+  "reg.error": "Error",
+  "reg.total": "Total",
+  "reg.n": "Observations",
+  "err.not_enough_data": "Not enough data: at least {needed} observations needed, {got} available.",
+  "err.length_mismatch": "Column lengths do not match.",
+  "err.rank_deficient": "Predictors are perfectly collinear. Remove a variable.",
+  "err.invalid_argument": "Invalid value: {name}.",
+  "err.column_not_found": "Column not found.",
+  "err.wrong_column_type": "Column is not numeric.",
+  "err.internal": "An unexpected error occurred: {message}",
+};
+
+export type Lang = "tr" | "en";
+
+export const dictionaries: Record<Lang, Record<MessageKey, string>> = { tr, en };
+
+export const localeOf: Record<Lang, string> = { tr: "tr-TR", en: "en-US" };
+
+export type Translate = (key: MessageKey, vars?: Record<string, string | number>) => string;
+
+export function makeTranslator(lang: Lang): Translate {
+  return (key, vars) => {
+    let s = dictionaries[lang][key];
+    if (vars) for (const [k, v] of Object.entries(vars)) s = s.replace(`{${k}}`, String(v));
+    return s;
+  };
+}
+
+export const I18nContext = createContext<{ lang: Lang; t: Translate; locale: string }>({
+  lang: "tr",
+  t: makeTranslator("tr"),
+  locale: "tr-TR",
+});
+
+export const useI18n = () => useContext(I18nContext);

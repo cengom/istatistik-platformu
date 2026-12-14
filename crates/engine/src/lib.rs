@@ -1,0 +1,21 @@
+//! İstatistik motoru.
+//!
+//! Bu crate arayüzden (Tauri/React) tamamen bağımsızdır: dosya sistemi, ağ veya
+//! iş parçacığı kullanmaz. Böylece aynı kod ileride WebAssembly'e derlenip
+//! tarayıcıda da çalışabilir.
+//!
+//! Sayısal doğruluk ilkeleri (ayrıntı: `docs/SAYISAL-DOGRULAMA.md`):
+//! - Toplamlar telafili (Neumaier) toplama ile yapılır.
+//! - Ortalama ve varyans iki geçişli, düzeltme terimli algoritmayla hesaplanır.
+//! - Regresyon normal denklemlerle değil, Householder QR ayrıştırmasıyla çözülür.
+//! - Her yöntem NIST StRD sertifikalı değerleriyle otomatik test edilir.
+
+pub mod data;
+pub mod descriptive;
+pub mod distributions;
+pub mod error;
+pub mod numeric;
+pub mod project;
+pub mod regression;
+
+pub use error::{StatError, StatResult};

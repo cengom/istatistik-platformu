@@ -1,0 +1,28 @@
+# Bağımlılık lisans denetimi (cargo-deny). Kural: docs/MIMARI.md "Lisans kuralı".
+
+[graph]
+all-features = true
+
+[licenses]
+allow = [
+    "MIT",
+    "MIT-0",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "BSL-1.0",
+    "MPL-2.0",
+    "Zlib",
+    "Unicode-3.0",
+    "Unicode-DFS-2016",
+    "CC0-1.0",
+    "0BSD",
+    "CDLA-Permissive-2.0",
+]
+confidence-threshold = 0.9
+
+# Kendi crate'lerimiz yayımlanmaz.
+[licenses.private]
+ignore = true
