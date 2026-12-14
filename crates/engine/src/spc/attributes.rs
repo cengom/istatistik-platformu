@@ -57,7 +57,10 @@ pub fn attribute_chart(
     if k < 2 {
         return Err(StatError::NotEnoughData { needed: 2, got: k });
     }
-    if counts.iter().any(|c| c.is_nan() || *c < 0.0 || !c.is_finite()) {
+    if counts
+        .iter()
+        .any(|c| c.is_nan() || *c < 0.0 || !c.is_finite())
+    {
         return Err(StatError::InvalidArgument {
             name: "counts must be non-negative".into(),
         });
