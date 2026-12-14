@@ -100,6 +100,9 @@ eklenecek.
   değerlerle karşılaştırılır (hem etkileşimli hem indirgenmiş model).
 - **Nitelik grafikleri:** Montgomery'nin çözümlü P (Örnek 7.1) ve C
   (Örnek 7.3) grafiği örnekleri: merkez, sınırlar ve sınır dışı noktalar.
+- **Studentized range ve Tukey:** cdf, sağ kuyruk ve ters fonksiyon SciPy
+  `studentized_range` ile (mutlak hata < 1e-9); Tukey aralıkları ve p
+  değerleri SciPy `tukey_hsd` ile karşılaştırılır.
 - **Planlanan:** R ve SciPy ile rastgele üretilmiş binlerce veri setinde
   karşılaştırma; Montgomery ve AIAG el kitaplarındaki çözümlü örnekler
   (SPC, yeterlilik, MSA).
@@ -141,3 +144,4 @@ Birden çok tanımı olan istatistiklerde seçilen tanım burada kayıtlıdır.
 | Histogram sınıfları | Sınıf sayısı Sturges (⌈log₂ n⌉ + 1); genişlik 1, 2, 2,5, 5 × 10ᵏ dizisinden yuvarlak bir sayıya büyütülür; sınıflar [a, b), en büyük değer son sınıfta. Normal eğri frekans ölçeğinde n · genişlik · φ, örneklem ortalaması ve std sapmasıyla |
 | Pareto | Kategoriler büyükten küçüğe, eşitlikte ilk görülen önce. "Diğer" birleştirmesi isteğe bağlı: birikimli yüzde verilen değere ulaştıktan sonraki kategoriler birleşir ve en sona konur; tek kategori kalacaksa birleştirilmez |
 | Normal olasılık grafiği | Çizim konumu Blom (i − 3/8)/(n + 1/4); doğru x = x̄ + s·z (s payda n − 1); normallik için Anderson-Darling |
+| Tukey çoklu karşılaştırma | Tukey-Kramer: fark ± q_{1−α; k, ν} · √(KO_hata/2 · (1/nᵢ + 1/nⱼ)); düzeltilmiş p = P(Q > q). Studentized range dağılımı tanımından sayısal integralle (parçalı Gauss-Legendre) |

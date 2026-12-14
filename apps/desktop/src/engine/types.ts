@@ -326,6 +326,17 @@ export interface OneWayResult {
   r_squared: number;
   adj_r_squared: number;
   groups: GroupStats[];
+  tukey?: PairComparison[];
+}
+
+export interface PairComparison {
+  a: string;
+  b: string;
+  difference: number;
+  ci_lower: number;
+  ci_upper: number;
+  q: number;
+  p_value: number;
 }
 
 export interface GageOptions {

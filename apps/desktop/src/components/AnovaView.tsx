@@ -96,6 +96,38 @@ export function OneWayView({ result: r, factorName }: { result: OneWayResult; fa
         </tbody>
       </table>
       <p className="muted hint">{t("anova.ciNote")}</p>
+      {r.tukey && r.tukey.length > 0 && (
+        <>
+          <h4>{t("anova.tukey", { level })}</h4>
+          <table className="result">
+            <thead>
+              <tr>
+                <th>{t("anova.pair")}</th>
+                <th>{t("anova.diff")}</th>
+                <th>{t("hyp.ci", { level })}</th>
+                <th>q</th>
+                <th>{t("anova.adjP")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {r.tukey.map((c) => (
+                <tr key={`${c.a}|${c.b}`}>
+                  <th>
+                    {c.a} − {c.b}
+                  </th>
+                  <td>{f(c.difference)}</td>
+                  <td>
+                    ({f(c.ci_lower)}; {f(c.ci_upper)})
+                  </td>
+                  <td>{formatNumber(c.q, locale, 4)}</td>
+                  <td className={c.p_value < 1 - r.confidence ? "signal" : ""}>{formatP(c.p_value, locale)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="muted hint">{t("anova.tukeyNote")}</p>
+        </>
+      )}
       {p !== null && <p className="conclusion">{t(p < 0.05 ? "anova.differ" : "anova.noDiffer")}</p>}
     </>
   );

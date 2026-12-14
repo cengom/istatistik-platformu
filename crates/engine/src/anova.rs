@@ -6,7 +6,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::descriptive;
-use crate::distributions::{fisher_f, students_t};
+use crate::distributions::{fisher_f, studentized_range, students_t};
 use crate::error::{StatError, StatResult};
 use crate::numeric::{NeumaierSum, sum};
 
@@ -79,6 +79,22 @@ pub struct OneWayResult {
     pub r_squared: f64,
     pub adj_r_squared: f64,
     pub groups: Vec<GroupStats>,
+    /// Tukey (Tukey-Kramer) çoklu karşılaştırmaları; aile güven düzeyi `confidence`.
+    #[serde(default)]
+    pub tukey: Vec<PairComparison>,
+}
+
+/// İki grubun ortalama farkı (`a − b`) ve Tukey düzeltmeli aralık / p değeri.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PairComparison {
+    pub a: String,
+    pub b: String,
+    pub difference: f64,
+    pub ci_lower: f64,
+    pub ci_upper: f64,
+    /// Studentized range istatistiği |fark| / √(KO_hata/2 · (1/nₐ + 1/n_b)).
+    pub q: f64,
+    pub p_value: f64,
 }
 
 /// Tek yönlü ANOVA. `groups`: (düzey adı, gözlemler); düzeyler verilen
@@ -143,6 +159,27 @@ pub fn one_way(groups: &[(String, Vec<f64>)], confidence: f64) -> StatResult<One
             }
         })
         .collect();
+    let kf = k as f64;
+    let dist = studentized_range::StudentizedRange::new(kf, df_e)?;
+    let q_crit = dist.quantile(confidence)?;
+    let mut tukey = Vec::new();
+    for i in 0..k {
+        for j in i + 1..k {
+            let (ni, nj) = (groups[i].1.len() as f64, groups[j].1.len() as f64);
+            let se = (mse / 2.0 * (1.0 / ni + 1.0 / nj)).sqrt();
+            let d = means[i] - means[j];
+            let q = d.abs() / se;
+            tukey.push(PairComparison {
+                a: groups[i].0.clone(),
+                b: groups[j].0.clone(),
+                difference: d,
+                ci_lower: d - q_crit * se,
+                ci_upper: d + q_crit * se,
+                q,
+                p_value: dist.sf(q),
+            });
+        }
+    }
     let r2 = if ss_total > 0.0 {
         ss_between / ss_total
     } else {
@@ -156,6 +193,7 @@ pub fn one_way(groups: &[(String, Vec<f64>)], confidence: f64) -> StatResult<One
         r_squared: r2,
         adj_r_squared: 1.0 - (1.0 - r2) * (n as f64 - 1.0) / df_e,
         groups: stats,
+        tukey,
     })
 }
 
@@ -420,6 +458,16 @@ mod tests {
         close(r.pooled_std_dev, 0.21075261959621433, 1e-12);
         close(r.groups[0].ci_lower, 18.01464376034952, 1e-12);
         close(r.groups[0].ci_upper, 18.425356239650476, 1e-12);
+        // Tukey: SciPy 1.18 tukey_hsd (pvalue, confidence_interval(0.95)).
+        let t = &r.tukey;
+        assert_eq!((t[0].a.as_str(), t[0].b.as_str()), ("A", "B"));
+        close(t[0].p_value, 0.0006374210808235414, 1e-6);
+        close(t[1].p_value, 0.008141584018215853, 1e-6);
+        close(t[2].p_value, 3.7986327294792233e-06, 1e-5);
+        close(t[0].ci_lower, -1.107174974114254, 1e-8);
+        close(t[0].ci_upper, -0.3528250258857469, 1e-8);
+        close(t[1].ci_lower, 0.12953511389202083, 1e-7);
+        close(t[2].ci_upper, 1.5629367880607532, 1e-8);
     }
 
     /// 5 parça × 3 operatör × 2 tekrar; referanslar statsmodels 0.15 anova_lm
