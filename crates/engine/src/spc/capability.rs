@@ -7,15 +7,23 @@
 //! - **Genel (overall)** σ: tüm verinin örneklem std sapması (payda n − 1);
 //!   Pp, Ppk buradan.
 //!
-//! Normal olmayan veri (Box-Cox, Johnson, dağılım uydurma) ve güven
-//! aralıkları sonraki adımlarda eklenecek.
+//! %95 güven aralıkları (Montgomery, *Introduction to Statistical Quality
+//! Control*, 8.3.5):
+//! - Cp, Pp: `Ĉ·√(χ²_{α/2,ν}/ν)` … `Ĉ·√(χ²_{1−α/2,ν}/ν)` (ki-kare sol kuyruk).
+//! - Cpk, Ppk: Bissell yaklaşımı `Ĉ ± z_{1−α/2}·√(1/(9n) + Ĉ²/(2ν))`.
+//!
+//! ν: genel σ için `n − 1`; süreç içi σ için birleştirilmiş std sapmada
+//! `Σ(nᵢ − 1)`, diğer yöntemlerde (MR̄, R̄, S̄) yaklaşık olarak `n − 1`.
+//!
+//! Normal olmayan veri (Box-Cox, Johnson, dağılım uydurma) sonraki adımlarda
+//! eklenecek.
 
 use serde::{Deserialize, Serialize};
 
 use super::charts::{SigmaMethod, within_sigma};
 use super::constants::d2;
 use crate::descriptive;
-use crate::distributions::normal;
+use crate::distributions::{chi_squared, normal};
 use crate::error::{StatError, StatResult};
 use crate::numeric::sum;
 
@@ -59,6 +67,49 @@ pub struct CapabilityResult {
     pub ppm_observed: Ppm,
     pub ppm_expected_within: Ppm,
     pub ppm_expected_overall: Ppm,
+
+    /// İndekslerin güven aralıkları (düzey: [`CAPABILITY_CONFIDENCE`]).
+    #[serde(default)]
+    pub intervals: Option<CapabilityIntervals>,
+}
+
+/// Yeterlilik indeksleri için kullanılan güven düzeyi.
+pub const CAPABILITY_CONFIDENCE: f64 = 0.95;
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Bounds {
+    pub lower: f64,
+    pub upper: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CapabilityIntervals {
+    pub level: f64,
+    pub df_within: f64,
+    pub df_overall: f64,
+    pub cp: Option<Bounds>,
+    pub cpk: Bounds,
+    pub pp: Option<Bounds>,
+    pub ppk: Bounds,
+}
+
+/// Cp/Pp tipi indeks için ki-kare aralığı.
+pub fn ratio_index_interval(c: f64, df: f64, level: f64) -> StatResult<Bounds> {
+    let a = 1.0 - level;
+    Ok(Bounds {
+        lower: c * (chi_squared::quantile(a / 2.0, df)? / df).sqrt(),
+        upper: c * (chi_squared::quantile_upper(a / 2.0, df)? / df).sqrt(),
+    })
+}
+
+/// Cpk/Ppk tipi indeks için Bissell normal yaklaşımı.
+pub fn bissell_interval(c: f64, n: usize, df: f64, level: f64) -> StatResult<Bounds> {
+    let z = normal::quantile(1.0 - (1.0 - level) / 2.0)?;
+    let h = z * (1.0 / (9.0 * n as f64) + c * c / (2.0 * df)).sqrt();
+    Ok(Bounds {
+        lower: c - h,
+        upper: c + h,
+    })
 }
 
 /// `subgroups`: tek gözlemli alt gruplar bireysel veri anlamına gelir.
@@ -156,6 +207,34 @@ pub fn normal_capability(
         }
     };
 
+    let df_overall = n as f64 - 1.0;
+    let df_within = if sigma_within_method == SigmaMethod::Pooled {
+        subgroups
+            .iter()
+            .map(|g| g.len().saturating_sub(1))
+            .sum::<usize>() as f64
+    } else {
+        df_overall
+    };
+    let level = CAPABILITY_CONFIDENCE;
+    let intervals = if df_within >= 1.0 {
+        Some(CapabilityIntervals {
+            level,
+            df_within,
+            df_overall,
+            cp: cp
+                .map(|c| ratio_index_interval(c, df_within, level))
+                .transpose()?,
+            cpk: bissell_interval(cpk, n, df_within, level)?,
+            pp: pp
+                .map(|c| ratio_index_interval(c, df_overall, level))
+                .transpose()?,
+            ppk: bissell_interval(ppk, n, df_overall, level)?,
+        })
+    } else {
+        None
+    };
+
     Ok(CapabilityResult {
         n,
         subgroup_count: subgroups.len(),
@@ -176,6 +255,7 @@ pub fn normal_capability(
         ppm_observed: observed,
         ppm_expected_within: expected(sigma_within),
         ppm_expected_overall: expected(sigma_overall),
+        intervals,
     })
 }
 
@@ -278,6 +358,34 @@ mod unit_tests {
         .unwrap();
         // Σ(x−T)² = 1 + 1 + 0 + 4 = 6, /(n−1) = 2
         assert!(lre(r.cpm.unwrap(), 12.0 / (6.0 * 2f64.sqrt())) >= 14.0);
+    }
+
+    #[test]
+    fn textbook_interval_examples() {
+        // Montgomery, Introduction to SQC, Örnek 8.5: n = 20, Ĉp = 2.29 →
+        // %95 aralık 1.57 ≤ Cp ≤ 3.01 (kitapta iki ondalık).
+        let b = ratio_index_interval(2.29, 19.0, 0.95).unwrap();
+        assert!((b.lower - 1.57).abs() < 0.005 && (b.upper - 3.01).abs() < 0.005);
+        // Aynı kitap, Örnek 8.6: n = 20, Ĉpk = 1.33 → 0.88 ≤ Cpk ≤ 1.78.
+        let b = bissell_interval(1.33, 20, 19.0, 0.95).unwrap();
+        assert!((b.lower - 0.88).abs() < 0.005 && (b.upper - 1.78).abs() < 0.005);
+        // Tam değerler: χ²(0.025; 19) = 8.906516481987971,
+        // χ²(0.975; 19) = 32.85232686172969 (SciPy 1.18 chi2.ppf).
+        let b = ratio_index_interval(1.0, 19.0, 0.95).unwrap();
+        assert!(lre(b.lower, (8.906516481987971f64 / 19.0).sqrt()) >= 12.0);
+        assert!(lre(b.upper, (32.85232686172969f64 / 19.0).sqrt()) >= 12.0);
+    }
+
+    #[test]
+    fn intervals_attached_to_result() {
+        let g = vec![vec![1.0, 2.0, 3.0], vec![2.0, 4.0, 6.0]];
+        let r = normal_capability(&g, spec(-10.0, 15.0), SigmaMethod::Pooled).unwrap();
+        let iv = r.intervals.unwrap();
+        assert_eq!(iv.df_within, 4.0);
+        assert_eq!(iv.df_overall, 5.0);
+        let cp = iv.cp.unwrap();
+        assert!(cp.lower < r.cp.unwrap() && r.cp.unwrap() < cp.upper);
+        assert!(iv.ppk.lower < r.ppk && r.ppk < iv.ppk.upper);
     }
 
     #[test]

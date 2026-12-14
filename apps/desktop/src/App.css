@@ -145,3 +145,8 @@ table.result tr.key th, table.result tr.key td { font-weight: 700; }
 .output-entry header .spacer { flex: 1; }
 .output-entry header button.copy, figure.chart figcaption button.copy { font-size: 12px; padding: 1px 8px; }
 figure.chart figcaption { display: flex; align-items: center; gap: 10px; }
+
+/* Hipotez testi */
+.conclusion { margin: 6px 0 0; font-weight: 600; }
+table.result td.signal { color: #b42318; font-weight: 600; }
+.hint.reserve { min-height: 1.3em; }

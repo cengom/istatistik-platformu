@@ -44,6 +44,7 @@ export interface Coefficient {
   estimate: number;
   std_error: number;
   t_value: number;
+  p_value?: number | null;
 }
 
 export interface AnovaRow {
@@ -61,6 +62,7 @@ export interface RegressionResult {
   regression: AnovaRow;
   residual: AnovaRow;
   f_value: number;
+  f_p_value?: number | null;
   fitted: number[];
   residuals: number[];
 }
@@ -104,6 +106,13 @@ export type AnalysisSpec =
       subgroup: SubgroupSpec;
       spec: SpecLimits;
       within_method?: SigmaMethod;
+    }
+  | {
+      kind: "hypothesis_test";
+      worksheet: string;
+      test: HypothesisSpec;
+      alternative: Alternative;
+      confidence: number;
     };
 
 export interface ChartPoint {
@@ -158,6 +167,55 @@ export interface CapabilityResult {
   ppm_observed: Ppm;
   ppm_expected_within: Ppm;
   ppm_expected_overall: Ppm;
+  intervals?: CapabilityIntervals | null;
+}
+
+export interface Bounds {
+  lower: number;
+  upper: number;
+}
+
+export interface CapabilityIntervals {
+  level: number;
+  df_within: number;
+  df_overall: number;
+  cp: Bounds | null;
+  cpk: Bounds;
+  pp: Bounds | null;
+  ppk: Bounds;
+}
+
+export type Alternative = "two_sided" | "less" | "greater";
+
+export type HypothesisSpec =
+  | { type: "one_sample_t"; column: string; mu0: number }
+  | { type: "one_sample_z"; column: string; mu0: number; sigma: number }
+  | { type: "two_sample_t"; first: string; second: string; diff0: number; equal_variances: boolean }
+  | { type: "paired_t"; first: string; second: string; diff0: number }
+  | { type: "one_variance"; column: string; sigma0: number }
+  | { type: "two_variances"; first: string; second: string }
+  | { type: "normality"; column: string };
+
+export type HypothesisType = HypothesisSpec["type"];
+
+export interface SampleStats {
+  n: number;
+  mean: number;
+  std_dev: number;
+  se_mean: number;
+}
+
+export interface TestResult {
+  kind: "t" | "z" | "chi_squared" | "f" | "anderson_darling";
+  alternative: Alternative;
+  samples: SampleStats[];
+  estimate: number;
+  hypothesized: number;
+  statistic: number;
+  df: number | null;
+  df2: number | null;
+  p_value: number;
+  ci: { level: number; lower: number | null; upper: number | null } | null;
 }
 
 export type AnalysisOutput =
@@ -167,7 +225,8 @@ export type AnalysisOutput =
     }
   | { kind: "regression"; result: RegressionResult }
   | { kind: "control_chart"; result: ControlChartResult }
-  | { kind: "capability"; result: CapabilityResult };
+  | { kind: "capability"; result: CapabilityResult }
+  | { kind: "hypothesis_test"; result: TestResult };
 
 export interface AnalysisRecord {
   id: string;

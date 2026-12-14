@@ -1,4 +1,4 @@
-import type { CapabilityResult, Ppm } from "../engine/types";
+import type { Bounds, CapabilityResult, Ppm } from "../engine/types";
 import { useI18n } from "../i18n";
 import { formatNumber } from "../lib/numbers";
 
@@ -6,6 +6,9 @@ export function CapabilityView({ result: r }: { result: CapabilityResult }) {
   const { t, locale } = useI18n();
   const f = (v: number | null) => formatNumber(v, locale, 4);
   const ppm = (p: Ppm) => [p.below_lsl, p.above_usl, p.total].map((v) => formatNumber(v, locale, 5));
+  const iv = r.intervals ?? null;
+  const b = (x: Bounds | null | undefined) => (x ? `${f(x.lower)}; ${f(x.upper)}` : "");
+  const ciHead = iv ? <th>{t("cap.ci", { level: formatNumber(iv.level * 100, locale, 3) })}</th> : null;
   const rows: [string, Ppm][] = [
     [t("cap.observed"), r.ppm_observed],
     [t("cap.expWithin"), r.ppm_expected_within],
@@ -43,23 +46,33 @@ export function CapabilityView({ result: r }: { result: CapabilityResult }) {
         <div>
           <h4>{t("cap.within")}</h4>
           <table className="result">
+            {iv && (
+              <thead>
+                <tr><th /><th>{t("cap.estimate")}</th>{ciHead}</tr>
+              </thead>
+            )}
             <tbody>
-              <tr><th>Cp</th><td>{f(r.cp)}</td></tr>
-              <tr><th>CPL</th><td>{f(r.cpl)}</td></tr>
-              <tr><th>CPU</th><td>{f(r.cpu)}</td></tr>
-              <tr className="key"><th>Cpk</th><td>{f(r.cpk)}</td></tr>
+              <tr><th>Cp</th><td>{f(r.cp)}</td>{iv && <td>{b(iv.cp)}</td>}</tr>
+              <tr><th>CPL</th><td>{f(r.cpl)}</td>{iv && <td />}</tr>
+              <tr><th>CPU</th><td>{f(r.cpu)}</td>{iv && <td />}</tr>
+              <tr className="key"><th>Cpk</th><td>{f(r.cpk)}</td>{iv && <td>{b(iv.cpk)}</td>}</tr>
             </tbody>
           </table>
         </div>
         <div>
           <h4>{t("cap.overall")}</h4>
           <table className="result">
+            {iv && (
+              <thead>
+                <tr><th /><th>{t("cap.estimate")}</th>{ciHead}</tr>
+              </thead>
+            )}
             <tbody>
-              <tr><th>Pp</th><td>{f(r.pp)}</td></tr>
-              <tr><th>PPL</th><td>{f(r.ppl)}</td></tr>
-              <tr><th>PPU</th><td>{f(r.ppu)}</td></tr>
-              <tr className="key"><th>Ppk</th><td>{f(r.ppk)}</td></tr>
-              {r.cpm !== null && <tr><th>Cpm</th><td>{f(r.cpm)}</td></tr>}
+              <tr><th>Pp</th><td>{f(r.pp)}</td>{iv && <td>{b(iv.pp)}</td>}</tr>
+              <tr><th>PPL</th><td>{f(r.ppl)}</td>{iv && <td />}</tr>
+              <tr><th>PPU</th><td>{f(r.ppu)}</td>{iv && <td />}</tr>
+              <tr className="key"><th>Ppk</th><td>{f(r.ppk)}</td>{iv && <td>{b(iv.ppk)}</td>}</tr>
+              {r.cpm !== null && <tr><th>Cpm</th><td>{f(r.cpm)}</td>{iv && <td />}</tr>}
             </tbody>
           </table>
         </div>

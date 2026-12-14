@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import { copySection, copySvgImage } from "../lib/clipboard";
 import { CapabilityView } from "./CapabilityView";
 import { ControlChartView } from "./ControlChartView";
+import { HypothesisView, hypothesisTitle } from "./HypothesisView";
 import { type MessageKey, useI18n } from "../i18n";
 import { formatNumber } from "../lib/numbers";
 
@@ -26,6 +27,12 @@ function observations(r: AnalysisRecord): number | null {
       return r.output.result.n;
     case "control_chart":
       return r.output.result.location.points.reduce((a, p) => a + p.size, 0);
+    case "hypothesis_test": {
+      const s = r.output.result.samples;
+      // Eşleştirilmiş testte son satır farklardır; N onun N'idir.
+      if (r.spec.kind === "hypothesis_test" && r.spec.test.type === "paired_t") return s[s.length - 1].n;
+      return s.reduce((a, x) => a + x.n, 0);
+    }
   }
 }
 
@@ -34,7 +41,12 @@ const TITLES: Record<AnalysisRecord["output"]["kind"], MessageKey> = {
   regression: "reg.title",
   control_chart: "chart.title",
   capability: "cap.title",
+  hypothesis_test: "hyp.title",
 };
+
+function titleOf(r: AnalysisRecord): MessageKey {
+  return r.spec.kind === "hypothesis_test" ? hypothesisTitle(r.spec) : TITLES[r.output.kind];
+}
 
 const SUMMARY_ROWS: [MessageKey, keyof Summary][] = [
   ["desc.n", "n"],
@@ -107,6 +119,7 @@ function RegressionView({ result, terms, response }: { result: RegressionResult;
             <th>{t("reg.coef")}</th>
             <th>{t("reg.se")}</th>
             <th>{t("reg.t")}</th>
+            <th>{t("hyp.p")}</th>
           </tr>
         </thead>
         <tbody>
@@ -116,6 +129,7 @@ function RegressionView({ result, terms, response }: { result: RegressionResult;
               <td>{f(c.estimate)}</td>
               <td>{f(c.std_error)}</td>
               <td>{f(c.t_value)}</td>
+              <td>{formatNumber(c.p_value, locale, 4)}</td>
             </tr>
           ))}
         </tbody>
@@ -148,6 +162,7 @@ function RegressionView({ result, terms, response }: { result: RegressionResult;
             <th>{t("reg.ss")}</th>
             <th>{t("reg.ms")}</th>
             <th>{t("reg.f")}</th>
+            <th>{t("hyp.p")}</th>
           </tr>
         </thead>
         <tbody>
@@ -157,6 +172,7 @@ function RegressionView({ result, terms, response }: { result: RegressionResult;
             <td>{f(result.regression.ss)}</td>
             <td>{f(result.regression.ms)}</td>
             <td>{f(result.f_value)}</td>
+            <td>{formatNumber(result.f_p_value, locale, 4)}</td>
           </tr>
           <tr>
             <th>{t("reg.error")}</th>
@@ -164,11 +180,13 @@ function RegressionView({ result, terms, response }: { result: RegressionResult;
             <td>{f(result.residual.ss)}</td>
             <td>{f(result.residual.ms)}</td>
             <td />
+            <td />
           </tr>
           <tr>
             <th>{t("reg.total")}</th>
             <td>{total.df}</td>
             <td>{f(total.ss)}</td>
+            <td />
             <td />
             <td />
           </tr>
@@ -212,7 +230,7 @@ function Entry({ e, stale, onRerun }: { e: OutputEntry; stale: boolean; onRerun:
   return (
     <section ref={ref} className={stale ? "output-entry stale" : "output-entry"}>
       <header>
-        <h3>{t(TITLES[r.output.kind])}</h3>
+        <h3>{t(titleOf(r))}</h3>
         {n !== null && <span className="badge">{t("output.n", { n })}</span>}
         <time>{when}</time>
         <span className="spacer" />
@@ -235,6 +253,9 @@ function Entry({ e, stale, onRerun }: { e: OutputEntry; stale: boolean; onRerun:
         <ControlChartView result={r.output.result} copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />} />
       )}
       {r.output.kind === "capability" && <CapabilityView result={r.output.result} />}
+      {r.output.kind === "hypothesis_test" && r.spec.kind === "hypothesis_test" && (
+        <HypothesisView spec={r.spec} result={r.output.result} names={e.names} />
+      )}
     </section>
   );
 }

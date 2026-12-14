@@ -1,7 +1,10 @@
 //! Olasılık dağılımları.
 //!
-//! Bu sürümde standart normal dağılım var. t, F, ki-kare ve studentized range
-//! dağılımları sonraki adımlarda, kuyruklarda yüksek doğruluk hedefiyle
-//! eklenecek.
+//! Normal, ki-kare, Student t ve F. Studentized range (Tukey) ve diğerleri
+//! ihtiyaç oldukça eklenecek.
 
+pub mod continuous;
 pub mod normal;
+pub mod special;
+
+pub use continuous::{chi_squared, fisher_f, students_t};

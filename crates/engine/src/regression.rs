@@ -12,6 +12,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::descriptive;
+use crate::distributions::{fisher_f, students_t};
 use crate::error::{StatError, StatResult};
 use crate::numeric::{NeumaierSum, sum};
 
@@ -33,6 +34,9 @@ pub struct Coefficient {
     pub estimate: f64,
     pub std_error: f64,
     pub t_value: f64,
+    /// İki yönlü p değeri, Student t (artık serbestlik derecesi).
+    #[serde(default)]
+    pub p_value: Option<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -54,6 +58,9 @@ pub struct RegressionResult {
     pub regression: AnovaRow,
     pub residual: AnovaRow,
     pub f_value: f64,
+    /// Genel F testinin p değeri (artık serbestlik derecesi 0 ise `None`).
+    #[serde(default)]
+    pub f_p_value: Option<f64>,
     pub fitted: Vec<f64>,
     pub residuals: Vec<f64>,
 }
@@ -443,6 +450,7 @@ pub fn fit(model: &LinearModel<'_>) -> StatResult<RegressionResult> {
         .enumerate()
         .map(|(j, (&est, &d))| {
             let se = s * d.sqrt();
+            let t = est / se;
             Coefficient {
                 predictor: if model.intercept {
                     j.checked_sub(1)
@@ -451,7 +459,8 @@ pub fn fit(model: &LinearModel<'_>) -> StatResult<RegressionResult> {
                 },
                 estimate: est,
                 std_error: se,
-                t_value: est / se,
+                t_value: t,
+                p_value: two_sided_t_p(t, df_res),
             }
         })
         .collect();
@@ -473,14 +482,52 @@ pub fn fit(model: &LinearModel<'_>) -> StatResult<RegressionResult> {
             ms: mse,
         },
         f_value: msr / mse,
+        f_p_value: if df_res > 0.0 && df_reg > 0.0 && (msr / mse).is_finite() {
+            fisher_f::sf(msr / mse, df_reg, df_res).ok()
+        } else {
+            None
+        },
         fitted,
         residuals: resid,
     })
 }
 
+fn two_sided_t_p(t: f64, df: f64) -> Option<f64> {
+    if df > 0.0 && t.is_finite() {
+        students_t::sf(t.abs(), df).ok().map(|q| (2.0 * q).min(1.0))
+    } else {
+        None
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn p_values_match_statsmodels() {
+        // Referans: statsmodels 0.14 OLS (pvalues, f_pvalue).
+        let x = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0];
+        let x2 = [3.0, 1.0, 4.0, 1.0, 5.0, 9.0, 2.0, 6.0];
+        let y = [2.1, 3.9, 6.2, 7.8, 10.1, 12.2, 13.8, 16.1];
+        let r = fit(&LinearModel {
+            y: &y,
+            predictors: vec![&x, &x2],
+            intercept: true,
+        })
+        .unwrap();
+        let want = [
+            0.42136288360400215,
+            3.5220096736458836e-10,
+            0.0039192073462993,
+        ];
+        for (c, w) in r.coefficients.iter().zip(want) {
+            let p = c.p_value.unwrap();
+            assert!(((p - w) / w).abs() < 1e-7, "{p} != {w}");
+        }
+        let fp = r.f_p_value.unwrap();
+        assert!(((fp - 4.976027892885323e-10) / 4.976027892885323e-10).abs() < 1e-7);
+    }
 
     #[test]
     fn exact_line() {

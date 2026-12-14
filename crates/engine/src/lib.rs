@@ -14,6 +14,7 @@ pub mod data;
 pub mod descriptive;
 pub mod distributions;
 pub mod error;
+pub mod hypothesis;
 pub mod numeric;
 pub mod project;
 pub mod regression;
