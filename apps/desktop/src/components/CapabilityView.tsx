@@ -7,7 +7,7 @@ export function CapabilityView({ result: r }: { result: CapabilityResult }) {
   const f = (v: number | null) => formatNumber(v, locale, 4);
   const ppm = (p: Ppm) => [p.below_lsl, p.above_usl, p.total].map((v) => formatNumber(v, locale, 5));
   const iv = r.intervals ?? null;
-  const b = (x: Bounds | null | undefined) => (x ? `${f(x.lower)}; ${f(x.upper)}` : "");
+  const b = (x: Bounds | null | undefined) => (x ? `(${f(x.lower)}; ${f(x.upper)})` : "");
   const ciHead = iv ? <th>{t("cap.ci", { level: formatNumber(iv.level * 100, locale, 3) })}</th> : null;
   const rows: [string, Ppm][] = [
     [t("cap.observed"), r.ppm_observed],

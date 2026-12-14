@@ -8,6 +8,15 @@ const H = 200;
 const PAD = { l: 56, r: 92, t: 12, b: 24 };
 
 /** Motorun hesapladığı noktaları ve sınırları çizer; hiçbir hesap yapmaz. */
+/** Merkez çizgisinin simgesi, grafiğin türüne göre. */
+const CENTER_SYMBOL: Record<ChartSeries["kind"], string> = {
+  individuals: "x̄",
+  mean: "x̿",
+  moving_range: "MR̄",
+  range: "R̄",
+  std_dev: "s̄",
+};
+
 type CopyFactory = (svg: () => SVGSVGElement) => ReactNode;
 
 function SeriesPlot({ series, copyButton }: { series: ChartSeries; copyButton?: CopyFactory }) {
@@ -96,7 +105,7 @@ function SeriesPlot({ series, copyButton }: { series: ChartSeries; copyButton?: 
           </text>
         ))}
         {label(last.ucl, t("chart.ucl"))}
-        {label(last.center, "x̄")}
+        {label(last.center, CENTER_SYMBOL[series.kind])}
         {label(last.lcl, t("chart.lcl"))}
       </svg>
     </figure>
@@ -126,7 +135,7 @@ export function ControlChartView({ result, copyButton }: { result: ControlChartR
   return (
     <>
       <p className="muted">
-        x̄ = {formatNumber(result.mean, locale)}
+        {CENTER_SYMBOL[result.location.kind]} = {formatNumber(result.mean, locale)}
         {result.mean_given ? ` (${t("chart.given")})` : ""} · {t("chart.sigma")} = {formatNumber(result.sigma, locale)}
         {result.sigma_given ? ` (${t("chart.given")})` : ""}
       </p>

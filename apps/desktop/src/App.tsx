@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AnalysisDialog, type DialogKind } from "./components/AnalysisDialog";
 import { HYPOTHESIS_TYPES, HypothesisDialog } from "./components/HypothesisDialog";
 import { MenuButton } from "./components/MenuButton";
@@ -20,6 +20,22 @@ function describeError(e: unknown, t: Translate): string {
   }
   if (err && err.source === "internal") return t("err.internal", { message: err.message });
   return t("err.internal", { message: String(e) });
+}
+
+/** Hata mesajında hangi analizin başarısız olduğunu göstermek için. */
+function specTitle(spec: AnalysisSpec): MessageKey {
+  switch (spec.kind) {
+    case "descriptive":
+      return "desc.title";
+    case "regression":
+      return "reg.title";
+    case "control_chart":
+      return "chart.title";
+    case "capability":
+      return "cap.title";
+    case "hypothesis_test":
+      return `hyp.type.${spec.test.type}` as MessageKey;
+  }
 }
 
 export default function App() {
@@ -46,16 +62,23 @@ export default function App() {
       const record = await runAnalysis(spec);
       setEntries((es) => [{ record, names, dataKey }, ...es]);
     } catch (e) {
-      setEntries((es) => [{ error: describeError(e, t), names, dataKey }, ...es]);
+      const message = t("output.errorIn", { title: t(specTitle(spec)), message: describeError(e, t) });
+      setEntries((es) => [{ error: message, names, dataKey }, ...es]);
     }
   };
+
+  // Yeni sonuç en üste eklenir; çıktı aşağı kaydırılmışsa başa dön.
+  const outputRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    outputRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+  }, [entries.length]);
 
   // Bölme boyutları: çıktı bölmesinin yüksekliği oranı ve büyütülmüş bölme.
   const [split, setSplit] = useState(0.45);
   const [maxed, setMaxed] = useState<"output" | "sheet" | null>(null);
   const panesRef = useRef<HTMLElement>(null);
   const paneStyle =
-    maxed === null ? { gridTemplateRows: `${split}fr 6px ${1 - split}fr` } : { gridTemplateRows: "1fr" };
+    maxed === null ? { gridTemplateRows: `${split}fr 10px ${1 - split}fr` } : { gridTemplateRows: "1fr" };
   const startDrag = (e: React.MouseEvent) => {
     e.preventDefault();
     const rect = panesRef.current!.getBoundingClientRect();
@@ -148,7 +171,7 @@ export default function App() {
                   {maxed === "output" ? t("pane.restore") : t("pane.maximize")}
                 </button>
               </div>
-              <div className="pane-body">
+              <div className="pane-body" ref={outputRef}>
                 <OutputPane entries={entries} currentDataKey={dataKey} onRerun={run} />
               </div>
             </section>

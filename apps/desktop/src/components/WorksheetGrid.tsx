@@ -1,4 +1,4 @@
-import type { ClipboardEvent } from "react";
+import type { ClipboardEvent, KeyboardEvent } from "react";
 import { useI18n } from "../i18n";
 import { parseClipboardTable } from "../lib/numbers";
 import { pasteBlock, splitHeader, type SheetState } from "../sheet";
@@ -42,6 +42,22 @@ export function WorksheetGrid({ sheet, onChange }: Props) {
     onChange(next);
   };
 
+  // Excel gibi: hücreye girince içerik seçilir, yazılan eskisinin yerine geçer.
+  // Enter / ↓ alt hücreye, Shift+Enter / ↑ üst hücreye geçer.
+  const focusCell = (col: number, row: number) => {
+    if (row < 0 || row >= sheet.rows) return;
+    const el = document.querySelector<HTMLInputElement>(`input[data-cell="${col}:${row}"]`);
+    el?.focus();
+  };
+  const onKeyDown = (e: KeyboardEvent<HTMLInputElement>, col: number, row: number) => {
+    if (e.nativeEvent.isComposing) return;
+    if (e.key === "Enter" || e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const up = e.key === "ArrowUp" || (e.key === "Enter" && e.shiftKey);
+      focusCell(col, up ? row - 1 : row + 1);
+    }
+  };
+
   return (
     <div className="grid-scroll">
       <table className="grid">
@@ -78,6 +94,9 @@ export function WorksheetGrid({ sheet, onChange }: Props) {
                     value={c.cells[i] ?? ""}
                     onChange={(e) => setCell(j, i, e.target.value)}
                     onPaste={(e) => onPaste(e, j, i)}
+                    onFocus={(e) => e.currentTarget.select()}
+                    onKeyDown={(e) => onKeyDown(e, j, i)}
+                    data-cell={`${j}:${i}`}
                     aria-label={`${letter(j)}${i + 1}`}
                   />
                 </td>

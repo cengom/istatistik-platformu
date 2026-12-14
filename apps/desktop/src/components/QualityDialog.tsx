@@ -138,7 +138,8 @@ export function QualityDialog({ kind, worksheet, onRun, onClose }: Props) {
                 </label>
               </div>
             )}
-            {!specOk && <p className="muted">{t("dialog.needSpec")}</p>}
+            {/* Yer tutucu satır: uyarı çıkıp kaybolunca diyalog kaymasın. */}
+            <p className="muted hint reserve">{specOk ? " " : t("dialog.needSpec")}</p>
           </>
         )}
         <div className="dialog-actions">
