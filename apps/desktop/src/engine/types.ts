@@ -65,6 +65,21 @@ export interface RegressionResult {
   residuals: number[];
 }
 
+export type SigmaMethod = "average_moving_range" | "r_bar" | "s_bar" | "pooled";
+export type ChartType = "i_mr" | "xbar_r" | "xbar_s";
+export type SubgroupSpec = { by: "size"; size: number } | { by: "column"; column: string };
+
+export interface KnownParameters {
+  mean: number | null;
+  sigma: number | null;
+}
+
+export interface SpecLimits {
+  lsl: number | null;
+  usl: number | null;
+  target: number | null;
+}
+
 export type AnalysisSpec =
   | { kind: "descriptive"; worksheet: string; columns: string[] }
   | {
@@ -73,14 +88,86 @@ export type AnalysisSpec =
       response: string;
       predictors: string[];
       intercept: boolean;
+    }
+  | {
+      kind: "control_chart";
+      worksheet: string;
+      column: string;
+      chart: ChartType;
+      subgroup: SubgroupSpec;
+      known?: KnownParameters;
+    }
+  | {
+      kind: "capability";
+      worksheet: string;
+      column: string;
+      subgroup: SubgroupSpec;
+      spec: SpecLimits;
+      within_method?: SigmaMethod;
     };
+
+export interface ChartPoint {
+  value: number | null;
+  center: number;
+  lcl: number | null;
+  ucl: number;
+  size: number;
+  failed_tests: number[];
+}
+
+export type SeriesKind = "individuals" | "moving_range" | "mean" | "range" | "std_dev";
+
+export interface ChartSeries {
+  kind: SeriesKind;
+  points: ChartPoint[];
+}
+
+export interface ControlChartResult {
+  mean: number;
+  sigma: number;
+  sigma_method: SigmaMethod;
+  mean_given: boolean;
+  sigma_given: boolean;
+  location: ChartSeries;
+  dispersion: ChartSeries;
+}
+
+export interface Ppm {
+  below_lsl: number | null;
+  above_usl: number | null;
+  total: number;
+}
+
+export interface CapabilityResult {
+  n: number;
+  subgroup_count: number;
+  mean: number;
+  sigma_within: number;
+  sigma_within_method: SigmaMethod;
+  sigma_overall: number;
+  spec: SpecLimits;
+  cp: number | null;
+  cpl: number | null;
+  cpu: number | null;
+  cpk: number;
+  pp: number | null;
+  ppl: number | null;
+  ppu: number | null;
+  ppk: number;
+  cpm: number | null;
+  ppm_observed: Ppm;
+  ppm_expected_within: Ppm;
+  ppm_expected_overall: Ppm;
+}
 
 export type AnalysisOutput =
   | {
       kind: "descriptive";
       columns: { column: string; name: string; summary: Summary }[];
     }
-  | { kind: "regression"; result: RegressionResult };
+  | { kind: "regression"; result: RegressionResult }
+  | { kind: "control_chart"; result: ControlChartResult }
+  | { kind: "capability"; result: CapabilityResult };
 
 export interface AnalysisRecord {
   id: string;
