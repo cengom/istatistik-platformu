@@ -4,6 +4,7 @@ import { copySection, copySvgImage } from "../lib/clipboard";
 import { CapabilityView } from "./CapabilityView";
 import { AttributeChartView, ControlChartView } from "./ControlChartView";
 import { HistogramView } from "./HistogramView";
+import { ParetoView, ProbabilityView } from "./GraphViews";
 import { HypothesisView, hypothesisTitle } from "./HypothesisView";
 import { GageView, OneWayView } from "./AnovaView";
 import { type MessageKey, useI18n } from "../i18n";
@@ -36,6 +37,10 @@ function observations(r: AnalysisRecord): number | null {
       return r.output.result.n;
     case "histogram":
       return r.output.result.n;
+    case "pareto":
+      return null;
+    case "probability_plot":
+      return r.output.result.x.length;
     case "attribute_chart":
       return r.output.result.series.points.length;
     case "gage_rr": {
@@ -61,6 +66,8 @@ const TITLES: Record<AnalysisRecord["output"]["kind"], MessageKey> = {
   attribute_chart: "attr.title",
   histogram: "hist.title",
   gage_rr: "gage.title",
+  pareto: "pareto.title",
+  probability_plot: "prob.title",
 };
 
 function titleOf(r: AnalysisRecord): MessageKey {
@@ -286,6 +293,16 @@ function Entry({ e, stale, onRerun }: { e: OutputEntry; stale: boolean; onRerun:
       )}
       {r.output.kind === "attribute_chart" && (
         <AttributeChartView result={r.output.result} copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />} />
+      )}
+      {r.output.kind === "pareto" && (
+        <ParetoView result={r.output.result} copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />} />
+      )}
+      {r.output.kind === "probability_plot" && (
+        <ProbabilityView
+          result={r.output.result}
+          title={r.spec.kind === "probability_plot" ? `${t("prob.title")}: ${e.names[r.spec.column] ?? r.spec.column}` : undefined}
+          copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />}
+        />
       )}
       {r.output.kind === "histogram" && (
         <HistogramView

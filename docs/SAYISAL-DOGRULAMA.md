@@ -139,3 +139,5 @@ Birden çok tanımı olan istatistiklerde seçilen tanım burada kayıtlıdır.
 | Ayırt edilebilir kategori sayısı | ⌊1,41 · σ_parça/σ_GRR⌋, en az 1 (AIAG) |
 | P, NP, C, U grafikleri | Merkez ve sınırlar tüm veriden: p̄ = Σd/Σn, ū = Σc/Σn, c̄ = ortalama. Sınırlar ± 3σ, σ her noktanın örneklem büyüklüğüyle (P: √(p̄(1−p̄)/nᵢ), NP: √(nᵢp̄(1−p̄)), C: √c̄, U: √(ū/nᵢ)). Alt sınır sıfırın altına düşerse sınır yok; P'de üst sınır en çok 1. Varsayılan özel neden testleri 1–4 |
 | Histogram sınıfları | Sınıf sayısı Sturges (⌈log₂ n⌉ + 1); genişlik 1, 2, 2,5, 5 × 10ᵏ dizisinden yuvarlak bir sayıya büyütülür; sınıflar [a, b), en büyük değer son sınıfta. Normal eğri frekans ölçeğinde n · genişlik · φ, örneklem ortalaması ve std sapmasıyla |
+| Pareto | Kategoriler büyükten küçüğe, eşitlikte ilk görülen önce. "Diğer" birleştirmesi isteğe bağlı: birikimli yüzde verilen değere ulaştıktan sonraki kategoriler birleşir ve en sona konur; tek kategori kalacaksa birleştirilmez |
+| Normal olasılık grafiği | Çizim konumu Blom (i − 3/8)/(n + 1/4); doğru x = x̄ + s·z (s payda n − 1); normallik için Anderson-Darling |
