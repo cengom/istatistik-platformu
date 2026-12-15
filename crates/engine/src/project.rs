@@ -27,6 +27,7 @@ use crate::gage_type1;
 use crate::graphs::{self, BoxPlot, ParetoResult, ProbabilityPlot};
 use crate::hypothesis::{self, Alternative, TestResult};
 use crate::linearity;
+use crate::logistic;
 use crate::nonparametric;
 use crate::power;
 use crate::regression::{self, LinearModel, RegressionResult};
@@ -156,6 +157,17 @@ pub enum AnalysisSpec {
         response: ColumnId,
         predictors: Vec<ColumnId>,
         intercept: bool,
+    },
+    /// İkili lojistik regresyon: iki düzeyli yanıt, sayısal tahminciler.
+    LogisticRegression {
+        worksheet: WorksheetId,
+        response: ColumnId,
+        /// Olay (1) kabul edilen yanıt düzeyi; verilmezse sıralamada sonuncu.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        event: Option<String>,
+        predictors: Vec<ColumnId>,
+        #[serde(default = "default_confidence")]
+        confidence: f64,
     },
     ControlChart {
         worksheet: WorksheetId,
@@ -546,6 +558,12 @@ pub enum AnalysisOutput {
     Regression {
         result: RegressionResult,
     },
+    LogisticRegression {
+        result: Box<logistic::LogisticResult>,
+        /// Olay (1) ve referans (0) düzeyleri.
+        event: String,
+        reference: String,
+    },
     ControlChart {
         result: ControlChartResult,
     },
@@ -684,6 +702,64 @@ impl AnalysisSpec {
                 };
                 Ok(AnalysisOutput::Regression {
                     result: regression::fit(&model)?,
+                })
+            }
+            AnalysisSpec::LogisticRegression {
+                worksheet,
+                response,
+                event,
+                predictors,
+                confidence,
+            } => {
+                let ws = project.worksheet(worksheet)?;
+                if predictors.is_empty() {
+                    return Err(StatError::NotEnoughData { needed: 1, got: 0 });
+                }
+                let resp = labels(ws, response)?;
+                let xs = predictors
+                    .iter()
+                    .map(|id| Ok(ws.column(id)?.as_numeric()?.to_vec()))
+                    .collect::<StatResult<Vec<_>>>()?;
+                let mut levels: Vec<String> = resp.iter().flatten().cloned().collect();
+                levels.sort_by(|a, b| match (a.parse::<f64>(), b.parse::<f64>()) {
+                    (Ok(x), Ok(y)) => x.total_cmp(&y),
+                    _ => a.cmp(b),
+                });
+                levels.dedup();
+                if levels.len() != 2 {
+                    return Err(StatError::InvalidArgument {
+                        name: format!(
+                            "response must have exactly 2 levels, found {}",
+                            levels.len()
+                        ),
+                    });
+                }
+                let event = event.clone().unwrap_or_else(|| levels[1].clone());
+                let reference = match levels.iter().find(|l| **l != event) {
+                    Some(r) if levels.contains(&event) => r.clone(),
+                    _ => {
+                        return Err(StatError::InvalidArgument {
+                            name: "event level not in response".into(),
+                        });
+                    }
+                };
+                let mut y = Vec::new();
+                let mut cols: Vec<Vec<f64>> = vec![Vec::new(); xs.len()];
+                for (i, label) in resp.iter().enumerate() {
+                    let Some(label) = label else { continue };
+                    let row: Option<Vec<f64>> =
+                        xs.iter().map(|c| c.get(i).copied().flatten()).collect();
+                    if let Some(row) = row {
+                        y.push(if *label == event { 1.0 } else { 0.0 });
+                        for (c, v) in cols.iter_mut().zip(row) {
+                            c.push(v);
+                        }
+                    }
+                }
+                Ok(AnalysisOutput::LogisticRegression {
+                    result: Box::new(logistic::logistic_regression(&y, &cols, *confidence)?),
+                    event,
+                    reference,
                 })
             }
             AnalysisSpec::TimeWeightedChart {
