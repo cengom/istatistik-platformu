@@ -156,6 +156,7 @@ export type AnalysisSpec =
       confidence?: number;
     }
   | { kind: "two_way_anova"; worksheet: string; response: string; factor_a: string; factor_b: string; interaction?: boolean }
+  | { kind: "gage_linearity"; worksheet: string; reference: string; measurement: string; options?: { process_variation?: number | null } }
   | {
       kind: "gage_rr";
       worksheet: string;
@@ -540,6 +541,7 @@ export type AnalysisOutput =
   | { kind: "equal_variances"; result: EqualVariancesResult }
   | { kind: "nonparametric"; result: NonparametricResult }
   | { kind: "power_sample_size"; result: PowerResult }
+  | { kind: "gage_linearity"; result: LinearityResult }
   | { kind: "two_way_anova"; result: TwoWayResult }
   | { kind: "attribute_agreement"; result: AttributeAgreementResult }
   | { kind: "attribute_chart"; result: AttributeChartResult }
@@ -842,4 +844,36 @@ export interface ProbabilityPlot {
   std_dev: number;
   ticks: [number, number][];
   test: TestResult;
+}
+
+export interface LinearityCoefficient {
+  estimate: number;
+  se: number;
+  t: number;
+  p_value: number;
+}
+
+export interface BiasRow {
+  /** Genel satırda null. */
+  reference: number | null;
+  n: number;
+  bias: number;
+  sd: number | null;
+  t: number | null;
+  p_value: number | null;
+  percent_bias: number | null;
+}
+
+export interface LinearityResult {
+  n: number;
+  intercept: LinearityCoefficient;
+  slope: LinearityCoefficient;
+  s: number;
+  r_squared: number;
+  process_variation: number | null;
+  linearity: number | null;
+  percent_linearity: number;
+  bias: BiasRow[];
+  points: [number, number][];
+  band: [number, number, number, number][];
 }

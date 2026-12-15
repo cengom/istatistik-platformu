@@ -326,6 +326,32 @@ export const SAMPLES: SampleDataset[] = [
       return { name: "Salgı", columns: [{ name: "Salgı (µm)", values: runout }] };
     },
   },
+  {
+    id: "caliper",
+    title: { tr: "Kumpas doğrusallığı: referans blokları", en: "Caliper linearity: reference blocks" },
+    note: {
+      tr: "Doğrusallık ve sapma çalışması: Referans = Referans (mm), Ölçüm = Ölçüm (mm), süreç varyasyonu 2. Beş referans bloğu, her biri 10 kez ölçüldü; sapma büyük bloklarda azalıyor.",
+      en: "Linearity and bias study: Reference = Reference (mm), Measurement = Measurement (mm), process variation 2. Five reference blocks measured 10 times each; bias decreases on larger blocks.",
+    },
+    build: () => {
+      const rnd = normalGenerator(4242);
+      const refs = [5, 10, 15, 20, 25];
+      const reference: number[] = [];
+      const measured: number[] = [];
+      for (const r of refs)
+        for (let i = 0; i < 10; i++) {
+          reference.push(r);
+          measured.push(round(r + 0.06 - 0.004 * r + rnd(0, 0.012), 3));
+        }
+      return {
+        name: "Doğrusallık",
+        columns: [
+          { name: "Referans (mm)", values: reference },
+          { name: "Ölçüm (mm)", values: measured },
+        ],
+      };
+    },
+  },
 ];
 
 /** Örnek veri setini çalışma sayfasına dönüştürür. Sayılar yerel ayara göre yazılır. */
