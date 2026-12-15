@@ -136,7 +136,16 @@ export type AnalysisSpec =
   | { kind: "one_way_anova"; worksheet: string; response: string; factor: string; confidence?: number }
   | { kind: "equal_variances"; worksheet: string; response: string; factor: string; confidence?: number }
   | { kind: "nonparametric"; worksheet: string; test: NonparametricSpec; alternative?: Alternative }
-  | { kind: "power_sample_size"; test: PowerTest; sigma: number; alpha?: number; alternative?: Alternative; solve: PowerSolve }
+  | {
+      kind: "power_sample_size";
+      test: PowerTest;
+      sigma?: number;
+      baseline?: number;
+      levels?: number;
+      alpha?: number;
+      alternative?: Alternative;
+      solve: PowerSolve;
+    }
   | {
       kind: "attribute_agreement";
       worksheet: string;
@@ -646,7 +655,13 @@ export interface AttributeAgreementResult {
   all_vs_standard: Assessment | null;
 }
 
-export type PowerTest = "one_sample_t" | "paired_t" | "two_sample_t";
+export type PowerTest =
+  | "one_sample_t"
+  | "paired_t"
+  | "two_sample_t"
+  | "one_proportion"
+  | "two_proportions"
+  | "one_way_anova";
 
 export type PowerSolve =
   | { solve_for: "power"; sample_sizes: number[]; differences: number[] }
@@ -665,6 +680,10 @@ export interface PowerResult {
   alternative: Alternative;
   alpha: number;
   sigma: number;
+  /** Oran testlerinde p₀ ya da p₂. */
+  baseline?: number | null;
+  /** ANOVA'da grup sayısı. */
+  levels?: number | null;
   rows: PowerRow[];
   curves: { sample_size: number; points: [number, number][] }[];
 }

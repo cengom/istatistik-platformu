@@ -10,6 +10,17 @@ interface Props {
 
 type SolveFor = PowerSolve["solve_for"];
 
+const TESTS: PowerTest[] = ["one_sample_t", "paired_t", "two_sample_t", "one_proportion", "two_proportions", "one_way_anova"];
+
+/** Teste göre etki listesinin ve karşılaştırma oranının varsayılanı. */
+const DEFAULTS: Partial<Record<PowerTest, { effects: string; baseline: string }>> = {
+  one_proportion: { effects: "0,6", baseline: "0,5" },
+  two_proportions: { effects: "0,3", baseline: "0,2" },
+};
+
+export const isProportion = (t: PowerTest) => t === "one_proportion" || t === "two_proportions";
+export const isPerGroup = (t: PowerTest) => t === "two_sample_t" || t === "two_proportions" || t === "one_way_anova";
+
 /** Boşluk ya da noktalı virgülle ayrılmış sayı listesi; geçersizse null. */
 function parseList(text: string): number[] | null {
   const parts = text.split(/[\s;]+/).filter((p) => p !== "");
@@ -32,6 +43,8 @@ export function PowerDialog({ onRun, onClose }: Props) {
   const [diffs, setDiffs] = useState("1");
   const [powers, setPowers] = useState("0,8 0,9");
   const [sigma, setSigma] = useState("1");
+  const [baseline, setBaseline] = useState("0,5");
+  const [levels, setLevels] = useState("3");
   const [alpha, setAlpha] = useState("0,05");
   const [alternative, setAlternative] = useState<Alternative>("two_sided");
 
@@ -40,10 +53,21 @@ export function PowerDialog({ onRun, onClose }: Props) {
   const p = parseList(powers);
   const s = parseCell(sigma);
   const a = parseCell(alpha);
+  const b = parseCell(baseline);
+  const k = parseCell(levels);
+  const prop = isProportion(test);
+  const anova = test === "one_way_anova";
   const sizesOk = n !== null && n.every((v) => Number.isInteger(v) && v >= 2);
   const powersOk = p !== null && p.every((v) => v > 0 && v < 1);
-  const diffsOk = d !== null && d.every((v) => v !== 0);
-  const common = typeof s === "number" && s > 0 && typeof a === "number" && a > 0 && a < 1;
+  const baseOk = typeof b === "number" && b > 0 && b < 1;
+  const diffsOk =
+    d !== null &&
+    (prop ? d.every((v) => v > 0 && v < 1 && v !== b) : anova ? d.every((v) => v > 0) : d.every((v) => v !== 0));
+  const alphaOk = typeof a === "number" && a > 0 && a < 1;
+  const common =
+    alphaOk &&
+    (prop ? baseOk : typeof s === "number" && s > 0) &&
+    (!anova || (typeof k === "number" && Number.isInteger(k) && k >= 2));
   const canRun =
     common &&
     (solveFor === "power" ? sizesOk && diffsOk : solveFor === "sample_size" ? diffsOk && powersOk : sizesOk && powersOk);
@@ -55,7 +79,25 @@ export function PowerDialog({ onRun, onClose }: Props) {
         : solveFor === "sample_size"
           ? { solve_for: "sample_size", differences: d!, powers: p! }
           : { solve_for: "difference", sample_sizes: n!, powers: p! };
-    onRun({ kind: "power_sample_size", test, sigma: s as number, alpha: a as number, alternative, solve });
+    onRun({
+      kind: "power_sample_size",
+      test,
+      sigma: prop ? 1 : (s as number),
+      baseline: prop ? (b as number) : 0.5,
+      levels: anova ? (k as number) : 3,
+      alpha: a as number,
+      alternative: anova ? "greater" : alternative,
+      solve,
+    });
+  };
+
+  const changeTest = (next: PowerTest) => {
+    const def = DEFAULTS[next];
+    if (isProportion(next) !== prop || next === "one_way_anova" || anova) {
+      setDiffs(def?.effects ?? "1");
+    }
+    if (def) setBaseline(def.baseline);
+    setTest(next);
   };
 
   const field = (label: string, value: string, set: (v: string) => void, disabled: boolean) => (
@@ -72,8 +114,8 @@ export function PowerDialog({ onRun, onClose }: Props) {
         <div className="field-row">
           <label className="field">
             <span>{t("power.test")}</span>
-            <select value={test} onChange={(e) => setTest(e.target.value as PowerTest)}>
-              {(["one_sample_t", "paired_t", "two_sample_t"] as const).map((k) => (
+            <select value={test} onChange={(e) => changeTest(e.target.value as PowerTest)}>
+              {TESTS.map((k) => (
                 <option key={k} value={k}>
                   {t(`power.test.${k}` as MessageKey)}
                 </option>
@@ -85,28 +127,38 @@ export function PowerDialog({ onRun, onClose }: Props) {
             <select value={solveFor} onChange={(e) => setSolveFor(e.target.value as SolveFor)}>
               {(["sample_size", "power", "difference"] as const).map((k) => (
                 <option key={k} value={k}>
-                  {t(`power.solve.${k}` as MessageKey)}
+                  {t(k === "difference" && prop ? "power.solve.proportion" : (`power.solve.${k}` as MessageKey))}
                 </option>
               ))}
             </select>
           </label>
         </div>
         <div className="field-row">
-          {field(test === "two_sample_t" ? t("power.sizesPerGroup") : t("power.sizes"), sizes, setSizes, solveFor === "sample_size")}
-          {field(t("power.differences"), diffs, setDiffs, solveFor === "difference")}
+          {field(isPerGroup(test) ? t("power.sizesPerGroup") : t("power.sizes"), sizes, setSizes, solveFor === "sample_size")}
+          {field(
+            prop || anova ? t(`power.effects.${test}` as MessageKey) : t("power.differences"),
+            diffs,
+            setDiffs,
+            solveFor === "difference",
+          )}
           {field(t("power.powers"), powers, setPowers, solveFor === "power")}
         </div>
         <div className="field-row">
-          {field(t("power.sigma"), sigma, setSigma, false)}
+          {prop
+            ? field(t(`power.baseline.${test}` as MessageKey), baseline, setBaseline, false)
+            : field(t("power.sigma"), sigma, setSigma, false)}
+          {anova && field(t("power.levels"), levels, setLevels, false)}
           {field(t("power.alpha"), alpha, setAlpha, false)}
-          <label className="field">
-            <span>{t("hyp.alternative")}</span>
-            <select value={alternative} onChange={(e) => setAlternative(e.target.value as Alternative)}>
-              <option value="two_sided">{t("hyp.alt.two_sided")}</option>
-              <option value="less">{t("hyp.alt.less")}</option>
-              <option value="greater">{t("hyp.alt.greater")}</option>
-            </select>
-          </label>
+          {!anova && (
+            <label className="field">
+              <span>{t("hyp.alternative")}</span>
+              <select value={alternative} onChange={(e) => setAlternative(e.target.value as Alternative)}>
+                <option value="two_sided">{t("hyp.alt.two_sided")}</option>
+                <option value="less">{t("hyp.alt.less")}</option>
+                <option value="greater">{t("hyp.alt.greater")}</option>
+              </select>
+            </label>
+          )}
         </div>
         <p className="muted hint">{t("power.listHint")}</p>
         <div className="dialog-actions">

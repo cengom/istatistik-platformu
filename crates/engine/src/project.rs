@@ -275,7 +275,15 @@ pub enum AnalysisSpec {
     /// Güç ve örneklem büyüklüğü (t testleri); çalışma sayfası gerekmez.
     PowerSampleSize {
         test: power::PowerTest,
+        /// t testleri ve ANOVA için standart sapma (oranlarda kullanılmaz).
+        #[serde(default = "default_sigma")]
         sigma: f64,
+        /// Oran testlerinde hipotez oranı p₀ ya da karşılaştırma oranı p₂.
+        #[serde(default = "default_baseline")]
+        baseline: f64,
+        /// Tek yönlü ANOVA'da grup sayısı.
+        #[serde(default = "default_levels")]
+        levels: usize,
         #[serde(default = "default_alpha")]
         alpha: f64,
         #[serde(default)]
@@ -368,6 +376,18 @@ fn default_within_method() -> SigmaMethod {
 
 fn default_other_label() -> String {
     "Diğer".into()
+}
+
+fn default_sigma() -> f64 {
+    1.0
+}
+
+fn default_baseline() -> f64 {
+    0.5
+}
+
+fn default_levels() -> usize {
+    3
 }
 
 fn default_alpha() -> f64 {
@@ -731,11 +751,23 @@ impl AnalysisSpec {
             AnalysisSpec::PowerSampleSize {
                 test,
                 sigma,
+                baseline,
+                levels,
                 alpha,
                 alternative,
                 solve,
             } => Ok(AnalysisOutput::PowerSampleSize {
-                result: power::solve(*test, *sigma, *alpha, *alternative, solve)?,
+                result: power::solve(
+                    &power::PowerSetup {
+                        test: *test,
+                        sigma: *sigma,
+                        baseline: *baseline,
+                        levels: *levels,
+                        alpha: *alpha,
+                        alternative: *alternative,
+                    },
+                    solve,
+                )?,
             }),
             AnalysisSpec::Nonparametric {
                 worksheet,
