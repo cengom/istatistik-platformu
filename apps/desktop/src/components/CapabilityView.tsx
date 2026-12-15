@@ -1,6 +1,6 @@
 import type { Bounds, CapabilityResult, Ppm } from "../engine/types";
 import { useI18n } from "../i18n";
-import { formatNumber } from "../lib/numbers";
+import { formatNumber, formatP } from "../lib/numbers";
 import type { CopyFactory } from "./ControlChartView";
 import { HistogramView } from "./HistogramView";
 
@@ -16,9 +16,40 @@ export function CapabilityView({ result: r, copyButton }: { result: CapabilityRe
     [t("cap.expWithin"), r.ppm_expected_within],
     [t("cap.expOverall"), r.ppm_expected_overall],
   ];
+  const tr = r.transform ?? null;
+  const pv = (v: number | null | undefined) => (v === null || v === undefined ? "—" : formatP(v, locale));
   return (
     <>
-      {r.histogram && <HistogramView result={r.histogram} spec={r.spec} copyButton={copyButton} title={t("cap.histogram")} />}
+      {tr && (
+        <div className="transform-box">
+          <p>
+            <strong>{t("cap.boxCoxTitle", { lambda: formatNumber(tr.lambda, locale, 4) })}</strong>{" "}
+            {tr.estimate
+              ? t("cap.boxCoxEstimate", {
+                  mle: formatNumber(tr.estimate.lambda_mle, locale, 4),
+                  lo: formatNumber(tr.estimate.ci_lower, locale, 3),
+                  hi: formatNumber(tr.estimate.ci_upper, locale, 3),
+                })
+              : t("cap.boxCoxFixed")}
+          </p>
+          <p className="muted">
+            {t("cap.boxCoxNormality", { before: pv(tr.normality_p_before), after: pv(tr.normality_p_after) })}{" "}
+            {t("cap.boxCoxSpec", {
+              lsl: f(tr.original_spec.lsl),
+              usl: f(tr.original_spec.usl),
+              target: f(tr.original_spec.target),
+            })}
+          </p>
+        </div>
+      )}
+      {r.histogram && (
+        <HistogramView
+          result={r.histogram}
+          spec={r.spec}
+          copyButton={copyButton}
+          title={tr ? t("cap.histogramTransformed") : t("cap.histogram")}
+        />
+      )}
       <table className="result">
         <thead>
           <tr>

@@ -116,6 +116,8 @@ eklenecek.
   (2^(4−1), I = ABCD) etkileri ve alias yapısı; üreteç ve çözünürlükler NIST
   e-Handbook tablosuyla. Kodsuz denklemin tasarım noktalarında kodlu modelle
   aynı değeri verdiği test edilir.
+- **Box-Cox:** λ tahmini, güven aralığı ve log-olabilirlik SciPy `boxcox`,
+  `boxcox_llf` ile; dönüştürülmüş yeterlilik NumPy ile hesaplanan Pp/Ppk ile.
 - **Planlanan:** R ve SciPy ile rastgele üretilmiş binlerce veri setinde
   karşılaştırma; Montgomery ve AIAG el kitaplarındaki çözümlü örnekler
   (SPC, yeterlilik, MSA).
@@ -138,6 +140,8 @@ Birden çok tanımı olan istatistiklerde seçilen tanım burada kayıtlıdır.
 | Xbar-S σ | Ortalama(sᵢ / c4(nᵢ)), tek gözlemli alt gruplar hariç |
 | Yeterlilikte alt grup içi σ | Alt grup büyüklüğü 1 ise MR̄ / d2(2); aksi halde birleştirilmiş std sapma / c4(Σ(nᵢ−1)+1) |
 | Yeterlilikte genel σ | Tüm verinin örneklem std sapması (payda n − 1), c4 düzeltmesi yok |
+| Box-Cox dönüşümü | (y^λ − 1)/λ, λ = 0'da ln y (artan biçim; indeksler y^λ ile aynı). λ profil log-olabilirliği ℓ(λ) = (λ − 1)Σ ln y − n/2·ln σ̂²(λ) (σ̂² payda n) en büyüklenerek, [−5, 5] aralığında Brent yöntemiyle. %95 aralık: ℓ(λ) ≥ ℓ(λ̂) − χ²₁;₀,₉₅/2. Kullanılan λ: 0,5'in katına yuvarlanmış değer aralıktaysa o, değilse λ̂ |
+| Box-Cox yeterlilik | Veri, AŞS, ÜŞS ve hedef dönüştürülür, normal yeterlilik dönüştürülmüş ölçekte hesaplanır. Veri ve sınırlar pozitif olmalı. Dönüşümden önce ve sonra Anderson-Darling p değeri bildirilir |
 | Cpm | (ÜŞS − AŞS) / (6·√(Σ(x − T)² / (n − 1))) |
 | Özel neden testleri | Nelson (1984) varsayılanları: 1) 1 nokta > 3σ, 2) 9 nokta aynı tarafta, 3) 6 nokta sürekli artan/azalan, 4) 14 nokta sırayla aşağı-yukarı, 5) 3'ün 2'si aynı tarafta > 2σ, 6) 5'in 4'ü aynı tarafta > 1σ, 7) 15 nokta 1σ içinde, 8) 8 nokta 1σ dışında. Pencereyi tamamlayan son nokta işaretlenir; 5 ve 6'da son nokta da bölge dışında olmalıdır. Dağılım grafiklerinde (MR, R, S) yalnızca test 1 uygulanır. Eksik nokta pencereyi böler. |
 | İki örneklem t | Varsayılan Welch (varyanslar eşit kabul edilmez), serbestlik derecesi Welch–Satterthwaite; "varyansları eşit kabul et" seçilirse birleştirilmiş varyans, SD = n₁ + n₂ − 2 |

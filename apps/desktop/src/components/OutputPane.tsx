@@ -87,6 +87,7 @@ const TITLES: Record<AnalysisRecord["output"]["kind"], MessageKey> = {
 function titleOf(r: AnalysisRecord): MessageKey {
   if (r.spec.kind === "hypothesis_test") return hypothesisTitle(r.spec);
   if (r.spec.kind === "proportion_test") return proportionTitle(r.spec);
+  if (r.output.kind === "capability" && r.output.result.transform) return "cap.titleBoxCox";
   return TITLES[r.output.kind];
 }
 

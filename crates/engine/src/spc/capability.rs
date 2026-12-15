@@ -26,6 +26,7 @@ use crate::descriptive;
 use crate::distributions::{chi_squared, normal};
 use crate::error::{StatError, StatResult};
 use crate::numeric::sum;
+use crate::transform::{self, BoxCoxEstimate};
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct SpecLimits {
@@ -74,6 +75,98 @@ pub struct CapabilityResult {
     /// Verinin histogramı ve genel σ ile normal eğri.
     #[serde(default)]
     pub histogram: Option<descriptive::Histogram>,
+    /// Veri dönüştürüldüyse (Box-Cox): tüm değerler ve sınırlar dönüştürülmüş
+    /// ölçektedir; özgün sınırlar burada.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transform: Option<TransformInfo>,
+}
+
+/// Yeterlilikten önce uygulanacak dönüşüm.
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum CapabilityTransform {
+    #[default]
+    None,
+    /// Box-Cox; `lambda` verilmezse veriden tahmin edilir.
+    BoxCox {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        lambda: Option<f64>,
+    },
+}
+
+impl CapabilityTransform {
+    pub fn is_none(&self) -> bool {
+        matches!(self, CapabilityTransform::None)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TransformInfo {
+    pub lambda: f64,
+    /// λ veriden tahmin edildiyse ayrıntılar.
+    pub estimate: Option<BoxCoxEstimate>,
+    pub original_spec: SpecLimits,
+    /// Anderson-Darling normallik p değeri: dönüşümden önce ve sonra.
+    #[serde(default)]
+    pub normality_p_before: Option<f64>,
+    #[serde(default)]
+    pub normality_p_after: Option<f64>,
+}
+
+/// Dönüşüm uygulayıp normal yeterlilik hesaplar. Dönüşüm artan olduğu için
+/// gözlenen ppm değişmez; beklenen ppm dönüştürülmüş ölçekteki normal
+/// dağılımdan gelir.
+pub fn transformed_capability(
+    subgroups: &[Vec<f64>],
+    spec: SpecLimits,
+    method: SigmaMethod,
+    transform: CapabilityTransform,
+) -> StatResult<CapabilityResult> {
+    let CapabilityTransform::BoxCox { lambda } = transform else {
+        return normal_capability(subgroups, spec, method);
+    };
+    let x: Vec<f64> = subgroups.iter().flatten().copied().collect();
+    let (lambda, estimate) = match lambda {
+        Some(l) if l.is_finite() => (l, None),
+        Some(_) => {
+            return Err(StatError::InvalidArgument {
+                name: "lambda".into(),
+            });
+        }
+        None => {
+            let e = transform::estimate_lambda(&x)?;
+            (transform::chosen_lambda(&e), Some(e))
+        }
+    };
+    let t = |v: f64, what: &str| transform::box_cox_checked(v, lambda, what);
+    let groups = subgroups
+        .iter()
+        .map(|g| {
+            g.iter()
+                .map(|&v| t(v, "data"))
+                .collect::<StatResult<Vec<f64>>>()
+        })
+        .collect::<StatResult<Vec<_>>>()?;
+    let tspec = SpecLimits {
+        lsl: spec.lsl.map(|v| t(v, "LSL")).transpose()?,
+        usl: spec.usl.map(|v| t(v, "USL")).transpose()?,
+        target: spec.target.map(|v| t(v, "target")).transpose()?,
+    };
+    let mut r = normal_capability(&groups, tspec, method)?;
+    let flat: Vec<f64> = groups.iter().flatten().copied().collect();
+    let ad = |v: &[f64]| {
+        crate::hypothesis::anderson_darling(v)
+            .ok()
+            .map(|t| t.p_value)
+    };
+    r.transform = Some(TransformInfo {
+        lambda,
+        estimate,
+        original_spec: spec,
+        normality_p_before: ad(&x),
+        normality_p_after: ad(&flat),
+    });
+    Ok(r)
 }
 
 /// Yeterlilik indeksleri için kullanılan güven düzeyi.
@@ -260,6 +353,7 @@ pub fn normal_capability(
         ppm_expected_overall: expected(sigma_overall),
         intervals,
         histogram: descriptive::histogram(&x, None).ok(),
+        transform: None,
     })
 }
 
@@ -268,6 +362,63 @@ mod unit_tests {
     use super::*;
     use crate::numeric::lre;
     use crate::spc::constants::c4;
+
+    const LOGNORMAL: [f64; 40] = [
+        2.751, 4.375, 4.173, 2.274, 2.449, 2.26, 3.318, 2.665, 3.53, 1.424, 4.703, 2.628, 3.449,
+        2.591, 2.381, 3.197, 3.628, 2.532, 2.577, 3.456, 2.004, 1.6, 3.121, 2.15, 1.388, 2.044,
+        2.308, 1.79, 1.612, 2.753, 3.721, 2.505, 2.095, 3.11, 3.494, 2.447, 3.289, 3.916, 2.528,
+        2.045,
+    ];
+
+    // Referans: NumPy ile dönüştürülmüş veride Pp/Ppk (s payda n − 1).
+    // λ = 0,5 (SciPy tahmini 0,3025, yuvarlanmış değer güven aralığında) ve
+    // elle verilen λ = 0 (ln).
+    #[test]
+    fn box_cox_capability() {
+        let g: Vec<Vec<f64>> = LOGNORMAL.iter().map(|&v| vec![v]).collect();
+        let lim = spec(0.8, 9.0);
+        let r = transformed_capability(
+            &g,
+            lim,
+            SigmaMethod::Pooled,
+            CapabilityTransform::BoxCox { lambda: None },
+        )
+        .unwrap();
+        let tr = r.transform.as_ref().unwrap();
+        assert_eq!(tr.lambda, 0.5);
+        assert_eq!(tr.original_spec, lim);
+        assert!(tr.normality_p_after.unwrap() > tr.normality_p_before.unwrap());
+        assert!(lre(r.mean, 1.2859619483230522) >= 12.0);
+        assert!(lre(r.sigma_overall, 0.48627740755712895) >= 12.0);
+        assert!(lre(r.pp.unwrap(), 1.4433275987998113) >= 12.0);
+        assert!(lre(r.ppk, 1.0262369743806075) >= 12.0);
+        let r = transformed_capability(
+            &g,
+            lim,
+            SigmaMethod::Pooled,
+            CapabilityTransform::BoxCox { lambda: Some(0.0) },
+        )
+        .unwrap();
+        assert!(lre(r.pp.unwrap(), 1.3445045066510064) >= 12.0);
+        assert!(lre(r.ppk, 1.3270528624084958) >= 12.0);
+        assert!(r.transform.unwrap().estimate.is_none());
+        // Sınır sıfır ya da negatifse dönüşüm tanımsız.
+        assert!(
+            transformed_capability(
+                &g,
+                spec(-1.0, 9.0),
+                SigmaMethod::Pooled,
+                CapabilityTransform::BoxCox { lambda: Some(0.5) },
+            )
+            .is_err()
+        );
+        // Dönüşümsüz yol normal_capability ile aynı.
+        assert_eq!(
+            transformed_capability(&g, lim, SigmaMethod::Pooled, CapabilityTransform::None)
+                .unwrap(),
+            normal_capability(&g, lim, SigmaMethod::Pooled).unwrap()
+        );
+    }
 
     fn spec(l: f64, u: f64) -> SpecLimits {
         SpecLimits {

@@ -221,6 +221,19 @@ export const SAMPLES: SampleDataset[] = [
       };
     },
   },
+  {
+    id: "skewed",
+    title: { tr: "Yüzey pürüzlülüğü: çarpık veri, Box-Cox", en: "Surface roughness: skewed data, Box-Cox" },
+    note: {
+      tr: "Yeterlilik analizi: alt grup büyüklüğü 1, ÜŞS 6. Önce dönüşümsüz çalıştırın, sonra Dönüşüm: Box-Cox (λ veriden tahmin) seçip karşılaştırın. Olasılık grafiği verinin sağa çarpık olduğunu gösterir.",
+      en: "Capability analysis: subgroup size 1, USL 6. Run it first without a transformation, then with Box-Cox (λ estimated) and compare. The probability plot shows the data are right-skewed.",
+    },
+    build: () => {
+      const z = normalGenerator(31);
+      const ra = Array.from({ length: 60 }, () => round(Math.exp(z(0.9, 0.38)), 3));
+      return { name: "Pürüzlülük", columns: [{ name: "Ra (µm)", values: ra }] };
+    },
+  },
 ];
 
 /** Örnek veri setini çalışma sayfasına dönüştürür. Sayılar yerel ayara göre yazılır. */

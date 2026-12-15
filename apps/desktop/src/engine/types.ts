@@ -106,6 +106,7 @@ export type AnalysisSpec =
       subgroup: SubgroupSpec;
       spec: SpecLimits;
       within_method?: SigmaMethod;
+      transform?: CapabilityTransform;
     }
   | { kind: "attribute_chart"; worksheet: string; chart: AttributeChartType; counts: string; size?: SampleSize }
   | { kind: "histogram"; worksheet: string; column: string; bins?: number }
@@ -368,6 +369,17 @@ export interface CapabilityResult {
   ppm_expected_overall: Ppm;
   intervals?: CapabilityIntervals | null;
   histogram?: Histogram | null;
+  transform?: TransformInfo | null;
+}
+
+export type CapabilityTransform = { type: "none" } | { type: "box_cox"; lambda?: number };
+
+export interface TransformInfo {
+  lambda: number;
+  estimate: { lambda_mle: number; ci_lower: number; ci_upper: number; rounded: number; log_likelihood: number } | null;
+  original_spec: SpecLimits;
+  normality_p_before: number | null;
+  normality_p_after: number | null;
 }
 
 export interface Bounds {

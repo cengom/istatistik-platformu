@@ -166,3 +166,6 @@ table.result td.cell-stack { line-height: 1.35; }
 table.result th.indent-1 { padding-left: 18px; font-weight: 500; }
 table.result th.indent-2 { padding-left: 32px; font-weight: 400; }
 table.result td.text { text-align: left; color: #4b5563; }
+
+.transform-box { border-left: 3px solid #b45309; background: #fdf6ec; padding: 6px 10px; margin: 6px 0 10px; }
+.transform-box p { margin: 2px 0; }
