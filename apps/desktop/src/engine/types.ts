@@ -105,6 +105,15 @@ export type AnalysisSpec =
       intercept: boolean;
     }
   | {
+      kind: "logistic_regression";
+      worksheet: string;
+      response: string;
+      /** Olay (1) kabul edilen düzey; verilmezse sıralamada sonuncu. */
+      event?: string | null;
+      predictors: string[];
+      confidence?: number;
+    }
+  | {
       kind: "control_chart";
       worksheet: string;
       column: string;
@@ -570,6 +579,7 @@ export type AnalysisOutput =
       columns: { column: string; name: string; summary: Summary }[];
     }
   | { kind: "regression"; result: RegressionResult }
+  | { kind: "logistic_regression"; result: LogisticResult; event: string; reference: string }
   | { kind: "control_chart"; result: ControlChartResult }
   | { kind: "capability"; result: CapabilityResult }
   | { kind: "distribution_capability"; result: DistributionCapability }
@@ -964,4 +974,37 @@ export interface TimeWeightedResult {
   sigma_given: boolean;
   standardized: boolean;
   points: TimeWeightedPoint[];
+}
+
+// Kaynak: crates/engine/src/logistic.rs
+export interface LogisticCoefficient {
+  /** Sabit terimde null, aksi hâlde tahminci sırası. */
+  predictor: number | null;
+  estimate: number;
+  se: number;
+  z: number;
+  p_value: number;
+  odds_ratio: number | null;
+  or_lower: number | null;
+  or_upper: number | null;
+}
+
+export interface LogisticResult {
+  n: number;
+  events: number;
+  confidence: number;
+  coefficients: LogisticCoefficient[];
+  log_likelihood: number;
+  null_log_likelihood: number;
+  deviance: number;
+  g: number;
+  g_df: number;
+  g_p_value: number;
+  mcfadden_r2: number;
+  aic: number;
+  iterations: number;
+  /** [[gerçek 0: tahmin 0, tahmin 1], [gerçek 1: tahmin 0, tahmin 1]] (eşik 0,5). */
+  classification: [[number, number], [number, number]];
+  curve: [number, number][] | null;
+  points: [number, number][] | null;
 }

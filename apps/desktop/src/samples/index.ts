@@ -365,6 +365,37 @@ export const SAMPLES: SampleDataset[] = [
       return { name: "Tip 1", columns: [{ name: "Çap (mm)", values }] };
     },
   },
+  {
+    id: "soldering",
+    title: { tr: "Lehim bağlantısı: sıcaklık ve süreye göre kusur", en: "Solder joints: defects by temperature and time" },
+    note: {
+      tr: "İkili lojistik regresyon: Yanıt = Sonuç, olay düzeyi Kusurlu, tahminciler Sıcaklık (°C) ve Süre (s). 120 bağlantı; düşük sıcaklıkta ve kısa sürede kusur olasılığı artıyor. Tek tahminciyle (Sıcaklık) olasılık eğrisi çizilir.",
+      en: "Binary logistic regression: Response = Sonuç, event level Kusurlu, predictors Sıcaklık (°C) and Süre (s). 120 joints; the defect probability rises at low temperature and short time. With one predictor (Sıcaklık) the probability curve is drawn.",
+    },
+    build: () => {
+      const rnd = mulberry32(2718);
+      const temp: number[] = [];
+      const time: number[] = [];
+      const result: string[] = [];
+      for (let i = 0; i < 120; i++) {
+        const tc = round(235 + 30 * rnd(), 1);
+        const ts = round(2 + 3 * rnd(), 2);
+        // Gerçek model: logit p = 33 − 0,12·T − 0,8·t
+        const p = 1 / (1 + Math.exp(-(33 - 0.12 * tc - 0.8 * ts)));
+        temp.push(tc);
+        time.push(ts);
+        result.push(rnd() < p ? "Kusurlu" : "Uygun");
+      }
+      return {
+        name: "Lehim",
+        columns: [
+          { name: "Sıcaklık (°C)", values: temp },
+          { name: "Süre (s)", values: time },
+          { name: "Sonuç", values: result },
+        ],
+      };
+    },
+  },
 ];
 
 /** Örnek veri setini çalışma sayfasına dönüştürür. Sayılar yerel ayara göre yazılır. */

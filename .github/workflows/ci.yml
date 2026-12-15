@@ -4,10 +4,15 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
+# Çalışmalar birbirini iptal etmez. Eskiden aynı dala gelen her yeni gönderim
+# önceki çalışmayı iptal ediyordu; en yavaş iş olan macOS masaüstü derlemesi
+# hep yarıda kalıyor ve GitHub bunu "run failed / Cancelled" e-postası olarak
+# bildiriyordu. Her commit kendi sonucunu alsın diye grup commit'e göre kurulur.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.head.sha || github.sha }}
+  cancel-in-progress: false
 
 jobs:
   engine:
@@ -46,8 +51,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        # macOS makinesi PR'larda sık sık 15 dakika içinde atanamıyor ve iş
+        # adımsız "Cancelled" olarak bitiyor (kod hatası değil). Bu yüzden
+        # macOS derlemesi yalnızca main'e gönderimde ve elle çalıştırmada
+        # yapılır; PR'larda Windows derlemesi masaüstü kabuğunu denetler.
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["windows-latest"]' || '["macos-latest", "windows-latest"]') }}
     runs-on: ${{ matrix.os }}
+    # macOS makinesi bulunamazsa tüm çalışma kırmızıya dönmesin.
+    continue-on-error: ${{ matrix.os == 'macos-latest' }}
+    # Takılan bir derleme saatlerce çalışmasın; normalde ~3 dk sürer.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
