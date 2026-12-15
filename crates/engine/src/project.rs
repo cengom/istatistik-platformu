@@ -31,6 +31,7 @@ use crate::linearity;
 use crate::nonparametric;
 use crate::power;
 use crate::regression::{self, LinearModel, RegressionResult};
+use crate::run_chart::{self, RunChartResult};
 use crate::spc::attribute_capability;
 use crate::spc::attributes::{self, AttributeChart, AttributeChartResult};
 use crate::spc::capability::{
@@ -167,6 +168,13 @@ pub enum AnalysisSpec {
         response: ColumnId,
         predictors: Vec<ColumnId>,
         intercept: bool,
+    },
+    /// Çalışma grafiği ve rastgele olmayan desen testleri.
+    RunChart {
+        worksheet: WorksheetId,
+        column: ColumnId,
+        #[serde(default = "default_order")]
+        subgroup_size: usize,
     },
     ControlChart {
         worksheet: WorksheetId,
@@ -564,6 +572,9 @@ pub enum AnalysisOutput {
     Regression {
         result: RegressionResult,
     },
+    RunChart {
+        result: RunChartResult,
+    },
     ControlChart {
         result: ControlChartResult,
     },
@@ -655,6 +666,23 @@ impl AnalysisSpec {
     /// Tanımı projedeki güncel veri üzerinde çalıştırır.
     pub fn run(&self, project: &Project) -> StatResult<AnalysisOutput> {
         match self {
+            AnalysisSpec::RunChart {
+                worksheet,
+                column,
+                subgroup_size,
+            } => {
+                let ws = project.worksheet(worksheet)?;
+                let x: Vec<f64> = ws
+                    .column(column)?
+                    .as_numeric()?
+                    .iter()
+                    .flatten()
+                    .copied()
+                    .collect();
+                Ok(AnalysisOutput::RunChart {
+                    result: run_chart::run_chart(&x, *subgroup_size)?,
+                })
+            }
             AnalysisSpec::FittedLine {
                 worksheet,
                 response,
