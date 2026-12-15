@@ -2,8 +2,9 @@ import type { AnalysisRecord, AnalysisSpec, RegressionResult, Summary } from "..
 import { useRef, useState } from "react";
 import { copySection, copySvgImage } from "../lib/clipboard";
 import { CapabilityView } from "./CapabilityView";
-import { AttributeChartView, ControlChartView } from "./ControlChartView";
+import { AttributeChartView, ControlChartView, type CopyFactory } from "./ControlChartView";
 import { HistogramView } from "./HistogramView";
+import { ResidualPlots } from "./ResidualPlots";
 import { ParetoView, ProbabilityView } from "./GraphViews";
 import { HypothesisView, hypothesisTitle } from "./HypothesisView";
 import { GageView, OneWayView } from "./AnovaView";
@@ -136,7 +137,17 @@ function DescriptiveTable({ columns }: { columns: { name: string; summary: Summa
   );
 }
 
-function RegressionView({ result, terms, response }: { result: RegressionResult; terms: string[]; response: string }) {
+function RegressionView({
+  result,
+  terms,
+  response,
+  copyButton,
+}: {
+  result: RegressionResult;
+  terms: string[];
+  response: string;
+  copyButton?: CopyFactory;
+}) {
   const { t, locale } = useI18n();
   const f = (v: number) => formatNumber(v, locale);
   const termName = (p: number | null) => (p === null ? t("reg.constant") : terms[p]);
@@ -150,6 +161,9 @@ function RegressionView({ result, terms, response }: { result: RegressionResult;
       })
       .join(" ");
   const total = { df: result.regression.df + result.residual.df, ss: result.regression.ss + result.residual.ss };
+  const d = result.diagnostics ?? null;
+  const hasVif = !!d && d.vif.some((v) => v !== null);
+  const vifOf = (p: number | null) => (p === null || !d ? null : d.vif[p]);
   return (
     <>
       <h4>{t("reg.equation")}</h4>
@@ -163,18 +177,23 @@ function RegressionView({ result, terms, response }: { result: RegressionResult;
             <th>{t("reg.se")}</th>
             <th>{t("reg.t")}</th>
             <th>{t("hyp.p")}</th>
+            {hasVif && <th>VIF</th>}
           </tr>
         </thead>
         <tbody>
-          {result.coefficients.map((c) => (
-            <tr key={String(c.predictor)}>
-              <th>{termName(c.predictor)}</th>
-              <td>{f(c.estimate)}</td>
-              <td>{f(c.std_error)}</td>
-              <td>{f(c.t_value)}</td>
-              <td>{formatP(c.p_value, locale)}</td>
-            </tr>
-          ))}
+          {result.coefficients.map((c) => {
+            const vif = vifOf(c.predictor);
+            return (
+              <tr key={String(c.predictor)}>
+                <th>{termName(c.predictor)}</th>
+                <td>{f(c.estimate)}</td>
+                <td>{f(c.std_error)}</td>
+                <td>{f(c.t_value)}</td>
+                <td>{formatP(c.p_value, locale)}</td>
+                {hasVif && <td className={vif !== null && vif > 10 ? "signal" : ""}>{vif === null ? "" : formatNumber(vif, locale, 4)}</td>}
+              </tr>
+            );
+          })}
         </tbody>
       </table>
       <h4>{t("reg.summary")}</h4>
@@ -185,6 +204,7 @@ function RegressionView({ result, terms, response }: { result: RegressionResult;
             <th>{t("reg.r2")}</th>
             <th>{t("reg.adjR2")}</th>
             <th>{t("reg.n")}</th>
+            {d && <th>Durbin-Watson</th>}
           </tr>
         </thead>
         <tbody>
@@ -193,6 +213,7 @@ function RegressionView({ result, terms, response }: { result: RegressionResult;
             <td>{formatNumber(result.r_squared * 100, locale, 4)}%</td>
             <td>{formatNumber(result.adj_r_squared * 100, locale, 4)}%</td>
             <td>{result.n}</td>
+            {d && <td>{formatNumber(d.durbin_watson, locale, 4)}</td>}
           </tr>
         </tbody>
       </table>
@@ -235,6 +256,44 @@ function RegressionView({ result, terms, response }: { result: RegressionResult;
           </tr>
         </tbody>
       </table>
+      {hasVif && <p className="muted">{t("reg.vifNote")}</p>}
+      {d && d.unusual.length > 0 && (
+        <>
+          <h4>{t("reg.unusual")}</h4>
+          <table className="result">
+            <thead>
+              <tr>
+                <th>{t("reg.obs")}</th>
+                <th>{response}</th>
+                <th>{t("reg.fitted")}</th>
+                <th>{t("reg.residual")}</th>
+                <th>{t("reg.stdResidual")}</th>
+                <th>{t("reg.leverage")}</th>
+                <th>Cook D</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {d.unusual.map((u) => (
+                <tr key={u.index}>
+                  <th>{u.index + 1}</th>
+                  <td>{f(result.fitted[u.index] + result.residuals[u.index])}</td>
+                  <td>{f(result.fitted[u.index])}</td>
+                  <td>{f(result.residuals[u.index])}</td>
+                  <td className={u.large_residual ? "signal" : ""}>{formatNumber(d.standardized[u.index], locale, 4)}</td>
+                  <td className={u.high_leverage ? "signal" : ""}>{formatNumber(d.leverage[u.index], locale, 4)}</td>
+                  <td>{formatNumber(d.cooks_distance[u.index], locale, 4)}</td>
+                  <td className="text">
+                    {[u.large_residual ? "R" : "", u.high_leverage ? "X" : ""].filter(Boolean).join(" ")}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="muted">{t("reg.unusualNote")}</p>
+        </>
+      )}
+      {d && <ResidualPlots result={result} copyButton={copyButton} />}
     </>
   );
 }
@@ -297,6 +356,7 @@ function Entry({ e, stale, onRerun }: { e: OutputEntry; stale: boolean; onRerun:
           result={r.output.result}
           response={e.names[r.spec.response] ?? r.spec.response}
           terms={r.spec.predictors.map((p) => e.names[p] ?? p)}
+          copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />}
         />
       )}
       {r.output.kind === "control_chart" && (
