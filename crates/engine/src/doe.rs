@@ -38,6 +38,9 @@ pub struct FactorialDesignSpec {
     /// Köşe noktalarının kaç kez tekrarlanacağı (en az 1).
     #[serde(default = "one")]
     pub replicates: usize,
+    /// Kesir derecesi p: 2^(k−p) çalışma. 0 = tam faktöriyel.
+    #[serde(default)]
+    pub fraction: usize,
     /// Toplam merkez noktası sayısı.
     #[serde(default)]
     pub center_points: usize,
@@ -66,6 +69,55 @@ pub struct DesignTable {
     pub point_type: Vec<u8>,
     /// `values[j][i]`: j faktörünün i çalışmasındaki (kodsuz) değeri.
     pub values: Vec<Vec<f64>>,
+    /// Kesirli tasarımda üreteçler (ör. "D = ABC").
+    #[serde(default)]
+    pub generators: Vec<String>,
+    /// Tanım bağıntısındaki sözcükler (ör. ["ABCD"]); tam faktöriyelde boş.
+    #[serde(default)]
+    pub defining_relation: Vec<String>,
+    /// Çözünürlük (en kısa tanım sözcüğünün uzunluğu); tam faktöriyelde yok.
+    #[serde(default)]
+    pub resolution: Option<usize>,
+}
+
+/// Standart kesirli faktöriyel üreteçleri (NIST/SEMATECH e-Handbook,
+/// 5.3.3.4.7). `(k, p)` için her eklenen faktörün temel faktörlerden
+/// hangilerinin çarpımı olduğu (bit maskesi, bit 0 = A).
+fn generators(k: usize, p: usize) -> Option<&'static [u32]> {
+    const A: u32 = 1;
+    const B: u32 = 2;
+    const C: u32 = 4;
+    const D: u32 = 8;
+    const E: u32 = 16;
+    const F: u32 = 32;
+    Some(match (k, p) {
+        (3, 1) => &[A | B],
+        (4, 1) => &[A | B | C],
+        (5, 1) => &[A | B | C | D],
+        (5, 2) => &[A | B, A | C],
+        (6, 1) => &[A | B | C | D | E],
+        (6, 2) => &[A | B | C, B | C | D],
+        (6, 3) => &[A | B, A | C, B | C],
+        (7, 1) => &[A | B | C | D | E | F],
+        (7, 2) => &[A | B | C | D, A | B | D | E],
+        (7, 3) => &[A | B | C, B | C | D, A | C | D],
+        (7, 4) => &[A | B, A | C, B | C, A | B | C],
+        _ => return None,
+    })
+}
+
+fn word(mask: u32) -> String {
+    (0..MAX_FACTORS)
+        .filter(|j| mask >> j & 1 == 1)
+        .map(|j| FACTOR_LETTERS[j])
+        .collect()
+}
+
+/// Bir faktör sayısı için kullanılabilir kesir dereceleri (0 = tam).
+pub fn available_fractions(k: usize) -> Vec<usize> {
+    (0..k)
+        .filter(|&p| p == 0 || generators(k, p).is_some())
+        .collect()
 }
 
 /// SplitMix64: küçük, belirlenimci sözde rastgele üreteç (yalnız çalışma
@@ -87,8 +139,9 @@ impl SplitMix64 {
     }
 }
 
-/// İki düzeyli tam faktöriyel tasarım. Standart (Yates) sırada A en hızlı
-/// değişir; merkez noktaları her tekrarın köşe noktalarından sonra gelir.
+/// İki düzeyli tam ya da kesirli faktöriyel tasarım. Standart (Yates) sırada
+/// A en hızlı değişir; kesirli tasarımda son p faktör üreteçlerden gelir.
+/// Merkez noktaları köşe noktalarından sonra gelir.
 pub fn full_factorial(spec: &FactorialDesignSpec) -> StatResult<DesignTable> {
     let k = spec.factors.len();
     if !(2..=MAX_FACTORS).contains(&k) {
@@ -108,7 +161,26 @@ pub fn full_factorial(spec: &FactorialDesignSpec) -> StatResult<DesignTable> {
             });
         }
     }
-    let corners = 1usize << k;
+    let p = spec.fraction;
+    let gens: &[u32] = if p == 0 {
+        &[]
+    } else {
+        generators(k, p).ok_or_else(|| StatError::InvalidArgument {
+            name: format!("no standard 2^({k}-{p}) design"),
+        })?
+    };
+    let base = k - p;
+    let corners = 1usize << base;
+    // Temel faktörler Yates sırasında; eklenenler üreteçlerin çarpımı.
+    let level = |i: usize, mask: u32| -> bool {
+        // true = yüksek düzey (+1): −1'lerin sayısı çiftse çarpım +1.
+        (0..base)
+            .filter(|j| mask >> j & 1 == 1)
+            .filter(|j| (i >> j) & 1 == 0)
+            .count()
+            % 2
+            == 0
+    };
     let mut rows: Vec<(u8, Vec<f64>)> = Vec::new();
     for _ in 0..spec.replicates {
         for i in 0..corners {
@@ -116,7 +188,14 @@ pub fn full_factorial(spec: &FactorialDesignSpec) -> StatResult<DesignTable> {
                 .factors
                 .iter()
                 .enumerate()
-                .map(|(j, f)| if (i >> j) & 1 == 0 { f.low } else { f.high })
+                .map(|(j, f)| {
+                    let high = if j < base {
+                        (i >> j) & 1 == 1
+                    } else {
+                        level(i, gens[j - base])
+                    };
+                    if high { f.high } else { f.low }
+                })
                 .collect();
             rows.push((1, v));
         }
@@ -146,12 +225,36 @@ pub fn full_factorial(spec: &FactorialDesignSpec) -> StatResult<DesignTable> {
             values[j].push(*v);
         }
     }
+    // Tanım bağıntısı: her üreteç sözcüğü (üreteç × eklenen faktör) ve
+    // bunların tüm çarpımları (simetrik fark).
+    let words: Vec<u32> = gens
+        .iter()
+        .enumerate()
+        .map(|(g, m)| m | 1 << (base + g))
+        .collect();
+    let mut relation: Vec<u32> = (1u32..1 << words.len())
+        .map(|subset| {
+            words
+                .iter()
+                .enumerate()
+                .filter(|(g, _)| subset >> g & 1 == 1)
+                .fold(0, |acc, (_, w)| acc ^ w)
+        })
+        .collect();
+    relation.sort_by_key(|w| (w.count_ones(), *w));
     Ok(DesignTable {
         factor_names: spec.factors.iter().map(|f| f.name.clone()).collect(),
         std_order: order.iter().map(|i| i + 1).collect(),
         run_order: (1..=n).collect(),
         point_type,
         values,
+        generators: gens
+            .iter()
+            .enumerate()
+            .map(|(g, m)| format!("{} = {}", FACTOR_LETTERS[base + g], word(*m)))
+            .collect(),
+        resolution: relation.first().map(|w| w.count_ones() as usize),
+        defining_relation: relation.into_iter().map(word).collect(),
     })
 }
 
@@ -186,6 +289,10 @@ pub struct Effect {
     /// t değeri; hata SD'si yoksa Lenth t'si (etki / PSE).
     pub t_value: Option<f64>,
     pub p_value: Option<f64>,
+    /// Bu etkiyle karışık (ayrı tahmin edilemeyen) terimler; "−" önekli
+    /// olanlar ters işaretle karışıktır.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub aliases: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -237,6 +344,22 @@ pub struct FactorMeans {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct InteractionMeans {
+    pub a: usize,
+    pub b: usize,
+    /// Köşe noktalarında ortalamalar: [a düşük·b düşük, a düşük·b yüksek,
+    /// a yüksek·b düşük, a yüksek·b yüksek].
+    pub means: [f64; 4],
+}
+
+/// Kodsuz (gerçek) birimlerdeki denklemin bir terimi; `factors` boşsa sabit.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct UncodedTerm {
+    pub factors: Vec<usize>,
+    pub coefficient: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct FactorialResult {
     pub n: usize,
     pub corner_points: usize,
@@ -263,6 +386,16 @@ pub struct FactorialResult {
     /// Pareto grafiğindeki anlamlılık sınırı: hata SD'si varsa |t| ölçeğinde
     /// t₁₋α/₂;SD_hata, yoksa |etki| ölçeğinde Lenth hata payı.
     pub pareto_limit: Option<f64>,
+    /// İki faktörlü etkileşim grafiği için ortalamalar (tüm faktör çiftleri).
+    #[serde(default)]
+    pub interactions: Vec<InteractionMeans>,
+    /// Kodsuz birimlerde denklem (eğrilik terimi hariç). Metin faktörler
+    /// −1/+1 kodlu kalır.
+    #[serde(default)]
+    pub uncoded: Vec<UncodedTerm>,
+    /// Sabit terimle karışık terimler (tanım bağıntısının sözcükleri).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub constant_aliases: Vec<String>,
 }
 
 fn invalid(name: &str) -> StatError {
@@ -425,7 +558,7 @@ pub fn analyze_factorial(
     for order in 1..=max_order {
         combinations(k, order, &mut terms);
     }
-    let columns: Vec<Vec<f64>> = terms
+    let all_columns: Vec<Vec<f64>> = terms
         .iter()
         .map(|t| {
             (0..n)
@@ -434,19 +567,43 @@ pub fn analyze_factorial(
         })
         .collect();
 
-    // Dikliği denetle: köşe noktalarında her terim sütunu sıfır toplamlı ve
-    // birbirine dik olmalı (dengeli tasarım).
+    // Köşe noktalarında her terim sütunu sıfır toplamlı ve tutulan terimlere
+    // dik olmalı (dengeli tasarım). Kesirli tasarımda bir sütun daha önceki
+    // bir terimin ±1 katıysa o terimle karışıktır (alias): ayrıca tahmin
+    // edilemez, önceki terimin alias listesine eklenir.
     let corner_idx: Vec<usize> = (0..n).filter(|&i| !is_center[i]).collect();
-    for (a, ca) in columns.iter().enumerate() {
-        if sum(corner_idx.iter().map(|&i| ca[i])).abs() > 1e-9 {
+    let nf_f = nf as f64;
+    let tol = 1e-9 * nf_f;
+    let letters = |t: &[usize]| -> String { t.iter().map(|&j| FACTOR_LETTERS[j]).collect() };
+    let mut kept: Vec<usize> = Vec::new();
+    let mut aliases: Vec<Vec<String>> = Vec::new();
+    let mut constant_aliases: Vec<String> = Vec::new();
+    'terms: for (a, ca) in all_columns.iter().enumerate() {
+        let total = sum(corner_idx.iter().map(|&i| ca[i]));
+        if (total.abs() - nf_f).abs() <= tol {
+            let sign = if total < 0.0 { "−" } else { "" };
+            constant_aliases.push(format!("{sign}{}", letters(&terms[a])));
+            continue;
+        }
+        if total.abs() > tol {
             return Err(invalid("unbalanced design"));
         }
-        for cb in &columns[a + 1..] {
-            if sum(corner_idx.iter().map(|&i| ca[i] * cb[i])).abs() > 1e-9 {
+        for (slot, &b) in kept.iter().enumerate() {
+            let d = sum(corner_idx.iter().map(|&i| ca[i] * all_columns[b][i]));
+            if (d.abs() - nf_f).abs() <= tol {
+                let sign = if d < 0.0 { "−" } else { "" };
+                aliases[slot].push(format!("{sign}{}", letters(&terms[a])));
+                continue 'terms;
+            }
+            if d.abs() > tol {
                 return Err(invalid("unbalanced design"));
             }
         }
+        kept.push(a);
+        aliases.push(Vec::new());
     }
+    let terms: Vec<Vec<usize>> = kept.iter().map(|&a| terms[a].clone()).collect();
+    let columns: Vec<Vec<f64>> = kept.iter().map(|&a| all_columns[a].clone()).collect();
     let p = terms.len();
     let has_curv = nc > 0;
     let df_model = (p + usize::from(has_curv)) as f64;
@@ -471,7 +628,6 @@ pub fn analyze_factorial(
     let corner_mean = mean_of(&mut corner_idx.iter().copied());
     let center_mean = has_curv.then(|| mean_of(&mut (0..n).filter(|&i| is_center[i])));
 
-    let nf_f = nf as f64;
     let coefs: Vec<f64> = columns
         .iter()
         .map(|c| sum(corner_idx.iter().map(|&i| c[i] * y[i])) / nf_f)
@@ -539,6 +695,7 @@ pub fn analyze_factorial(
             se_coefficient: se_coef,
             t_value,
             p_value,
+            aliases: aliases[effects.len()].clone(),
         });
     }
 
@@ -578,6 +735,10 @@ pub fn analyze_factorial(
     let mut anova = vec![row(DoeSource::Model, df_model, ss_model)?];
     for order in 1..=max_order {
         let idx: Vec<usize> = (0..p).filter(|&a| terms[a].len() == order).collect();
+        if idx.is_empty() {
+            // Kesirli tasarımda bu derecenin tüm terimleri karışık olabilir.
+            continue;
+        }
         anova.push(row(
             DoeSource::Order(order),
             idx.len() as f64,
@@ -701,7 +862,86 @@ pub fn analyze_factorial(
         _ => None,
     };
 
+    let mut interactions = Vec::new();
+    for a in 0..k {
+        for b in a + 1..k {
+            let cell = |ha: bool, hb: bool| {
+                mean_of(
+                    &mut corner_idx
+                        .iter()
+                        .copied()
+                        .filter(|&i| (coded[a][i] > 0.0) == ha && (coded[b][i] > 0.0) == hb),
+                )
+            };
+            interactions.push(InteractionMeans {
+                a,
+                b,
+                means: [
+                    cell(false, false),
+                    cell(false, true),
+                    cell(true, false),
+                    cell(true, true),
+                ],
+            });
+        }
+    }
+
+    // Kodsuz denklem: ∏ⱼ (xⱼ − mⱼ)/hⱼ çarpımları açılarak tek terimlilerde
+    // toplanır. Metin faktörde m = 0, h = 1 (kodlu kalır).
+    let scale: Vec<(f64, f64)> = factors
+        .iter()
+        .map(|(_, d)| match d {
+            FactorData::Numeric(v) => {
+                let lo = v.iter().copied().fold(f64::INFINITY, f64::min);
+                let hi = v.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+                ((lo + hi) / 2.0, (hi - lo) / 2.0)
+            }
+            FactorData::Text(_) => (0.0, 1.0),
+        })
+        .collect();
+    let mut poly: Vec<(u32, NeumaierSum)> = vec![(0, {
+        let mut c = NeumaierSum::new();
+        c.add(constant);
+        c
+    })];
+    for (t, &b) in terms.iter().zip(&coefs) {
+        let mask: u32 = t.iter().map(|&j| 1u32 << j).sum();
+        // Alt küme S ⊆ T: ∏_{j∈S} xⱼ/hⱼ · ∏_{j∈T∖S} (−mⱼ/hⱼ)
+        let mut sub = mask;
+        loop {
+            let mut c = b;
+            for &j in t {
+                let (m, h) = scale[j];
+                c *= if sub >> j & 1 == 1 { 1.0 / h } else { -m / h };
+            }
+            match poly.iter_mut().find(|(m, _)| *m == sub) {
+                Some((_, acc)) => acc.add(c),
+                None => {
+                    let mut acc = NeumaierSum::new();
+                    acc.add(c);
+                    poly.push((sub, acc));
+                }
+            }
+            if sub == 0 {
+                break;
+            }
+            sub = (sub - 1) & mask;
+        }
+    }
+    let bits = |m: u32| -> Vec<usize> { (0..k).filter(|j| m >> j & 1 == 1).collect() };
+    poly.sort_by_key(|(m, _)| (m.count_ones(), bits(*m)));
+    let uncoded = poly
+        .into_iter()
+        .map(|(m, c)| UncodedTerm {
+            factors: bits(m),
+            coefficient: c.value(),
+        })
+        .collect();
+
     Ok(FactorialResult {
+        interactions,
+        uncoded,
+        constant_aliases,
         pareto_limit,
         n,
         corner_points: nf,
@@ -931,6 +1171,159 @@ mod tests {
         assert!(analyze_factorial(&y, &f, 1, 0.05).is_err());
     }
 
+    fn spec(k: usize, p: usize) -> FactorialDesignSpec {
+        FactorialDesignSpec {
+            factors: (0..k)
+                .map(|j| FactorDefinition {
+                    name: format!("X{j}"),
+                    low: -1.0,
+                    high: 1.0,
+                })
+                .collect(),
+            replicates: 1,
+            fraction: p,
+            center_points: 0,
+            randomize: false,
+            seed: 0,
+        }
+    }
+
+    // Referans: NIST/SEMATECH e-Handbook 5.3.3.4.7 (üreteçler ve
+    // çözünürlükler); tanım bağıntıları elle türetildi.
+    #[test]
+    fn fractional_designs() {
+        let d = full_factorial(&spec(4, 1)).unwrap();
+        assert_eq!(d.run_order.len(), 8);
+        assert_eq!(d.generators, ["D = ABC"]);
+        assert_eq!(d.defining_relation, ["ABCD"]);
+        assert_eq!(d.resolution, Some(4));
+        for i in 0..8 {
+            let prod: f64 = (0..3).map(|j| d.values[j][i]).product();
+            assert_eq!(d.values[3][i], prod);
+        }
+        let d = full_factorial(&spec(5, 2)).unwrap();
+        assert_eq!(d.defining_relation, ["ABD", "ACE", "BCDE"]);
+        assert_eq!(d.resolution, Some(3));
+        let d = full_factorial(&spec(7, 4)).unwrap();
+        assert_eq!(d.run_order.len(), 8);
+        assert_eq!(d.defining_relation.len(), 15);
+        assert_eq!(d.resolution, Some(3));
+        let d = full_factorial(&spec(6, 2)).unwrap();
+        assert_eq!(d.resolution, Some(4));
+        assert_eq!(full_factorial(&spec(5, 1)).unwrap().resolution, Some(5));
+        assert!(full_factorial(&spec(4, 2)).is_err());
+        assert_eq!(available_fractions(5), [0, 1, 2]);
+        assert_eq!(available_fractions(2), [0]);
+    }
+
+    // Referans: Montgomery, Örnek 8.1: Örnek 6.2'nin I = ABCD yarım kesri.
+    // A = 19, B = 1,5, C = 14, D = 16,5, AB + CD = −1, AC + BD = −18,5,
+    // AD + BC = 19.
+    #[test]
+    fn half_fraction_aliases() {
+        let full = [
+            45.0, 71.0, 48.0, 65.0, 68.0, 60.0, 80.0, 65.0, 43.0, 100.0, 45.0, 104.0, 75.0, 86.0,
+            70.0, 96.0,
+        ];
+        let d = full_factorial(&spec(4, 1)).unwrap();
+        let y: Vec<f64> = (0..8)
+            .map(|i| {
+                let idx: usize = (0..4).map(|j| usize::from(d.values[j][i] > 0.0) << j).sum();
+                full[idx]
+            })
+            .collect();
+        let f: Vec<(String, FactorData)> = d
+            .values
+            .iter()
+            .enumerate()
+            .map(|(j, v)| (format!("X{j}"), FactorData::Numeric(v.clone())))
+            .collect();
+        let r = analyze_factorial(&y, &f, 4, 0.05).unwrap();
+        let got: Vec<(&str, f64, Vec<&str>)> = r
+            .effects
+            .iter()
+            .map(|e| {
+                (
+                    e.term.as_str(),
+                    e.effect,
+                    e.aliases.iter().map(String::as_str).collect(),
+                )
+            })
+            .collect();
+        let expected = [
+            ("A", 19.0, vec!["BCD"]),
+            ("B", 1.5, vec!["ACD"]),
+            ("C", 14.0, vec!["ABD"]),
+            ("D", 16.5, vec!["ABC"]),
+            ("AB", -1.0, vec!["CD"]),
+            ("AC", -18.5, vec!["BD"]),
+            ("AD", 19.0, vec!["BC"]),
+        ];
+        assert_eq!(got.len(), expected.len());
+        for (g, e) in got.iter().zip(&expected) {
+            assert_eq!(g.0, e.0);
+            assert!(lre(g.1, e.1) >= 13.0, "{}", e.0);
+            assert_eq!(g.2, e.2);
+        }
+        assert_eq!(r.constant_aliases, ["ABCD"]);
+        assert!(!r.anova.contains(&DoeAnovaRow {
+            source: DoeSource::Order(3),
+            df: 0.0,
+            ss: 0.0,
+            ms: None,
+            f: None,
+            p_value: None,
+        }));
+        assert!(r.anova.iter().all(|a| a.source != DoeSource::Order(3)));
+        assert!(r.lenth.is_some());
+    }
+
+    #[test]
+    fn uncoded_equation_reproduces_fit() {
+        let y = [
+            50.0, 55.36, 44.67, 48.93, 46.45, 56.81, 42.07, 54.61, 49.41, 54.26, 45.59, 50.43,
+            47.13, 56.88, 41.96, 53.83,
+        ];
+        let coded = yates(3, 2);
+        let uncoded: Vec<Vec<f64>> = coded
+            .iter()
+            .zip([(200.0, 20.0), (15.0, 5.0), (3.0, 1.0)])
+            .map(|(c, (m, h))| c.iter().map(|v| m + h * v).collect())
+            .collect();
+        let r = analyze_factorial(&y, &named(uncoded.clone()), 3, 0.05).unwrap();
+        assert_eq!(r.uncoded.len(), 8);
+        assert!(r.uncoded[0].factors.is_empty());
+        assert_eq!(r.uncoded[1].factors, [0]);
+        assert_eq!(r.uncoded[7].factors, [0, 1, 2]);
+        for i in 0..16 {
+            let eq: f64 = r
+                .uncoded
+                .iter()
+                .map(|t| t.coefficient * t.factors.iter().map(|&j| uncoded[j][i]).product::<f64>())
+                .sum();
+            let fit: f64 = r.constant
+                + r.effects
+                    .iter()
+                    .map(|e| {
+                        e.coefficient * e.factors.iter().map(|&j| coded[j][i]).product::<f64>()
+                    })
+                    .sum::<f64>();
+            assert!(
+                (eq - fit).abs() < 1e-9 * fit.abs(),
+                "row {i}: {eq} vs {fit}"
+            );
+        }
+        // Etkileşim ortalamaları: A düşük·B düşük hücresi.
+        let ab = &r.interactions[0];
+        assert_eq!((ab.a, ab.b), (0, 1));
+        let cell: Vec<f64> = (0..16)
+            .filter(|&i| coded[0][i] < 0.0 && coded[1][i] < 0.0)
+            .map(|i| y[i])
+            .collect();
+        assert!(lre(ab.means[0], cell.iter().sum::<f64>() / cell.len() as f64) >= 13.0);
+        assert_eq!(r.interactions.len(), 3);
+    }
+
     #[test]
     fn design_creation() {
         let spec = FactorialDesignSpec {
@@ -952,6 +1345,7 @@ mod tests {
                 },
             ],
             replicates: 2,
+            fraction: 0,
             center_points: 3,
             randomize: false,
             seed: 0,
