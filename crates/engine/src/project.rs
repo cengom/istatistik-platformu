@@ -176,6 +176,7 @@ pub enum AnalysisSpec {
         column: ColumnId,
         #[serde(default = "default_order")]
         subgroup_size: usize,
+    },
     /// İkili lojistik regresyon: iki düzeyli yanıt, sayısal tahminciler.
     LogisticRegression {
         worksheet: WorksheetId,
@@ -585,6 +586,7 @@ pub enum AnalysisOutput {
     },
     RunChart {
         result: RunChartResult,
+    },
     LogisticRegression {
         result: Box<logistic::LogisticResult>,
         /// Olay (1) ve referans (0) düzeyleri.
