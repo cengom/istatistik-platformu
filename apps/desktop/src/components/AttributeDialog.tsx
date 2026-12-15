@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRemembered, existing } from "../lib/remember";
 import type { AnalysisSpec, AttributeChartType, AttributeDistribution, SampleSize, Worksheet } from "../engine/types";
 import { type MessageKey, useI18n } from "../i18n";
 import { parseCell } from "../lib/numbers";
@@ -18,14 +18,16 @@ export function AttributeDialog({ mode = "chart", worksheet, onRun, onClose }: P
   const { t } = useI18n();
   const capability = mode === "capability";
   const numeric = worksheet.columns.filter((c) => c.data.type === "numeric");
-  const [chartChoice, setChart] = useState<AttributeChartType>("p");
-  const [distribution, setDistribution] = useState<AttributeDistribution>("binomial");
-  const [target, setTarget] = useState("");
+  const [chartChoice, setChart] = useRemembered<AttributeChartType>(`attribute:${mode}`, "chartChoice", "p");
+  const [distribution, setDistribution] = useRemembered<AttributeDistribution>(`attribute:${mode}`, "distribution", "binomial");
+  const [target, setTarget] = useRemembered(`attribute:${mode}`, "target", "");
   const chart: AttributeChartType = capability ? (distribution === "binomial" ? "p" : "u") : chartChoice;
-  const [picked, setPicked] = useState<string[]>([]);
-  const [by, setBy] = useState<"constant" | "column">("constant");
-  const [size, setSize] = useState("");
-  const [sizeCol, setSizeCol] = useState("");
+  const [pickedRaw, setPicked] = useRemembered<string[]>(`attribute:${mode}`, "picked", []);
+  const picked = existing(pickedRaw, numeric);
+  const [by, setBy] = useRemembered<"constant" | "column">(`attribute:${mode}`, "by", "constant");
+  const [size, setSize] = useRemembered(`attribute:${mode}`, "size", "");
+  const [sizeColRaw, setSizeCol] = useRemembered(`attribute:${mode}`, "sizeCol", "");
+  const sizeCol = existing([sizeColRaw], numeric)[0] ?? "";
   const counts = picked[0] ?? "";
   const needsSize = chart !== "c";
   const n = parseCell(size);
@@ -95,7 +97,9 @@ export function AttributeDialog({ mode = "chart", worksheet, onRun, onClose }: P
               single
             />
             {needsSize && (
-              <div className="field-row">
+              // İki seçenek ayrı satırlarda ve sabit genişlikte: sütun seçimi
+              // listeyi değiştirdiğinde yerleşim kaymasın.
+              <div className="size-grid">
                 <label className="check">
                   <input type="radio" checked={by === "constant"} onChange={() => setBy("constant")} />
                   {t("attr.sizeConstant")}

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { existing, useRemembered } from "../lib/remember";
 import type { AnalysisSpec, Worksheet } from "../engine/types";
 import { useI18n } from "../i18n";
 import { parseCell } from "../lib/numbers";
@@ -13,9 +13,11 @@ interface Props {
 export function LinearityDialog({ worksheet, onRun, onClose }: Props) {
   const { t } = useI18n();
   const numeric = worksheet.columns.filter((c) => c.data.type === "numeric");
-  const [reference, setReference] = useState("");
-  const [measurement, setMeasurement] = useState("");
-  const [pv, setPv] = useState("");
+  const [referenceRaw, setReference] = useRemembered("linearity", "reference", "");
+  const [measurementRaw, setMeasurement] = useRemembered("linearity", "measurement", "");
+  const [pv, setPv] = useRemembered("linearity", "pv", "");
+  const reference = existing([referenceRaw], worksheet.columns)[0] ?? "";
+  const measurement = existing([measurementRaw], worksheet.columns)[0] ?? "";
   const pvValue = parseCell(pv);
   const pvOk = pv.trim() === "" || (typeof pvValue === "number" && pvValue > 0);
   const canRun = reference !== "" && measurement !== "" && reference !== measurement && pvOk;
