@@ -6,5 +6,6 @@
 pub mod continuous;
 pub mod normal;
 pub mod special;
+pub mod studentized_range;
 
 pub use continuous::{chi_squared, fisher_f, students_t};
