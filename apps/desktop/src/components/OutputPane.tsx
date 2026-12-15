@@ -11,6 +11,7 @@ import { ResidualPlots } from "./ResidualPlots";
 import { ParetoView, ProbabilityView } from "./GraphViews";
 import { HypothesisView, hypothesisTitle } from "./HypothesisView";
 import { AgreementView } from "./AgreementView";
+import { AttributeCapabilityView } from "./AttributeCapabilityView";
 import { LinearityView } from "./LinearityView";
 import { EqualVariancesView, GageView, OneWayView, TwoWayView } from "./AnovaView";
 import { FactorialView } from "./DoeView";
@@ -59,6 +60,8 @@ function observations(r: AnalysisRecord): number | null {
       return r.output.result.x.length;
     case "attribute_chart":
       return r.output.result.series.points.length;
+    case "attribute_capability":
+      return r.output.result.rates.length;
     case "attribute_agreement": {
       const a = r.output.result;
       return a.parts * a.appraisers.length * a.trials;
@@ -100,6 +103,7 @@ const TITLES: Record<AnalysisRecord["output"]["kind"], MessageKey> = {
   nonparametric: "np.title",
   power_sample_size: "power.title",
   attribute_chart: "attr.title",
+  attribute_capability: "acap.title",
   histogram: "hist.title",
   gage_rr: "gage.title",
   pareto: "pareto.title",
@@ -116,6 +120,8 @@ function titleOf(r: AnalysisRecord): MessageKey {
   if (r.spec.kind === "hypothesis_test") return hypothesisTitle(r.spec);
   if (r.spec.kind === "proportion_test") return proportionTitle(r.spec);
   if (r.spec.kind === "nonparametric") return nonparametricTitle(r.spec);
+  if (r.spec.kind === "attribute_capability")
+    return r.spec.distribution === "binomial" ? "acap.titleBinomial" : "acap.titlePoisson";
   if (r.output.kind === "capability" && r.output.result.transform) return "cap.titleBoxCox";
   return TITLES[r.output.kind];
 }
@@ -410,6 +416,12 @@ function Entry({ e, stale, onRerun }: { e: OutputEntry; stale: boolean; onRerun:
       )}
       {r.output.kind === "attribute_chart" && (
         <AttributeChartView result={r.output.result} copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />} />
+      )}
+      {r.output.kind === "attribute_capability" && (
+        <AttributeCapabilityView
+          result={r.output.result}
+          copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />}
+        />
       )}
       {r.output.kind === "pareto" && (
         <ParetoView result={r.output.result} copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />} />

@@ -1,10 +1,12 @@
 import { useState } from "react";
-import type { AnalysisSpec, AttributeChartType, SampleSize, Worksheet } from "../engine/types";
+import type { AnalysisSpec, AttributeChartType, AttributeDistribution, SampleSize, Worksheet } from "../engine/types";
 import { type MessageKey, useI18n } from "../i18n";
 import { parseCell } from "../lib/numbers";
 import { VariablePicker } from "./VariablePicker";
 
 interface Props {
+  /** chart: nitelik kontrol grafiği; capability: nitelik yeterliliği. */
+  mode?: "chart" | "capability";
   worksheet: Worksheet;
   onRun: (spec: AnalysisSpec) => void;
   onClose: () => void;
@@ -12,10 +14,14 @@ interface Props {
 
 const CHARTS: AttributeChartType[] = ["p", "np", "c", "u"];
 
-export function AttributeDialog({ worksheet, onRun, onClose }: Props) {
+export function AttributeDialog({ mode = "chart", worksheet, onRun, onClose }: Props) {
   const { t } = useI18n();
+  const capability = mode === "capability";
   const numeric = worksheet.columns.filter((c) => c.data.type === "numeric");
-  const [chart, setChart] = useState<AttributeChartType>("p");
+  const [chartChoice, setChart] = useState<AttributeChartType>("p");
+  const [distribution, setDistribution] = useState<AttributeDistribution>("binomial");
+  const [target, setTarget] = useState("");
+  const chart: AttributeChartType = capability ? (distribution === "binomial" ? "p" : "u") : chartChoice;
   const [picked, setPicked] = useState<string[]>([]);
   const [by, setBy] = useState<"constant" | "column">("constant");
   const [size, setSize] = useState("");
@@ -32,29 +38,55 @@ export function AttributeDialog({ worksheet, onRun, onClose }: Props) {
       : sizeCol
         ? { by, column: sizeCol }
         : null;
-  const canRun = counts !== "" && (!needsSize || sizeSpec !== null);
+  const targetValue = parseCell(target);
+  const targetOk = target.trim() === "" || (typeof targetValue === "number" && targetValue >= 0);
+  const canRun = counts !== "" && (!needsSize || sizeSpec !== null) && (!capability || targetOk);
 
-  const run = () =>
+  const run = () => {
+    if (capability) {
+      // Binom hedefi yüzde olarak girilir.
+      const tv = typeof targetValue === "number" ? (distribution === "binomial" ? targetValue / 100 : targetValue) : undefined;
+      onRun({
+        kind: "attribute_capability",
+        worksheet: worksheet.id,
+        distribution,
+        counts,
+        size: sizeSpec!,
+        ...(tv !== undefined ? { target: tv } : {}),
+      });
+      return;
+    }
     onRun({ kind: "attribute_chart", worksheet: worksheet.id, chart, counts, ...(sizeSpec ? { size: sizeSpec } : {}) });
+  };
 
   return (
     <div className="dialog-backdrop" role="dialog" aria-modal="true">
       <div className="dialog">
-        <h2>{t("attr.title")}</h2>
+        <h2>{t(capability ? "acap.title" : "attr.title")}</h2>
         {numeric.length === 0 ? (
           <p>{t("dialog.noNumeric")}</p>
         ) : (
           <>
-            <label className="field">
-              <span>{t("dialog.chartType")}</span>
-              <select value={chart} onChange={(e) => setChart(e.target.value as AttributeChartType)}>
-                {CHARTS.map((c) => (
-                  <option key={c} value={c}>
-                    {t(`attr.chart.${c}` as MessageKey)}
-                  </option>
-                ))}
-              </select>
-            </label>
+            {capability ? (
+              <label className="field">
+                <span>{t("acap.distribution")}</span>
+                <select value={distribution} onChange={(e) => setDistribution(e.target.value as AttributeDistribution)}>
+                  <option value="binomial">{t("acap.binomial")}</option>
+                  <option value="poisson">{t("acap.poisson")}</option>
+                </select>
+              </label>
+            ) : (
+              <label className="field">
+                <span>{t("dialog.chartType")}</span>
+                <select value={chart} onChange={(e) => setChart(e.target.value as AttributeChartType)}>
+                  {CHARTS.map((c) => (
+                    <option key={c} value={c}>
+                      {t(`attr.chart.${c}` as MessageKey)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <VariablePicker
               columns={numeric}
               selected={picked}
@@ -84,6 +116,12 @@ export function AttributeDialog({ worksheet, onRun, onClose }: Props) {
                     ))}
                 </select>
               </div>
+            )}
+            {capability && (
+              <label className="field">
+                <span>{t(distribution === "binomial" ? "acap.targetPct" : "acap.targetDpu")}</span>
+                <input value={target} placeholder={t("lin.optional")} onChange={(e) => setTarget(e.target.value)} />
+              </label>
             )}
             <p className="muted hint reserve">{t(`attr.help.${chart}` as MessageKey)}</p>
           </>
