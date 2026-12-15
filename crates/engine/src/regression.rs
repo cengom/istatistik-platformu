@@ -102,7 +102,7 @@ pub struct UnusualObservation {
 pub const LARGE_RESIDUAL: f64 = 2.0;
 
 /// QR ayrıştırması: Householder yansımaları ve üst üçgen R.
-struct Qr {
+pub(crate) struct Qr {
     n: usize,
     p: usize,
     /// Yansıma vektörleri (k. vektör k..n satırlarını kapsar).
@@ -113,7 +113,7 @@ struct Qr {
 
 impl Qr {
     /// `columns`: X'in sütunları.
-    fn new(columns: &[Vec<f64>]) -> StatResult<Self> {
+    pub(crate) fn new(columns: &[Vec<f64>]) -> StatResult<Self> {
         let p = columns.len();
         let n = columns.first().map_or(0, |c| c.len());
         let mut a: Vec<Vec<f64>> = columns.to_vec();
@@ -185,7 +185,7 @@ impl Qr {
     }
 
     /// `Rᵀ h = g` alt üçgen sistemi.
-    fn forward_substitute_rt(&self, g: &[f64]) -> Vec<f64> {
+    pub(crate) fn forward_substitute_rt(&self, g: &[f64]) -> Vec<f64> {
         let p = self.p;
         let mut h = vec![0.0; p];
         for i in 0..p {
@@ -201,7 +201,7 @@ impl Qr {
     }
 
     /// En küçük kareler çözümü `min ‖Xb - y‖`.
-    fn solve(&self, y: &[f64]) -> Vec<f64> {
+    pub(crate) fn solve(&self, y: &[f64]) -> Vec<f64> {
         debug_assert_eq!(y.len(), self.n);
         let qty = self.qt_mul(y);
         self.back_substitute(&qty[..self.p])

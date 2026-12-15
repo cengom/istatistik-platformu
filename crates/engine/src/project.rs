@@ -23,6 +23,7 @@ use crate::descriptive::{self, Summary};
 use crate::distfit;
 use crate::doe::{self, FactorData, FactorialResult};
 use crate::error::{StatError, StatResult};
+use crate::fitted_line::{self, FittedLineResult};
 use crate::gage_type1;
 use crate::graphs::{self, BoxPlot, ParetoResult, ProbabilityPlot};
 use crate::hypothesis::{self, Alternative, TestResult};
@@ -150,6 +151,16 @@ pub enum AnalysisSpec {
     Descriptive {
         worksheet: WorksheetId,
         columns: Vec<ColumnId>,
+    },
+    /// Uydurulmuş doğru grafiği (tek tahminci, polinom derecesi 1–3).
+    FittedLine {
+        worksheet: WorksheetId,
+        response: ColumnId,
+        predictor: ColumnId,
+        #[serde(default = "default_order")]
+        order: usize,
+        #[serde(default = "default_confidence")]
+        confidence: f64,
     },
     Regression {
         worksheet: WorksheetId,
@@ -453,6 +464,10 @@ fn default_alpha() -> f64 {
     0.05
 }
 
+fn default_order() -> usize {
+    1
+}
+
 fn default_confidence() -> f64 {
     0.95
 }
@@ -542,6 +557,9 @@ pub enum AnalysisOutput {
     },
     Descriptive {
         columns: Vec<ColumnSummary>,
+    },
+    FittedLine {
+        result: Box<FittedLineResult>,
     },
     Regression {
         result: RegressionResult,
@@ -637,6 +655,25 @@ impl AnalysisSpec {
     /// Tanımı projedeki güncel veri üzerinde çalıştırır.
     pub fn run(&self, project: &Project) -> StatResult<AnalysisOutput> {
         match self {
+            AnalysisSpec::FittedLine {
+                worksheet,
+                response,
+                predictor,
+                order,
+                confidence,
+            } => {
+                let ws = project.worksheet(worksheet)?;
+                let y = ws.column(response)?.as_numeric()?;
+                let x = ws.column(predictor)?.as_numeric()?;
+                let (xs, ys): (Vec<f64>, Vec<f64>) = x
+                    .iter()
+                    .zip(y)
+                    .filter_map(|(a, b)| Some(((*a)?, (*b)?)))
+                    .unzip();
+                Ok(AnalysisOutput::FittedLine {
+                    result: Box::new(fitted_line::fitted_line(&xs, &ys, *order, *confidence)?),
+                })
+            }
             AnalysisSpec::Correlation {
                 worksheet,
                 columns,
