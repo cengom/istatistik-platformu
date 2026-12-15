@@ -71,6 +71,9 @@ pub struct CapabilityResult {
     /// İndekslerin güven aralıkları (düzey: [`CAPABILITY_CONFIDENCE`]).
     #[serde(default)]
     pub intervals: Option<CapabilityIntervals>,
+    /// Verinin histogramı ve genel σ ile normal eğri.
+    #[serde(default)]
+    pub histogram: Option<descriptive::Histogram>,
 }
 
 /// Yeterlilik indeksleri için kullanılan güven düzeyi.
@@ -256,6 +259,7 @@ pub fn normal_capability(
         ppm_expected_within: expected(sigma_within),
         ppm_expected_overall: expected(sigma_overall),
         intervals,
+        histogram: descriptive::histogram(&x, None).ok(),
     })
 }
 

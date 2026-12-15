@@ -107,6 +107,8 @@ export type AnalysisSpec =
       spec: SpecLimits;
       within_method?: SigmaMethod;
     }
+  | { kind: "attribute_chart"; worksheet: string; chart: AttributeChartType; counts: string; size?: SampleSize }
+  | { kind: "histogram"; worksheet: string; column: string; bins?: number }
   | { kind: "one_way_anova"; worksheet: string; response: string; factor: string; confidence?: number }
   | {
       kind: "gage_rr";
@@ -133,7 +135,36 @@ export interface ChartPoint {
   failed_tests: number[];
 }
 
-export type SeriesKind = "individuals" | "moving_range" | "mean" | "range" | "std_dev";
+export type SeriesKind =
+  | "individuals"
+  | "moving_range"
+  | "mean"
+  | "range"
+  | "std_dev"
+  | "proportion"
+  | "defectives"
+  | "defects"
+  | "defects_per_unit";
+
+export type AttributeChartType = "p" | "np" | "c" | "u";
+export type SampleSize = { by: "constant"; size: number } | { by: "column"; column: string };
+
+export interface AttributeChartResult {
+  chart: AttributeChartType;
+  center: number;
+  total_count: number;
+  total_size: number;
+  series: ChartSeries;
+}
+
+export interface Histogram {
+  edges: number[];
+  counts: number[];
+  n: number;
+  mean: number;
+  std_dev: number;
+  normal_curve: [number, number][];
+}
 
 export interface ChartSeries {
   kind: SeriesKind;
@@ -177,6 +208,7 @@ export interface CapabilityResult {
   ppm_expected_within: Ppm;
   ppm_expected_overall: Ppm;
   intervals?: CapabilityIntervals | null;
+  histogram?: Histogram | null;
 }
 
 export interface Bounds {
@@ -237,6 +269,8 @@ export type AnalysisOutput =
   | { kind: "capability"; result: CapabilityResult }
   | { kind: "hypothesis_test"; result: TestResult }
   | { kind: "one_way_anova"; result: OneWayResult }
+  | { kind: "attribute_chart"; result: AttributeChartResult }
+  | { kind: "histogram"; result: Histogram }
   | { kind: "gage_rr"; result: GageResult };
 
 export interface AnalysisRecord {

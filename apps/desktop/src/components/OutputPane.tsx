@@ -2,7 +2,8 @@ import type { AnalysisRecord, AnalysisSpec, RegressionResult, Summary } from "..
 import { useRef, useState } from "react";
 import { copySection, copySvgImage } from "../lib/clipboard";
 import { CapabilityView } from "./CapabilityView";
-import { ControlChartView } from "./ControlChartView";
+import { AttributeChartView, ControlChartView } from "./ControlChartView";
+import { HistogramView } from "./HistogramView";
 import { HypothesisView, hypothesisTitle } from "./HypothesisView";
 import { GageView, OneWayView } from "./AnovaView";
 import { type MessageKey, useI18n } from "../i18n";
@@ -33,6 +34,10 @@ function observations(r: AnalysisRecord): number | null {
       return r.output.result.location.points.reduce((a, p) => a + p.size, 0);
     case "one_way_anova":
       return r.output.result.n;
+    case "histogram":
+      return r.output.result.n;
+    case "attribute_chart":
+      return r.output.result.series.points.length;
     case "gage_rr": {
       const g = r.output.result;
       return g.parts * g.operators * g.replicates;
@@ -53,6 +58,8 @@ const TITLES: Record<AnalysisRecord["output"]["kind"], MessageKey> = {
   capability: "cap.title",
   hypothesis_test: "hyp.title",
   one_way_anova: "anova.title",
+  attribute_chart: "attr.title",
+  histogram: "hist.title",
   gage_rr: "gage.title",
 };
 
@@ -271,7 +278,22 @@ function Entry({ e, stale, onRerun }: { e: OutputEntry; stale: boolean; onRerun:
       {r.output.kind === "control_chart" && (
         <ControlChartView result={r.output.result} copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />} />
       )}
-      {r.output.kind === "capability" && <CapabilityView result={r.output.result} />}
+      {r.output.kind === "capability" && (
+        <CapabilityView
+          result={r.output.result}
+          copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />}
+        />
+      )}
+      {r.output.kind === "attribute_chart" && (
+        <AttributeChartView result={r.output.result} copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />} />
+      )}
+      {r.output.kind === "histogram" && (
+        <HistogramView
+          result={r.output.result}
+          title={r.spec.kind === "histogram" ? (e.names[r.spec.column] ?? r.spec.column) : undefined}
+          copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />}
+        />
+      )}
       {r.output.kind === "one_way_anova" && r.spec.kind === "one_way_anova" && (
         <OneWayView result={r.output.result} factorName={e.names[r.spec.factor] ?? r.spec.factor} />
       )}
