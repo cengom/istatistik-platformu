@@ -30,6 +30,8 @@ export function QualityDialog({ kind, worksheet, onRun, onClose }: Props) {
   const [lsl, setLsl] = useState("");
   const [usl, setUsl] = useState("");
   const [target, setTarget] = useState("");
+  const [transform, setTransform] = useState<"none" | "auto" | "fixed">("none");
+  const [lambda, setLambda] = useState("0");
 
   const sizeNum = Number(size);
   const subgroup: SubgroupSpec | null =
@@ -46,14 +48,25 @@ export function QualityDialog({ kind, worksheet, onRun, onClose }: Props) {
   const [m, s, l, u, tg] = values as (number | null)[];
   const specOk = kind === "control_chart" || l !== null || u !== null;
 
-  const canRun = column !== "" && subgroup !== null && allValid && specOk;
+  const lam = num(lambda);
+  const lambdaOk = transform !== "fixed" || typeof lam === "number";
+  const canRun = column !== "" && subgroup !== null && allValid && specOk && lambdaOk;
 
   const run = () => {
     if (!subgroup) return;
     if (kind === "control_chart") {
       onRun({ kind, worksheet: worksheet.id, column, chart, subgroup, known: { mean: m, sigma: s } });
     } else {
-      onRun({ kind, worksheet: worksheet.id, column, subgroup, spec: { lsl: l, usl: u, target: tg } });
+      onRun({
+        kind,
+        worksheet: worksheet.id,
+        column,
+        subgroup,
+        spec: { lsl: l, usl: u, target: tg },
+        ...(transform === "none"
+          ? {}
+          : { transform: { type: "box_cox", ...(transform === "fixed" ? { lambda: lam as number } : {}) } }),
+      });
     }
   };
 
@@ -136,6 +149,24 @@ export function QualityDialog({ kind, worksheet, onRun, onClose }: Props) {
                   <span>{t("dialog.target")}</span>
                   <input value={target} onChange={(e) => setTarget(e.target.value)} />
                 </label>
+              </div>
+            )}
+            {kind === "capability" && (
+              <div className="field-row">
+                <label className="field">
+                  <span>{t("cap.transform")}</span>
+                  <select value={transform} onChange={(e) => setTransform(e.target.value as typeof transform)}>
+                    <option value="none">{t("cap.transform.none")}</option>
+                    <option value="auto">{t("cap.transform.auto")}</option>
+                    <option value="fixed">{t("cap.transform.fixed")}</option>
+                  </select>
+                </label>
+                {transform === "fixed" && (
+                  <label className="field">
+                    <span>λ</span>
+                    <input className="small" value={lambda} onChange={(e) => setLambda(e.target.value)} />
+                  </label>
+                )}
               </div>
             )}
             {/* Yer tutucu satır: uyarı çıkıp kaybolunca diyalog kaymasın. */}

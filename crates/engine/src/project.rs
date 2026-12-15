@@ -24,7 +24,7 @@ use crate::graphs::{self, ParetoResult, ProbabilityPlot};
 use crate::hypothesis::{self, Alternative, TestResult};
 use crate::regression::{self, LinearModel, RegressionResult};
 use crate::spc::attributes::{self, AttributeChart, AttributeChartResult};
-use crate::spc::capability::{self, CapabilityResult, SpecLimits};
+use crate::spc::capability::{self, CapabilityResult, CapabilityTransform, SpecLimits};
 use crate::spc::charts::{self, KnownParameters, SeriesKind, Subgrouping};
 use crate::spc::tests::TestSettings;
 use crate::spc::{ControlChartResult, SigmaMethod};
@@ -154,6 +154,8 @@ pub enum AnalysisSpec {
         spec: SpecLimits,
         #[serde(default = "default_within_method")]
         within_method: SigmaMethod,
+        #[serde(default, skip_serializing_if = "CapabilityTransform::is_none")]
+        transform: CapabilityTransform,
     },
     /// Nitelik kontrol grafiği (P, NP, C, U).
     AttributeChart {
@@ -499,14 +501,16 @@ impl AnalysisSpec {
                 subgroup,
                 spec,
                 within_method,
+                transform,
             } => {
                 let ws = project.worksheet(worksheet)?;
                 let groups = subgroups(ws, column, subgroup)?;
                 Ok(AnalysisOutput::Capability {
-                    result: Box::new(capability::normal_capability(
+                    result: Box::new(capability::transformed_capability(
                         &groups,
                         *spec,
                         *within_method,
+                        *transform,
                     )?),
                 })
             }
@@ -1386,6 +1390,7 @@ mod spc_spec_tests {
                 target: None,
             },
             within_method: SigmaMethod::Pooled,
+            transform: CapabilityTransform::None,
         };
         let AnalysisOutput::Capability { result } = spec.run(&p).unwrap() else {
             panic!()

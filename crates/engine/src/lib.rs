@@ -23,5 +23,6 @@ pub mod numeric;
 pub mod project;
 pub mod regression;
 pub mod spc;
+pub mod transform;
 
 pub use error::{StatError, StatResult};
