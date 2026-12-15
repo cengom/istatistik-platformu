@@ -36,6 +36,7 @@ use crate::spc::capability::{
 };
 use crate::spc::charts::{self, KnownParameters, SeriesKind, Subgrouping};
 use crate::spc::tests::TestSettings;
+use crate::spc::time_weighted;
 use crate::spc::{ControlChartResult, SigmaMethod};
 
 /// Dosya biçimi sürümü. Biçim değiştiğinde artırılır ve okuma tarafında
@@ -155,6 +156,15 @@ pub enum AnalysisSpec {
         known: KnownParameters,
         #[serde(default)]
         tests: TestSettings,
+    },
+    /// Zaman ağırlıklı kontrol grafiği (EWMA ya da CUSUM).
+    TimeWeightedChart {
+        worksheet: WorksheetId,
+        column: ColumnId,
+        subgroup: SubgroupSpec,
+        chart: time_weighted::TimeWeighted,
+        #[serde(default)]
+        known: KnownParameters,
     },
     Capability {
         worksheet: WorksheetId,
@@ -519,6 +529,9 @@ pub enum AnalysisOutput {
     ControlChart {
         result: ControlChartResult,
     },
+    TimeWeightedChart {
+        result: time_weighted::TimeWeightedResult,
+    },
     Capability {
         result: Box<CapabilityResult>,
     },
@@ -633,6 +646,19 @@ impl AnalysisSpec {
                 };
                 Ok(AnalysisOutput::Regression {
                     result: regression::fit(&model)?,
+                })
+            }
+            AnalysisSpec::TimeWeightedChart {
+                worksheet,
+                column,
+                subgroup,
+                chart,
+                known,
+            } => {
+                let ws = project.worksheet(worksheet)?;
+                let groups = subgroups(ws, column, subgroup)?;
+                Ok(AnalysisOutput::TimeWeightedChart {
+                    result: time_weighted::time_weighted_chart(&groups, *chart, *known)?,
                 })
             }
             AnalysisSpec::ControlChart {
@@ -1291,7 +1317,6 @@ fn subgroups(ws: &Worksheet, column: &ColumnId, spec: &SubgroupSpec) -> StatResu
     }
 }
 
-/// Bir sütunun değerlerini düzey etiketi olarak okur (metin, sayı ya da tarih).
 /// Sayım sütunu ve (varsa) örneklem büyüklükleri; sütunla verilmişse iki
 /// sütunun da dolu olduğu satırlar.
 fn count_columns(
@@ -1323,6 +1348,7 @@ fn count_columns(
     })
 }
 
+/// Bir sütunun değerlerini düzey etiketi olarak okur (metin, sayı ya da tarih).
 fn labels(ws: &Worksheet, column: &ColumnId) -> StatResult<Vec<Option<String>>> {
     Ok(match &ws.column(column)?.data {
         crate::data::ColumnData::Text(v) => v.clone(),

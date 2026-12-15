@@ -4,7 +4,7 @@ import { useI18n } from "../i18n";
 import { parseCell } from "../lib/numbers";
 import { VariablePicker } from "./VariablePicker";
 
-export type QualityKind = "control_chart" | "capability";
+export type QualityKind = "control_chart" | "capability" | "time_weighted";
 
 interface Props {
   kind: QualityKind;
@@ -33,6 +33,13 @@ export function QualityDialog({ kind, worksheet, onRun, onClose }: Props) {
   const [transform, setTransform] = useState<"none" | "auto" | "fixed">("none");
   const [lambda, setLambda] = useState("0");
   const [distribution, setDistribution] = useState<"normal" | "weibull" | "lognormal">("normal");
+  const [twChart, setTwChart] = useState<"ewma" | "cusum">("ewma");
+  const [ewmaLambda, setEwmaLambda] = useState("0,2");
+  const [ewmaL, setEwmaL] = useState("3");
+  const [cusumK, setCusumK] = useState("0,5");
+  const [cusumH, setCusumH] = useState("4");
+  const timeWeighted = kind === "time_weighted";
+  const known = kind === "control_chart" || timeWeighted;
 
   const sizeNum = Number(size);
   const subgroup: SubgroupSpec | null =
@@ -47,15 +54,31 @@ export function QualityDialog({ kind, worksheet, onRun, onClose }: Props) {
   const values = [mean, sigma, lsl, usl, target].map(num);
   const allValid = values.every((v) => v !== undefined);
   const [m, s, l, u, tg] = values as (number | null)[];
-  const specOk = kind === "control_chart" || l !== null || u !== null;
+  const specOk = known || l !== null || u !== null;
+  const twParams = (twChart === "ewma" ? [ewmaLambda, ewmaL] : [cusumK, cusumH]).map(num);
+  const twOk =
+    !timeWeighted ||
+    (twChart === "ewma"
+      ? typeof twParams[0] === "number" && twParams[0] > 0 && twParams[0] <= 1 && typeof twParams[1] === "number" && twParams[1] > 0
+      : typeof twParams[0] === "number" && twParams[0] >= 0 && typeof twParams[1] === "number" && twParams[1] > 0);
 
   const lam = num(lambda);
   const lambdaOk = transform !== "fixed" || typeof lam === "number";
-  const canRun = column !== "" && subgroup !== null && allValid && specOk && lambdaOk;
+  const canRun = column !== "" && subgroup !== null && allValid && specOk && lambdaOk && twOk;
 
   const run = () => {
     if (!subgroup) return;
-    if (kind === "control_chart") {
+    if (timeWeighted) {
+      const [a, b] = twParams as number[];
+      onRun({
+        kind: "time_weighted_chart",
+        worksheet: worksheet.id,
+        column,
+        subgroup,
+        chart: twChart === "ewma" ? { type: "ewma", lambda: a, l: b } : { type: "cusum", k: a, h: b },
+        known: { mean: m, sigma: s },
+      });
+    } else if (kind === "control_chart") {
       onRun({ kind, worksheet: worksheet.id, column, chart, subgroup, known: { mean: m, sigma: s } });
     } else if (distribution !== "normal") {
       onRun({ kind: "distribution_capability", worksheet: worksheet.id, column, spec: { lsl: l, usl: u, target: tg }, distribution });
@@ -86,7 +109,15 @@ export function QualityDialog({ kind, worksheet, onRun, onClose }: Props) {
   return (
     <div className="dialog-backdrop" role="dialog" aria-modal="true">
       <div className="dialog">
-        <h2>{kind === "control_chart" ? t("chart.title") : distribution !== "normal" ? t("cap.dist.title") : t("cap.title")}</h2>
+        <h2>
+          {timeWeighted
+            ? t("tw.title")
+            : kind === "control_chart"
+              ? t("chart.title")
+              : distribution !== "normal"
+                ? t("cap.dist.title")
+                : t("cap.title")}
+        </h2>
         {numeric.length === 0 ? (
           <p>{t("dialog.noNumeric")}</p>
         ) : (
@@ -100,6 +131,40 @@ export function QualityDialog({ kind, worksheet, onRun, onClose }: Props) {
                   <option value="xbar_s">{t("dialog.chart.xbar_s")}</option>
                 </select>
               </label>
+            )}
+            {timeWeighted && (
+              <div className="field-row">
+                <label className="field">
+                  <span>{t("dialog.chartType")}</span>
+                  <select value={twChart} onChange={(e) => setTwChart(e.target.value as "ewma" | "cusum")}>
+                    <option value="ewma">{t("tw.ewma")}</option>
+                    <option value="cusum">{t("tw.cusum")}</option>
+                  </select>
+                </label>
+                {twChart === "ewma" ? (
+                  <>
+                    <label className="field">
+                      <span>{t("tw.lambda")}</span>
+                      <input className="small" value={ewmaLambda} onChange={(e) => setEwmaLambda(e.target.value)} />
+                    </label>
+                    <label className="field">
+                      <span>{t("tw.l")}</span>
+                      <input className="small" value={ewmaL} onChange={(e) => setEwmaL(e.target.value)} />
+                    </label>
+                  </>
+                ) : (
+                  <>
+                    <label className="field">
+                      <span>{t("tw.k")}</span>
+                      <input className="small" value={cusumK} onChange={(e) => setCusumK(e.target.value)} />
+                    </label>
+                    <label className="field">
+                      <span>{t("tw.h")}</span>
+                      <input className="small" value={cusumH} onChange={(e) => setCusumH(e.target.value)} />
+                    </label>
+                  </>
+                )}
+              </div>
             )}
             <VariablePicker columns={numeric} selected={picked} onChange={setPicked} label={t("dialog.column")} single />
             {!(kind === "control_chart" && chart === "i_mr") && (
@@ -124,7 +189,7 @@ export function QualityDialog({ kind, worksheet, onRun, onClose }: Props) {
                 </select>
               </div>
             )}
-            {kind === "control_chart" ? (
+            {known ? (
               <fieldset>
                 <legend>{t("dialog.known")}</legend>
                 <div className="field-row">
@@ -183,7 +248,7 @@ export function QualityDialog({ kind, worksheet, onRun, onClose }: Props) {
               </div>
             )}
             {/* Yer tutucu satır: uyarı çıkıp kaybolunca diyalog kaymasın. */}
-            <p className="muted hint reserve">{specOk ? " " : t("dialog.needSpec")}</p>
+            <p className="muted hint reserve">{!specOk ? t("dialog.needSpec") : timeWeighted ? t(`tw.help.${twChart}`) : " "}</p>
           </>
         )}
         <div className="dialog-actions">

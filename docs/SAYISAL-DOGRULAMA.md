@@ -155,6 +155,9 @@ eklenecek.
   Poisson aralığı SciPy `chi2.ppf` ile.
 - **Tip 1 ölçüm cihazı:** Cg/Cgk formüllerinin NumPy ile doğrudan hesabı
   (L = 6 ve 4), sapma testi SciPy `ttest_1samp` ile.
+- **EWMA ve CUSUM:** kendi örnek verimizde (30 bireysel değer ve değişken
+  büyüklüklü 4 alt grup) Montgomery, *Introduction to Statistical Quality
+  Control* Böl. 9 formüllerinin NumPy ile bağımsız hesabı.
 - **Planlanan:** R ve SciPy ile rastgele üretilmiş binlerce veri setinde
   karşılaştırma; Montgomery ve AIAG el kitaplarındaki çözümlü örnekler
   (SPC, yeterlilik, MSA).
@@ -199,6 +202,7 @@ Birden çok tanımı olan istatistiklerde seçilen tanım burada kayıtlıdır.
 | Güç (t testleri) | Merkezi olmayan t (AS 243). Tek örneklem/eşleştirilmiş: sd n−1, δ = d/σ·√n; iki örneklem (eşit n, eşit varyans): sd 2n−2, δ = d/σ·√(n/2). Çift yönlü güç iki kuyruğun toplamıdır. Örneklem büyüklüğü hedef güce ulaşan en küçük tam sayı (iki örneklemde grup başına); saptanabilir fark güç denkleminin ikiye bölme ile kökü, H₁ "küçük" ise negatif |
 | Güç (oranlar) | Normal yaklaşımlı z testi. Reddetme sınırı H₀ standart hatasıyla: tek oranda √(p₀q₀/n), iki oranda birleştirilmiş √(2p̄q̄/n), p̄ = (p₁+p₂)/2; test istatistiği gerçek oranlarda N(d, SH₁²), SH₁ = √(pq/n) ya da √((p₁q₁+p₂q₂)/n). İki yönlü güç iki kuyruğun toplamı. Saptanabilir oran iki yönlüde p₀'ın iki yanı için ayrı verilir |
 | Güç (tek yönlü ANOVA) | Merkezi olmayan F, sd₁ = k−1, sd₂ = k(n−1), λ = nΔ²/(2σ²): Δ en büyük ve en küçük ortalama farkı, diğer ortalamalar ortada (en elverişsiz durum). F sağ kuyruğu Poisson ağırlıklı tamamlanmamış beta serisiyle |
+| EWMA / CUSUM | EWMA: z₀ = μ₀, kesin varyans özyinelemesi Var(zᵢ) = λ²σ²/nᵢ + (1 − λ)²Var(zᵢ₋₁), sınırlar μ₀ ± L√Var(zᵢ); varsayılan λ = 0,2, L = 3. CUSUM: tablo yöntemi, standartlaştırılmış yᵢ = (x̄ᵢ − μ₀)/(σ/√nᵢ), C⁺/C⁻ sıfırdan başlar, sinyal C > h; sabit n'de σ/√n ile ölçüm birimine çevrilir; varsayılan k = 0,5, h = 4. σ tahmini: n = 1 ise MR̄/d2(2), aksi hâlde birleştirilmiş SD/c4; μ₀ tahmini genel ortalama |
 | Tip 1 ölçüm cihazı | Cg = (K/100·T)/(L·s), Cgk = (K/200·T − \|x̄ − xₘ\|)/(L/2·s); varsayılan K = %20, L = 6 (4 seçilebilir); s örneklem SD'si (n − 1). Sapma testi tek örneklem t (sd n − 1). % çözünürlük = 100·çözünürlük/T. Yorum eşiği 1,33 |
 | Doğrusallık ve sapma | Sapma = ölçüm − referans; doğrusallık sapmanın referansa EKK doğrusu (sd N − 2), bant ortalama yanıtın %95 güven aralığı. % doğrusallık = 100·\|eğim\|, doğrusallık = \|eğim\|·süreç varyasyonu. Referans başına sapma o referansın tekrarlarının SD'siyle t testi (sd n − 1); genel sapma tüm sapmaların ortalaması, referans içi birleştirilmiş SD ile t testi (sd Σ(nᵢ − 1)). % sapma = 100·\|sapma\|/süreç varyasyonu |
 | Nitelik yeterliliği | Binom: p̄ = Σd/Σn, Clopper-Pearson aralığı toplamlardan, ppm = 10⁶·p̄, süreç Z = Φ⁻¹(1 − p̄) (aralık p aralığının uçlarından). Poisson: ū = Σc/Σn, kesin aralık χ²_{α/2}(2C)/(2N) – χ²_{1−α/2}(2C+2)/(2N). Hedef değerlendirmesi: aralığın tamamı hedefin altında ise karşılıyor, tamamı üstünde ise karşılamıyor |
