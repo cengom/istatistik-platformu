@@ -22,6 +22,7 @@ use crate::descriptive::{self, Summary};
 use crate::distfit;
 use crate::doe::{self, FactorData, FactorialResult};
 use crate::error::{StatError, StatResult};
+use crate::gage_type1;
 use crate::graphs::{self, ParetoResult, ProbabilityPlot};
 use crate::hypothesis::{self, Alternative, TestResult};
 use crate::linearity;
@@ -273,6 +274,12 @@ pub enum AnalysisSpec {
         operator: ColumnId,
         #[serde(default)]
         options: GageOptions,
+    },
+    /// Tip 1 ölçüm cihazı çalışması (Cg, Cgk).
+    GageType1 {
+        worksheet: WorksheetId,
+        measurement: ColumnId,
+        options: gage_type1::Type1Options,
     },
     /// Ölçüm sistemi doğrusallık ve sapma çalışması.
     GageLinearity {
@@ -562,6 +569,9 @@ pub enum AnalysisOutput {
     },
     GageLinearity {
         result: linearity::LinearityResult,
+    },
+    GageType1 {
+        result: gage_type1::Type1Result,
     },
     ProportionTest {
         result: ProportionTestResult,
@@ -982,6 +992,23 @@ impl AnalysisSpec {
                 }
                 Ok(AnalysisOutput::GageRr {
                     result: Box::new(anova::gage_crossed(&yy, &pp, &oo, *options)?),
+                })
+            }
+            AnalysisSpec::GageType1 {
+                worksheet,
+                measurement,
+                options,
+            } => {
+                let ws = project.worksheet(worksheet)?;
+                let y: Vec<f64> = ws
+                    .column(measurement)?
+                    .as_numeric()?
+                    .iter()
+                    .flatten()
+                    .copied()
+                    .collect();
+                Ok(AnalysisOutput::GageType1 {
+                    result: gage_type1::gage_type1(&y, *options)?,
                 })
             }
             AnalysisSpec::GageLinearity {

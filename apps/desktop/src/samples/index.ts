@@ -352,6 +352,19 @@ export const SAMPLES: SampleDataset[] = [
       };
     },
   },
+  {
+    id: "type1",
+    title: { tr: "Mikrometre: tip 1 çalışması", en: "Micrometer: type 1 study" },
+    note: {
+      tr: "Tip 1 ölçüm cihazı çalışması: Ölçüm = Çap (mm), referans 12, tolerans 0,06, çözünürlük 0,0001. Referans parça 50 kez ölçüldü; küçük bir sapma var.",
+      en: "Type 1 gauge study: Measurement = Çap (mm), reference 12, tolerance 0.06, resolution 0.0001. The reference part was measured 50 times; there is a small bias.",
+    },
+    build: () => {
+      const rnd = normalGenerator(7311);
+      const values = Array.from({ length: 50 }, () => round(12.0012 + rnd(0, 0.0009), 4));
+      return { name: "Tip 1", columns: [{ name: "Çap (mm)", values }] };
+    },
+  },
 ];
 
 /** Örnek veri setini çalışma sayfasına dönüştürür. Sayılar yerel ayara göre yazılır. */

@@ -19,6 +19,7 @@ pub mod distfit;
 pub mod distributions;
 pub mod doe;
 pub mod error;
+pub mod gage_type1;
 pub mod graphs;
 pub mod hypothesis;
 pub mod linearity;

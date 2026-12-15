@@ -13,6 +13,7 @@ import { HypothesisView, hypothesisTitle } from "./HypothesisView";
 import { AgreementView } from "./AgreementView";
 import { AttributeCapabilityView } from "./AttributeCapabilityView";
 import { LinearityView } from "./LinearityView";
+import { Type1View } from "./Type1View";
 import { EqualVariancesView, GageView, OneWayView, TwoWayView } from "./AnovaView";
 import { FactorialView } from "./DoeView";
 import { ContingencyView, GoodnessOfFitView, ProportionView, proportionTitle } from "./CategoricalView";
@@ -68,6 +69,8 @@ function observations(r: AnalysisRecord): number | null {
     }
     case "gage_linearity":
       return r.output.result.n;
+    case "gage_type1":
+      return r.output.result.n;
     case "gage_rr": {
       const g = r.output.result;
       return g.parts * g.operators * g.replicates;
@@ -109,6 +112,7 @@ const TITLES: Record<AnalysisRecord["output"]["kind"], MessageKey> = {
   pareto: "pareto.title",
   attribute_agreement: "agree.title",
   gage_linearity: "lin.title",
+  gage_type1: "t1.title",
   probability_plot: "prob.title",
   proportion_test: "cat.type.proportion_one",
   chi_square_independence: "cat.type.chi_independence",
@@ -466,6 +470,12 @@ function Entry({ e, stale, onRerun }: { e: OutputEntry; stale: boolean; onRerun:
         />
       )}
       {r.output.kind === "gage_rr" && <GageView result={r.output.result} />}
+      {r.output.kind === "gage_type1" && (
+        <Type1View
+          result={r.output.result}
+          copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />}
+        />
+      )}
       {r.output.kind === "gage_linearity" && (
         <LinearityView
           result={r.output.result}
