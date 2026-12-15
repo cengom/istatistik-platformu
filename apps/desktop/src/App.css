@@ -97,6 +97,9 @@ table.result thead th { color: var(--muted); font-weight: 500; }
 .dialog input:not([type]), .dialog input.small { font: inherit; padding: 4px 6px; border: 1px solid var(--line); border-radius: 4px; }
 .dialog input.small { width: 56px; }
 .dialog .field { margin-bottom: 8px; }
+.dialog .size-grid { display: grid; grid-template-columns: max-content 220px; gap: 6px 10px; align-items: center; margin: 8px 0; }
+.dialog .size-grid select, .dialog .size-grid input.small { justify-self: start; }
+.dialog .size-grid select { width: 220px; }
 figure.chart { margin: 8px 0; }
 figure.chart figcaption { font-size: 12px; color: var(--muted); }
 figure.chart svg { display: block; max-width: 100%; height: auto; }

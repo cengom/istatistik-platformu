@@ -103,10 +103,54 @@ function TwPlot({ r, copyButton }: { r: TimeWeightedResult; copyButton?: CopyFac
   );
 }
 
+interface Episode {
+  up: boolean;
+  /** Kaymanın başladığı tahmini alt grup (1'den). */
+  start: number;
+  /** Sinyalli alt grup aralıkları (1'den, [ilk, son]). */
+  ranges: [number, number][];
+}
+
+/**
+ * CUSUM sinyallerini yöne göre ardışık bölümlere ayırır. Her bölüm için kayma
+ * başlangıcı, ilk sinyaldeki C'nin sıfırdan beri ardışık pozitif kaldığı
+ * nokta sayısından kestirilir (tablolu CUSUM'un bilinen yaklaşımı). C
+ * arada sıfıra dönmeden yeniden sinyal verirse aynı kaymadır; aralığı eklenir.
+ */
+export function cusumEpisodes(r: TimeWeightedResult): Episode[] {
+  const out: Episode[] = [];
+  const open: Record<"up" | "down", [number, number] | null> = { up: null, down: null };
+  r.points.forEach((p, i) => {
+    const up = p.value > p.ucl;
+    const down = p.lower_value !== null && p.lower_value < p.lcl;
+    for (const [dir, hit, run] of [
+      ["up", up, p.run_upper],
+      ["down", down, p.run_lower],
+    ] as const) {
+      if (!hit) {
+        open[dir] = null;
+        continue;
+      }
+      const cur = open[dir];
+      if (cur) {
+        cur[1] = i + 1;
+        continue;
+      }
+      const start = i + 1 - Math.max(run, 1) + 1;
+      const range: [number, number] = [i + 1, i + 1];
+      open[dir] = range;
+      const same = out.find((e) => e.up === (dir === "up") && e.start === start);
+      if (same) same.ranges.push(range);
+      else out.push({ up: dir === "up", start, ranges: [range] });
+    }
+  });
+  return out.sort((a, b) => a.ranges[0][0] - b.ranges[0][0]);
+}
+
 export function TimeWeightedView({ result: r, copyButton }: { result: TimeWeightedResult; copyButton?: CopyFactory }) {
   const { t, locale } = useI18n();
   const signals = r.points.map((p, i) => (p.signal ? i + 1 : 0)).filter((i) => i > 0);
-  const first = signals.length > 0 ? r.points[signals[0] - 1] : null;
+  const episodes = r.chart.type === "cusum" ? cusumEpisodes(r) : [];
   const params =
     r.chart.type === "ewma"
       ? `λ = ${formatNumber(r.chart.lambda, locale)} · L = ${formatNumber(r.chart.l, locale)}`
@@ -123,11 +167,19 @@ export function TimeWeightedView({ result: r, copyButton }: { result: TimeWeight
         {signals.length === 0
           ? t("tw.noSignal")
           : t("tw.signals", { points: signals.join(", ") })}
-        {first && r.chart.type === "cusum" && (
+        {episodes.length > 0 && (
           <>
             {" "}
-            {t("tw.shiftStart", {
-              point: String(signals[0] - Math.max(first.value > first.ucl ? first.run_upper : first.run_lower, 1) + 1),
+            {t("tw.shiftStarts", {
+              list: episodes
+                .map((e) =>
+                  t("tw.episode", {
+                    start: e.start,
+                    dir: t(e.up ? "tw.up" : "tw.down"),
+                    range: e.ranges.map(([a, b]) => (a === b ? String(a) : `${a}–${b}`)).join(", "),
+                  }),
+                )
+                .join("; "),
             })}
           </>
         )}

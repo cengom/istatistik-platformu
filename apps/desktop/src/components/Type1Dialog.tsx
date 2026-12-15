@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { existing, useRemembered } from "../lib/remember";
 import type { AnalysisSpec, Worksheet } from "../engine/types";
 import { useI18n } from "../i18n";
 import { parseCell } from "../lib/numbers";
@@ -13,12 +13,13 @@ interface Props {
 export function Type1Dialog({ worksheet, onRun, onClose }: Props) {
   const { t } = useI18n();
   const numeric = worksheet.columns.filter((c) => c.data.type === "numeric");
-  const [measurement, setMeasurement] = useState("");
-  const [reference, setReference] = useState("");
-  const [tolerance, setTolerance] = useState("");
-  const [k, setK] = useState("20");
-  const [l, setL] = useState("6");
-  const [resolution, setResolution] = useState("");
+  const [measurementRaw, setMeasurement] = useRemembered("type1", "measurement", "");
+  const [reference, setReference] = useRemembered("type1", "reference", "");
+  const [tolerance, setTolerance] = useRemembered("type1", "tolerance", "");
+  const [k, setK] = useRemembered("type1", "k", "20");
+  const [l, setL] = useRemembered("type1", "l", "6");
+  const [resolution, setResolution] = useRemembered("type1", "resolution", "");
+  const measurement = existing([measurementRaw], worksheet.columns)[0] ?? "";
   const ref = parseCell(reference);
   const tol = parseCell(tolerance);
   const kv = parseCell(k);
