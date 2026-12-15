@@ -11,6 +11,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::agreement;
 use crate::anova::{self, GageOptions, GageResult, OneWayResult};
 use crate::categorical::{
     self, ContingencyResult, GoodnessOfFitResult, ProportionMethod, ProportionTestResult,
@@ -209,6 +210,17 @@ pub enum AnalysisSpec {
         #[serde(default = "default_true")]
         interaction: bool,
     },
+    /// Öznitelik uyuşma analizi (uzun biçim: parça, değerlendirici, karar).
+    AttributeAgreement {
+        worksheet: WorksheetId,
+        part: ColumnId,
+        appraiser: ColumnId,
+        rating: ColumnId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        standard: Option<ColumnId>,
+        #[serde(default = "default_confidence")]
+        confidence: f64,
+    },
     /// Çaprazlı Gage R&R (ANOVA yöntemi).
     GageRr {
         worksheet: WorksheetId,
@@ -402,22 +414,57 @@ pub struct ColumnSummary {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum AnalysisOutput {
-    Descriptive { columns: Vec<ColumnSummary> },
-    Regression { result: RegressionResult },
-    ControlChart { result: ControlChartResult },
-    Capability { result: Box<CapabilityResult> },
-    HypothesisTest { result: TestResult },
-    OneWayAnova { result: OneWayResult },
-    TwoWayAnova { result: Box<anova::TwoWayResult> },
-    AttributeChart { result: AttributeChartResult },
-    Histogram { result: Histogram },
-    Pareto { result: ParetoResult },
-    ProbabilityPlot { result: ProbabilityPlot },
-    GageRr { result: Box<GageResult> },
-    ProportionTest { result: ProportionTestResult },
-    ChiSquareIndependence { result: ContingencyResult },
-    GoodnessOfFit { result: GoodnessOfFitResult },
-    Factorial { result: Box<FactorialResult> },
+    Descriptive {
+        columns: Vec<ColumnSummary>,
+    },
+    Regression {
+        result: RegressionResult,
+    },
+    ControlChart {
+        result: ControlChartResult,
+    },
+    Capability {
+        result: Box<CapabilityResult>,
+    },
+    HypothesisTest {
+        result: TestResult,
+    },
+    OneWayAnova {
+        result: OneWayResult,
+    },
+    TwoWayAnova {
+        result: Box<anova::TwoWayResult>,
+    },
+    AttributeAgreement {
+        result: Box<agreement::AttributeAgreementResult>,
+    },
+    AttributeChart {
+        result: AttributeChartResult,
+    },
+    Histogram {
+        result: Histogram,
+    },
+    Pareto {
+        result: ParetoResult,
+    },
+    ProbabilityPlot {
+        result: ProbabilityPlot,
+    },
+    GageRr {
+        result: Box<GageResult>,
+    },
+    ProportionTest {
+        result: ProportionTestResult,
+    },
+    ChiSquareIndependence {
+        result: ContingencyResult,
+    },
+    GoodnessOfFit {
+        result: GoodnessOfFitResult,
+    },
+    Factorial {
+        result: Box<FactorialResult>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -653,6 +700,49 @@ impl AnalysisSpec {
                 }
                 Ok(AnalysisOutput::TwoWayAnova {
                     result: Box::new(anova::two_way(&y, &a, &b, *interaction)?),
+                })
+            }
+            AnalysisSpec::AttributeAgreement {
+                worksheet,
+                part,
+                appraiser,
+                rating,
+                standard,
+                confidence,
+            } => {
+                let ws = project.worksheet(worksheet)?;
+                let lp = labels(ws, part)?;
+                let la = labels(ws, appraiser)?;
+                let lr = labels(ws, rating)?;
+                let ls = match standard {
+                    Some(c) => Some(labels(ws, c)?),
+                    None => None,
+                };
+                let (mut p, mut a, mut r, mut st) =
+                    (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+                for i in 0..lr.len() {
+                    let s = ls.as_ref().map(|v| v[i].clone());
+                    if let (Some(x), Some(y), Some(z)) = (&lp[i], &la[i], &lr[i]) {
+                        if let Some(None) = s {
+                            continue;
+                        }
+                        p.push(x.clone());
+                        a.push(y.clone());
+                        r.push(z.clone());
+                        if let Some(Some(v)) = s {
+                            st.push(v);
+                        }
+                    }
+                }
+                let std_slice = ls.as_ref().map(|_| st.as_slice());
+                Ok(AnalysisOutput::AttributeAgreement {
+                    result: Box::new(agreement::attribute_agreement(
+                        &p,
+                        &a,
+                        &r,
+                        std_slice,
+                        *confidence,
+                    )?),
                 })
             }
             AnalysisSpec::GageRr {
@@ -1135,6 +1225,12 @@ mod tests {
         };
         assert_eq!(result.n, 4);
         assert!(!result.interaction);
+        // Öznitelik uyuşma: her (değerlendirici, parça) hücresinde farklı sayıda karar.
+        let spec: AnalysisSpec = serde_json::from_str(
+            r#"{"kind":"attribute_agreement","worksheet":"ws1","part":"g","appraiser":"h","rating":"x"}"#,
+        )
+        .unwrap();
+        assert!(spec.run(&p).is_err(), "dengesiz veri reddedilmeli");
         // Varsayılan etkileşimli: tekrarsız 2×2'de hata SD 0 → hata.
         let spec: AnalysisSpec = serde_json::from_str(
             r#"{"kind":"two_way_anova","worksheet":"ws1","response":"y","factor_a":"g","factor_b":"h"}"#,

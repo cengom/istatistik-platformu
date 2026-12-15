@@ -271,6 +271,47 @@ export const SAMPLES: SampleDataset[] = [
       };
     },
   },
+  {
+    id: "visual",
+    title: { tr: "Görsel muayene: öznitelik uyuşma (Kabul/Ret)", en: "Visual inspection: attribute agreement (Pass/Fail)" },
+    note: {
+      tr: "Öznitelik uyuşma analizi: Parça = Parça, Değerlendirici = Muayeneci, Karar = Karar, Standart = Standart. 15 parça, 3 muayeneci, 2 deneme. Muayeneci C sınırdaki parçalarda daha tutarsız.",
+      en: "Attribute agreement analysis: Part = Part, Appraiser = Inspector, Rating = Decision, Standard = Standard. 15 parts, 3 inspectors, 2 trials. Inspector C is less consistent on borderline parts.",
+    },
+    build: () => {
+      const rnd = mulberry32(5150);
+      // Parçanın doğru kararı ve "sınırda" olup olmadığı
+      const truth = ["Kabul", "Kabul", "Ret", "Kabul", "Ret", "Kabul", "Ret", "Ret", "Kabul", "Kabul", "Ret", "Kabul", "Ret", "Kabul", "Ret"];
+      const borderline = [false, true, false, false, true, false, false, true, false, true, false, false, true, false, false];
+      const inspectors: [string, number, number][] = [
+        ["A", 0.02, 0.15],
+        ["B", 0.03, 0.2],
+        ["C", 0.05, 0.45],
+      ];
+      const part: string[] = [];
+      const who: string[] = [];
+      const decision: string[] = [];
+      const standard: string[] = [];
+      for (let trial = 0; trial < 2; trial++)
+        for (const [name, base, edge] of inspectors)
+          for (let i = 0; i < truth.length; i++) {
+            const wrong = rnd() < (borderline[i] ? edge : base);
+            part.push(`P${i + 1}`);
+            who.push(name);
+            decision.push(wrong ? (truth[i] === "Kabul" ? "Ret" : "Kabul") : truth[i]);
+            standard.push(truth[i]);
+          }
+      return {
+        name: "Görsel muayene",
+        columns: [
+          { name: "Parça", values: part },
+          { name: "Muayeneci", values: who },
+          { name: "Karar", values: decision },
+          { name: "Standart", values: standard },
+        ],
+      };
+    },
+  },
 ];
 
 /** Örnek veri setini çalışma sayfasına dönüştürür. Sayılar yerel ayara göre yazılır. */

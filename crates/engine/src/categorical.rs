@@ -153,7 +153,7 @@ fn beta_quantile(q: f64, a: f64, b: f64) -> StatResult<f64> {
     Ok(a * f / (b + a * f))
 }
 
-fn clopper_pearson(
+pub(crate) fn clopper_pearson(
     k: u64,
     n: u64,
     confidence: f64,
