@@ -10,3 +10,30 @@ export function putWorksheet(worksheet: Worksheet): Promise<void> {
 export function runAnalysis(spec: AnalysisSpec): Promise<AnalysisRecord> {
   return invoke("analysis_run", { spec, now: now() });
 }
+
+export interface Project {
+  format_version: number;
+  title: string;
+  created_at: string;
+  modified_at: string;
+  worksheets: Worksheet[];
+  analyses: AnalysisRecord[];
+}
+
+export function newProject(): Promise<Project> {
+  return invoke("project_new", { now: now() });
+}
+
+/** Kaydedilen dosyanın adı; kullanıcı vazgeçerse `null`. */
+export function saveProject(saveAs: boolean): Promise<string | null> {
+  return invoke("project_save", { now: now(), saveAs });
+}
+
+/** Açılan proje ve dosya adı; kullanıcı vazgeçerse `null`. */
+export function openProject(): Promise<{ project: Project; file_name: string } | null> {
+  return invoke("project_open");
+}
+
+export function clearAnalyses(): Promise<void> {
+  return invoke("analyses_clear");
+}

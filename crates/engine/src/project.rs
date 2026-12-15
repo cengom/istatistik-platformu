@@ -32,6 +32,18 @@ pub const FORMAT_VERSION: u32 = 1;
 #[serde(transparent)]
 pub struct AnalysisId(pub String);
 
+/// Eski biçimdeki dosyayı adım adım güncel biçime getirir. Biçim değiştiğinde
+/// buraya `version → version + 1` dönüşümü eklenir.
+fn migrate(value: serde_json::Value, version: u32) -> StatResult<serde_json::Value> {
+    match version {
+        0 => Err(StatError::InvalidFile {
+            message: "format_version 0".into(),
+        }),
+        // 1 güncel sürüm; dönüşüm gerekmez.
+        _ => Ok(value),
+    }
+}
+
 /// Belirli bir sayfadaki belirli bir sütuna kalıcı başvuru.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct ColumnRef {
@@ -64,6 +76,36 @@ impl Project {
             analyses: Vec::new(),
             improvement: None,
         }
+    }
+
+    /// Dosyaya yazılacak JSON metni.
+    pub fn to_json(&self) -> String {
+        serde_json::to_string_pretty(self).expect("project is always serializable")
+    }
+
+    /// Proje dosyasını okur. Eski biçimler [`migrate`] ile güncel biçime
+    /// dönüştürülür; daha yeni biçimler reddedilir.
+    pub fn from_json(text: &str) -> StatResult<Project> {
+        let invalid = |e: serde_json::Error| StatError::InvalidFile {
+            message: e.to_string(),
+        };
+        let value: serde_json::Value = serde_json::from_str(text).map_err(invalid)?;
+        let version = value
+            .get("format_version")
+            .and_then(|v| v.as_u64())
+            .ok_or_else(|| StatError::InvalidFile {
+                message: "format_version missing".into(),
+            })? as u32;
+        if version > FORMAT_VERSION {
+            return Err(StatError::UnsupportedFormat {
+                found: version,
+                supported: FORMAT_VERSION,
+            });
+        }
+        let mut project: Project =
+            serde_json::from_value(migrate(value, version)?).map_err(invalid)?;
+        project.format_version = FORMAT_VERSION;
+        Ok(project)
     }
 
     pub fn worksheet(&self, id: &WorksheetId) -> StatResult<&Worksheet> {
@@ -739,6 +781,43 @@ mod tests {
             panic!("wrong output kind");
         };
         assert_eq!(result.n, 4);
+    }
+
+    #[test]
+    fn file_roundtrip_and_version_checks() {
+        let mut p = sample_project();
+        let spec = AnalysisSpec::Descriptive {
+            worksheet: WorksheetId("ws1".into()),
+            columns: vec![ColumnId("x".into())],
+        };
+        let output = spec.run(&p).unwrap();
+        p.analyses.push(AnalysisRecord {
+            id: AnalysisId("a1".into()),
+            created_at: "t".into(),
+            spec,
+            output,
+        });
+        let back = Project::from_json(&p.to_json()).unwrap();
+        assert_eq!(back, p);
+
+        let newer = p
+            .to_json()
+            .replacen("\"format_version\": 1", "\"format_version\": 99", 1);
+        assert_eq!(
+            Project::from_json(&newer),
+            Err(StatError::UnsupportedFormat {
+                found: 99,
+                supported: FORMAT_VERSION
+            })
+        );
+        assert!(matches!(
+            Project::from_json("not json"),
+            Err(StatError::InvalidFile { .. })
+        ));
+        assert!(matches!(
+            Project::from_json(r#"{"title":"x"}"#),
+            Err(StatError::InvalidFile { .. })
+        ));
     }
 
     #[test]
