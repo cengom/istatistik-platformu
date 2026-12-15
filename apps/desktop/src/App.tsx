@@ -5,6 +5,7 @@ import { ParetoDialog } from "./components/ParetoDialog";
 import { AgreementDialog } from "./components/AgreementDialog";
 import { LinearityDialog } from "./components/LinearityDialog";
 import { CorrelationDialog } from "./components/CorrelationDialog";
+import { BoxPlotDialog } from "./components/BoxPlotDialog";
 import { LogisticDialog } from "./components/LogisticDialog";
 import { Type1Dialog } from "./components/Type1Dialog";
 import { PowerDialog } from "./components/PowerDialog";
@@ -43,6 +44,8 @@ function specTitle(spec: AnalysisSpec): MessageKey {
   switch (spec.kind) {
     case "descriptive":
       return "desc.title";
+    case "box_plot":
+      return "box.title";
     case "correlation":
       return spec.method === "spearman" ? "corr.titleSpearman" : "corr.titlePearson";
     case "regression":
@@ -118,6 +121,7 @@ export default function App() {
   const [agreeOpen, setAgreeOpen] = useState(false);
   const [linOpen, setLinOpen] = useState(false);
   const [corrOpen, setCorrOpen] = useState(false);
+  const [boxOpen, setBoxOpen] = useState(false);
   const [logitOpen, setLogitOpen] = useState(false);
   const [type1Open, setType1Open] = useState(false);
   const [npKind, setNpKind] = useState<NonparametricKind | null>(null);
@@ -224,6 +228,7 @@ export default function App() {
     setAgreeOpen(false);
     setLinOpen(false);
     setCorrOpen(false);
+    setBoxOpen(false);
     setLogitOpen(false);
     setType1Open(false);
     setNpKind(null);
@@ -355,6 +360,7 @@ export default function App() {
               items={[
                 { label: t("menu.descriptive"), onSelect: () => setDialog("descriptive") },
                 { label: t("menu.histogram"), onSelect: () => setDialog("histogram") },
+                { label: t("menu.boxplot"), onSelect: () => setBoxOpen(true) },
                 { label: t("menu.probability"), onSelect: () => setDialog("probability_plot") },
                 { label: t("menu.distid"), onSelect: () => setDialog("distribution_identification") },
                 { label: t("menu.correlation"), onSelect: () => setCorrOpen(true) },
@@ -505,6 +511,7 @@ export default function App() {
         {paretoOpen && <ParetoDialog worksheet={worksheet} onRun={run} onClose={() => setParetoOpen(false)} />}
         {agreeOpen && <AgreementDialog worksheet={worksheet} onRun={run} onClose={() => setAgreeOpen(false)} />}
         {linOpen && <LinearityDialog worksheet={worksheet} onRun={run} onClose={() => setLinOpen(false)} />}
+        {boxOpen && <BoxPlotDialog worksheet={worksheet} onRun={run} onClose={() => setBoxOpen(false)} />}
         {corrOpen && <CorrelationDialog worksheet={worksheet} onRun={run} onClose={() => setCorrOpen(false)} />}
         {logitOpen && <LogisticDialog worksheet={worksheet} onRun={run} onClose={() => setLogitOpen(false)} />}
         {type1Open && <Type1Dialog worksheet={worksheet} onRun={run} onClose={() => setType1Open(false)} />}

@@ -14,6 +14,7 @@ import { AgreementView } from "./AgreementView";
 import { AttributeCapabilityView } from "./AttributeCapabilityView";
 import { LinearityView } from "./LinearityView";
 import { CorrelationView } from "./CorrelationView";
+import { BoxPlotView } from "./BoxPlotView";
 import { LogisticView } from "./LogisticView";
 import { Type1View } from "./Type1View";
 import { TimeWeightedView } from "./TimeWeightedView";
@@ -43,6 +44,8 @@ function observations(r: AnalysisRecord): number | null {
     case "regression":
     case "logistic_regression":
       return r.output.result.n;
+    case "box_plot":
+      return r.output.result.boxes.reduce((a, b) => a + b.n, 0);
     case "correlation": {
       const ns = r.output.result.pairs.map((p) => p.n);
       return ns.length > 0 && ns.every((n) => n === ns[0]) ? ns[0] : null;
@@ -106,6 +109,7 @@ const TITLES: Record<AnalysisRecord["output"]["kind"], MessageKey> = {
   descriptive: "desc.title",
   regression: "reg.title",
   correlation: "corr.title",
+  box_plot: "box.title",
   logistic_regression: "logit.title",
   control_chart: "chart.title",
   capability: "cap.title",
@@ -409,6 +413,13 @@ function Entry({ e, stale, onRerun }: { e: OutputEntry; stale: boolean; onRerun:
           result={r.output.result}
           response={e.names[r.spec.response] ?? r.spec.response}
           terms={r.spec.predictors.map((p) => e.names[p] ?? p)}
+          copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />}
+        />
+      )}
+      {r.output.kind === "box_plot" && r.spec.kind === "box_plot" && (
+        <BoxPlotView
+          boxes={r.output.result.boxes}
+          title={`${t("box.title")}: ${r.spec.columns.map((c) => e.names[c] ?? c).join(", ")}${r.spec.group ? ` / ${e.names[r.spec.group] ?? r.spec.group}` : ""}`}
           copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />}
         />
       )}
