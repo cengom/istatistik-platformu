@@ -118,6 +118,9 @@ eklenecek.
   aynı değeri verdiği test edilir.
 - **Box-Cox:** λ tahmini, güven aralığı ve log-olabilirlik SciPy `boxcox`,
   `boxcox_llf` ile; dönüştürülmüş yeterlilik NumPy ile hesaplanan Pp/Ppk ile.
+- **Regresyon artık analizi:** kaldıraç, standartlaştırılmış ve silinmiş
+  artıklar, Cook uzaklığı, Durbin-Watson ve VIF statsmodels `OLSInfluence`,
+  `durbin_watson` ve `variance_inflation_factor` ile.
 - **Planlanan:** R ve SciPy ile rastgele üretilmiş binlerce veri setinde
   karşılaştırma; Montgomery ve AIAG el kitaplarındaki çözümlü örnekler
   (SPC, yeterlilik, MSA).
@@ -151,6 +154,7 @@ Birden çok tanımı olan istatistiklerde seçilen tanım burada kayıtlıdır.
 | Anderson-Darling | Ortalama ve std sapma (payda n − 1) veriden tahmin edilir. p değeri düzeltilmiş A* = A²(1 + 0,75/n + 2,25/n²) üzerinden D'Agostino ve Stephens (1986) parçalı formülüyle |
 | Tek yönlü güven aralığı | Alternatif hipotezle tutarlı: "büyük" seçilince yalnız alt sınır, "küçük" seçilince yalnız üst sınır |
 | Regresyon p değerleri | Katsayılar: iki yönlü t, SD = artık SD. Genel F: sağ kuyruk F(regresyon SD, artık SD) |
+| Regresyon artıkları | Kaldıraç hᵢ = x_iᵀ(XᵀX)⁻¹x_i (QR'den). Standartlaştırılmış artık eᵢ/(s√(1−hᵢ)) (iç); silinmiş artık aynı biçimde i. gözlem çıkarılmış s₍ᵢ₎ ile (dış, t). Cook D = rᵢ²·hᵢ/(p(1−hᵢ)). Sıra dışı: \|rᵢ\| > 2 (R) ya da hᵢ > 3p/n (X). Durbin-Watson = Σ(eᵢ − eᵢ₋₁)²/Σeᵢ². VIF = 1/(1 − Rⱼ²), yalnızca sabitli modelde. Tam uyumda (SSE ≈ 0) ya da artık SD < 2 iken tanılar verilmez |
 | Cp, Pp güven aralığı | Ĉ·√(χ²_{α/2,ν}/ν) … Ĉ·√(χ²_{1−α/2,ν}/ν), %95. ν: genel σ için n − 1; alt grup içi σ birleştirilmiş std sapmaysa Σ(nᵢ − 1), MR̄ ile n − 1 (yaklaşık) |
 | Cpk, Ppk güven aralığı | Bissell yaklaşımı Ĉ ± z_{1−α/2}·√(1/(9n) + Ĉ²/(2ν)), ν yukarıdaki gibi (Montgomery, *Introduction to Statistical Quality Control*) |
 | Tek yönlü ANOVA grup aralıkları | Ortalama ± t_{1−α/2, n−k} · s_p/√nᵢ; s_p birleştirilmiş std sapma (√KO_hata) |

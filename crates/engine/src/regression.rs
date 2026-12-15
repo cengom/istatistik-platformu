@@ -63,7 +63,43 @@ pub struct RegressionResult {
     pub f_p_value: Option<f64>,
     pub fitted: Vec<f64>,
     pub residuals: Vec<f64>,
+    /// Artık analizi; artık std sapması 0 ya da artık SD < 2 ise yok.
+    #[serde(default)]
+    pub diagnostics: Option<Diagnostics>,
 }
+
+/// Gözlem bazında artık ve etki ölçüleri.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Diagnostics {
+    /// Kaldıraç hᵢ (şapka matrisinin köşegeni).
+    pub leverage: Vec<f64>,
+    /// Standartlaştırılmış artık eᵢ / (s·√(1 − hᵢ)).
+    pub standardized: Vec<f64>,
+    /// Silinmiş (dışsal) studentize artık.
+    pub deleted_t: Vec<f64>,
+    pub cooks_distance: Vec<f64>,
+    pub durbin_watson: f64,
+    /// Tahminci başına VIF (yalnız sabitli modelde).
+    pub vif: Vec<Option<f64>>,
+    /// Standartlaştırılmış artıkların normal skorları (Blom).
+    pub normal_scores: Vec<f64>,
+    /// Sıra dışı gözlemler: |standart artık| > 2 ya da hᵢ > 3p/n.
+    pub unusual: Vec<UnusualObservation>,
+    /// Standartlaştırılmış artıkların histogramı.
+    #[serde(default)]
+    pub histogram: Option<descriptive::Histogram>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct UnusualObservation {
+    /// Gözlemin modeldeki sırası (0'dan).
+    pub index: usize,
+    pub large_residual: bool,
+    pub high_leverage: bool,
+}
+
+/// Sıra dışı artık eşiği (standartlaştırılmış artık).
+pub const LARGE_RESIDUAL: f64 = 2.0;
 
 /// QR ayrıştırması: Householder yansımaları ve üst üçgen R.
 struct Qr {
@@ -465,7 +501,17 @@ pub fn fit(model: &LinearModel<'_>) -> StatResult<RegressionResult> {
         })
         .collect();
 
+    // Tam uyumda (artıklar yuvarlama düzeyinde) standart artıklar anlamsızdır.
+    let diagnostics = if sse > 1e-20 * sst && df_res >= 2.0 {
+        Some(diagnostics(
+            &qr, &work, &resid, s, df_res, p, model, &means, &diag,
+        )?)
+    } else {
+        None
+    };
+
     Ok(RegressionResult {
+        diagnostics,
         n,
         coefficients,
         residual_std_dev: s,
@@ -500,6 +546,114 @@ fn two_sided_t_p(t: f64, df: f64) -> Option<f64> {
     }
 }
 
+/// Artık analizi. `work`: QR'ı alınan (merkezlenmiş) sütunlar; `diag`:
+/// `(XᵀX)⁻¹` köşegeni (sabitli modelde eğimler için merkezlenmiş).
+#[allow(clippy::too_many_arguments)]
+fn diagnostics(
+    qr: &Qr,
+    work: &[Vec<f64>],
+    resid: &[f64],
+    s: f64,
+    df_res: f64,
+    p: usize,
+    model: &LinearModel<'_>,
+    means: &[f64],
+    diag: &[f64],
+) -> StatResult<Diagnostics> {
+    let n = resid.len();
+    let rinv = qr.r_inverse();
+    // hᵢ = ‖R⁻ᵀ xᵢ‖²
+    let leverage: Vec<f64> = (0..n)
+        .map(|i| {
+            sum((0..p).map(|k| {
+                let mut t = NeumaierSum::new();
+                for j in 0..=k {
+                    t.add(rinv[j][k] * work[j][i]);
+                }
+                t.value().powi(2)
+            }))
+        })
+        .collect();
+    let standardized: Vec<f64> = resid
+        .iter()
+        .zip(&leverage)
+        // hᵢ = 1 olan gözlem modeli tek başına belirler; artığı tanımsızdır
+        // ve 0 yazılır (JSON'da sonsuz değer saklanamaz).
+        .map(|(e, h)| {
+            if *h < 1.0 - 1e-12 {
+                e / (s * (1.0 - h).sqrt())
+            } else {
+                0.0
+            }
+        })
+        .collect();
+    let deleted_t: Vec<f64> = standardized
+        .iter()
+        .map(|r| {
+            let den = df_res - r * r;
+            r * ((df_res - 1.0) / den.max(f64::MIN_POSITIVE)).sqrt()
+        })
+        .collect();
+    let cooks_distance = standardized
+        .iter()
+        .zip(&leverage)
+        .map(|(r, h)| {
+            if *h < 1.0 - 1e-12 {
+                r * r * h / (p as f64 * (1.0 - h))
+            } else {
+                0.0
+            }
+        })
+        .collect();
+    let mut num = NeumaierSum::new();
+    for w in resid.windows(2) {
+        num.add((w[1] - w[0]).powi(2));
+    }
+    let durbin_watson = num.value() / sum(resid.iter().map(|e| e * e));
+    let vif = model
+        .predictors
+        .iter()
+        .enumerate()
+        .map(|(j, x)| {
+            if !model.intercept {
+                return None;
+            }
+            let sxx = sum(x.iter().map(|v| (v - means[j]).powi(2)));
+            Some(diag[j + 1] * sxx)
+        })
+        .collect();
+    let mut order: Vec<usize> = (0..n).collect();
+    order.sort_by(|&a, &b| standardized[a].total_cmp(&standardized[b]));
+    let mut normal_scores = vec![0.0; n];
+    for (rank, &i) in order.iter().enumerate() {
+        normal_scores[i] =
+            crate::distributions::normal::quantile((rank as f64 + 0.625) / (n as f64 + 0.25))?;
+    }
+    let lev_limit = 3.0 * p as f64 / n as f64;
+    let unusual = (0..n)
+        .filter_map(|i| {
+            let large_residual = standardized[i].abs() > LARGE_RESIDUAL;
+            let high_leverage = leverage[i] > lev_limit;
+            (large_residual || high_leverage).then_some(UnusualObservation {
+                index: i,
+                large_residual,
+                high_leverage,
+            })
+        })
+        .collect();
+    Ok(Diagnostics {
+        histogram: descriptive::histogram(&standardized, None).ok(),
+        leverage,
+        standardized,
+        deleted_t,
+        cooks_distance,
+        durbin_watson,
+        vif,
+        normal_scores,
+        unusual,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -529,6 +683,76 @@ mod tests {
         assert!(((fp - 4.976027892885323e-10) / 4.976027892885323e-10).abs() < 1e-7);
     }
 
+    // Referans: statsmodels 0.15 OLSInfluence (hat_matrix_diag,
+    // resid_studentized_internal/external, cooks_distance), durbin_watson,
+    // variance_inflation_factor.
+    #[test]
+    fn diagnostics_match_statsmodels() {
+        use crate::numeric::lre;
+        let x = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0];
+        let x2 = [3.0, 1.0, 4.0, 1.0, 5.0, 9.0, 2.0, 6.0];
+        let y = [2.1, 3.9, 6.2, 7.8, 10.1, 12.2, 13.8, 16.1];
+        let r = fit(&LinearModel {
+            y: &y,
+            predictors: vec![&x, &x2],
+            intercept: true,
+        })
+        .unwrap();
+        let d = r.diagnostics.unwrap();
+        let h = [
+            0.44116360454943104,
+            0.33158355205599266,
+            0.19969378827646528,
+            0.2974628171478565,
+            0.14895013123359577,
+            0.6360454943132108,
+            0.5269028871391077,
+            0.4181977252843393,
+        ];
+        let sr = [
+            0.05862601202851723,
+            -0.5199730852229885,
+            1.5786924293008926,
+            -0.9189531491874114,
+            0.2992924346086278,
+            -1.9596142882253134,
+            -0.2915067688962322,
+            1.1089253095417955,
+        ];
+        let tr = [
+            0.052454731097296294,
+            -0.47818656340761106,
+            1.9938253605630518,
+            -0.9015927497549068,
+            0.27012590577489937,
+            -3.639050663869029,
+            -0.26297582522744534,
+            1.142208061332276,
+        ];
+        let cook = [
+            0.0009044289276717468,
+            0.044708111494782966,
+            0.2072918206177527,
+            0.11918699158841704,
+            0.005225839948848332,
+            2.2369744321429597,
+            0.03154687269477303,
+            0.29463856317997544,
+        ];
+        for i in 0..8 {
+            assert!(lre(d.leverage[i], h[i]) >= 12.0, "h{i}");
+            assert!(lre(d.standardized[i], sr[i]) >= 11.0, "sr{i}");
+            assert!(lre(d.deleted_t[i], tr[i]) >= 11.0, "t{i}");
+            assert!(lre(d.cooks_distance[i], cook[i]) >= 11.0, "cook{i}");
+        }
+        assert!(lre(d.durbin_watson, 2.7279118924624406) >= 12.0);
+        for v in &d.vif {
+            assert!(lre(v.unwrap(), 1.295275590551181) >= 12.0);
+        }
+        // Hiçbir |standart artık| 2'yi, hiçbir kaldıraç 3p/n = 1,125'i aşmıyor.
+        assert!(d.unusual.is_empty());
+    }
+
     #[test]
     fn exact_line() {
         let x = [1.0, 2.0, 3.0, 4.0, 5.0];
@@ -543,6 +767,7 @@ mod tests {
         assert!((res.coefficients[0].estimate - 1.0).abs() < 1e-14);
         assert!((res.coefficients[1].estimate - 2.0).abs() < 1e-14);
         assert!(res.residual.ss < 1e-25);
+        assert!(res.diagnostics.is_none());
     }
 
     #[test]

@@ -65,6 +65,19 @@ export interface RegressionResult {
   f_p_value?: number | null;
   fitted: number[];
   residuals: number[];
+  diagnostics?: Diagnostics | null;
+}
+
+export interface Diagnostics {
+  leverage: number[];
+  standardized: number[];
+  deleted_t: number[];
+  cooks_distance: number[];
+  durbin_watson: number;
+  vif: (number | null)[];
+  normal_scores: number[];
+  unusual: { index: number; large_residual: boolean; high_leverage: boolean }[];
+  histogram?: Histogram | null;
 }
 
 export type SigmaMethod = "average_moving_range" | "r_bar" | "s_bar" | "pooled";
