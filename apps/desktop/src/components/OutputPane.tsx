@@ -1,7 +1,7 @@
 import type { AnalysisRecord, AnalysisSpec, RegressionResult, Summary } from "../engine/types";
 import { useRef, useState } from "react";
 import { copySection, copySvgImage } from "../lib/clipboard";
-import { CapabilityView } from "./CapabilityView";
+import { CapabilityView, DistributionCapabilityView } from "./CapabilityView";
 import { AttributeChartView, ControlChartView, type CopyFactory } from "./ControlChartView";
 import { HistogramView } from "./HistogramView";
 import { ResidualPlots } from "./ResidualPlots";
@@ -34,6 +34,7 @@ function observations(r: AnalysisRecord): number | null {
     case "regression":
       return r.output.result.n;
     case "capability":
+    case "distribution_capability":
       return r.output.result.n;
     case "control_chart":
       return r.output.result.location.points.reduce((a, p) => a + p.size, 0);
@@ -78,6 +79,7 @@ const TITLES: Record<AnalysisRecord["output"]["kind"], MessageKey> = {
   regression: "reg.title",
   control_chart: "chart.title",
   capability: "cap.title",
+  distribution_capability: "cap.dist.title",
   hypothesis_test: "hyp.title",
   one_way_anova: "anova.title",
   two_way_anova: "anova2.title",
@@ -372,6 +374,12 @@ function Entry({ e, stale, onRerun }: { e: OutputEntry; stale: boolean; onRerun:
       )}
       {r.output.kind === "capability" && (
         <CapabilityView
+          result={r.output.result}
+          copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />}
+        />
+      )}
+      {r.output.kind === "distribution_capability" && (
+        <DistributionCapabilityView
           result={r.output.result}
           copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />}
         />

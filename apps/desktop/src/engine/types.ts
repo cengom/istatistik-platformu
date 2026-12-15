@@ -113,6 +113,13 @@ export type AnalysisSpec =
       known?: KnownParameters;
     }
   | {
+      kind: "distribution_capability";
+      worksheet: string;
+      column: string;
+      spec: SpecLimits;
+      distribution: FitDistribution;
+    }
+  | {
       kind: "capability";
       worksheet: string;
       column: string;
@@ -364,6 +371,40 @@ export interface ControlChartResult {
   dispersion: ChartSeries;
 }
 
+export type FitDistribution = "normal" | "lognormal" | "weibull";
+
+export type DistParams =
+  | { type: "normal"; mean: number; std_dev: number }
+  | { type: "lognormal"; location: number; scale: number }
+  | { type: "weibull"; shape: number; scale: number };
+
+export interface FittedDistribution {
+  distribution: FitDistribution;
+  params: DistParams;
+  n: number;
+  ad_statistic: number;
+  p_value: number;
+  p_bound: "at_least" | "at_most" | null;
+}
+
+export interface DistributionCapability {
+  n: number;
+  spec: SpecLimits;
+  fit: FittedDistribution;
+  mean: number;
+  std_dev: number;
+  lower_percentile: number;
+  median: number;
+  upper_percentile: number;
+  pp: number | null;
+  ppl: number | null;
+  ppu: number | null;
+  ppk: number;
+  ppm_observed: Ppm;
+  ppm_expected: Ppm;
+  histogram: Histogram | null;
+}
+
 export interface Ppm {
   below_lsl: number | null;
   above_usl: number | null;
@@ -461,6 +502,7 @@ export type AnalysisOutput =
   | { kind: "regression"; result: RegressionResult }
   | { kind: "control_chart"; result: ControlChartResult }
   | { kind: "capability"; result: CapabilityResult }
+  | { kind: "distribution_capability"; result: DistributionCapability }
   | { kind: "hypothesis_test"; result: TestResult }
   | { kind: "one_way_anova"; result: OneWayResult }
   | { kind: "two_way_anova"; result: TwoWayResult }

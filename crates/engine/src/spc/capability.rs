@@ -23,6 +23,7 @@ use serde::{Deserialize, Serialize};
 use super::charts::{SigmaMethod, within_sigma};
 use super::constants::d2;
 use crate::descriptive;
+use crate::distfit;
 use crate::distributions::{chi_squared, normal};
 use crate::error::{StatError, StatResult};
 use crate::numeric::sum;
@@ -357,6 +358,118 @@ pub fn normal_capability(
     })
 }
 
+// ------------------------------------------------- normal dışı yeterlilik
+
+/// Normal dışı dağılımla süreç yeterliliği (yüzdelik yöntemi, ISO 22514-2):
+/// 6σ yerine dağılımın %0,135 ve %99,865 yüzdelikleri arası, ortalama yerine
+/// medyan kullanılır.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DistributionCapability {
+    pub n: usize,
+    pub spec: SpecLimits,
+    pub fit: distfit::FittedDistribution,
+    pub mean: f64,
+    pub std_dev: f64,
+    /// X₀.₀₀₁₃₅, X₀.₅, X₀.₉₉₈₆₅
+    pub lower_percentile: f64,
+    pub median: f64,
+    pub upper_percentile: f64,
+    pub pp: Option<f64>,
+    pub ppl: Option<f64>,
+    pub ppu: Option<f64>,
+    pub ppk: f64,
+    pub ppm_observed: Ppm,
+    pub ppm_expected: Ppm,
+    /// Histogram; eğri uydurulan dağılımın yoğunluğudur (frekans ölçeğinde).
+    pub histogram: Option<descriptive::Histogram>,
+}
+
+pub fn distribution_capability(
+    x: &[f64],
+    spec: SpecLimits,
+    distribution: distfit::Distribution,
+) -> StatResult<DistributionCapability> {
+    if spec.lsl.is_none() && spec.usl.is_none() {
+        return Err(StatError::InvalidArgument {
+            name: "spec: at least one limit".into(),
+        });
+    }
+    if let (Some(l), Some(u)) = (spec.lsl, spec.usl)
+        && l >= u
+    {
+        return Err(StatError::InvalidArgument {
+            name: "spec: lsl >= usl".into(),
+        });
+    }
+    let fit = distfit::fit(x, distribution)?;
+    let d = fit.params;
+    let n = x.len();
+    let lo = d.quantile(0.00135)?;
+    let med = d.quantile(0.5)?;
+    let hi = d.quantile(0.99865)?;
+    let pp = match (spec.lsl, spec.usl) {
+        (Some(l), Some(u)) => Some((u - l) / (hi - lo)),
+        _ => None,
+    };
+    let ppl = spec.lsl.map(|l| (med - l) / (med - lo));
+    let ppu = spec.usl.map(|u| (u - med) / (hi - med));
+    let ppk = match (ppl, ppu) {
+        (Some(a), Some(b)) => a.min(b),
+        (Some(a), None) | (None, Some(a)) => a,
+        (None, None) => unreachable!(),
+    };
+    let below = spec.lsl.map(|l| 1e6 * d.cdf(l));
+    let above = spec.usl.map(|u| 1e6 * d.sf(u));
+    let ppm_expected = Ppm {
+        below_lsl: below,
+        above_usl: above,
+        total: below.unwrap_or(0.0) + above.unwrap_or(0.0),
+    };
+    let ob = spec
+        .lsl
+        .map(|l| 1e6 * x.iter().filter(|v| **v < l).count() as f64 / n as f64);
+    let oa = spec
+        .usl
+        .map(|u| 1e6 * x.iter().filter(|v| **v > u).count() as f64 / n as f64);
+    let ppm_observed = Ppm {
+        below_lsl: ob,
+        above_usl: oa,
+        total: ob.unwrap_or(0.0) + oa.unwrap_or(0.0),
+    };
+    let histogram = descriptive::histogram(x, None).ok().map(|mut h| {
+        let width = h.edges[1] - h.edges[0];
+        // Eğri yüzdeliklere kadar uzar ama histogram aralığının en çok %25 dışına.
+        let (e0, e1) = (h.edges[0], h.edges[h.edges.len() - 1]);
+        let room = 0.25 * (e1 - e0);
+        let a = e0.min(lo).max(e0 - room);
+        let b = e1.max(hi).min(e1 + room);
+        h.normal_curve = (0..=160)
+            .map(|i| {
+                let t = a + (b - a) * i as f64 / 160.0;
+                (t, n as f64 * width * d.pdf(t))
+            })
+            .collect();
+        h
+    });
+    Ok(DistributionCapability {
+        n,
+        spec,
+        mean: descriptive::mean(x)?,
+        std_dev: descriptive::std_dev(x)?,
+        fit,
+        lower_percentile: lo,
+        median: med,
+        upper_percentile: hi,
+        pp,
+        ppl,
+        ppu,
+        ppk,
+        ppm_observed,
+        ppm_expected,
+        histogram,
+    })
+}
+
 #[cfg(test)]
 mod unit_tests {
     use super::*;
@@ -373,6 +486,47 @@ mod unit_tests {
     // Referans: NumPy ile dönüştürülmüş veride Pp/Ppk (s payda n − 1).
     // λ = 0,5 (SciPy tahmini 0,3025, yuvarlanmış değer güven aralığında) ve
     // elle verilen λ = 0 (ln).
+    /// Weibull ve lognormal yüzdelik yöntemi; referans SciPy 1.18
+    /// `weibull_min(k, scale=λ)` / `lognorm(σ, scale=e^μ)` `ppf`, `cdf`, `sf`
+    /// ile (parametreler EÇO, bkz. distfit testleri).
+    #[test]
+    fn distribution_capability_percentile_method() {
+        use crate::distfit::Distribution;
+        let close = |a: f64, b: f64, rel: f64| assert!(((a - b) / b).abs() < rel, "{a} != {b}");
+        let x = crate::distfit::tests::X;
+        let spec = SpecLimits {
+            lsl: Some(0.2),
+            usl: Some(6.0),
+            target: None,
+        };
+        let r = distribution_capability(&x, spec, Distribution::Weibull).unwrap();
+        close(r.lower_percentile, 0.05227163114398634, 1e-11);
+        close(r.median, 2.118171288801365, 1e-12);
+        close(r.upper_percentile, 8.069326173172625, 1e-12);
+        close(r.pp.unwrap(), 0.723457719988564, 1e-11);
+        close(r.ppl.unwrap(), 0.9284919921892383, 1e-11);
+        close(r.ppu.unwrap(), 0.6522815800665808, 1e-11);
+        assert_eq!(r.ppk, r.ppu.unwrap());
+        close(r.ppm_expected.below_lsl.unwrap(), 12888.935707143259, 1e-10);
+        close(r.ppm_expected.above_usl.unwrap(), 18138.732849747554, 1e-10);
+        // Gözlenen: 0,136 < AŞS ve 6,383 > ÜŞS → 1/30 her biri
+        close(r.ppm_observed.total, 2e6 / 30.0, 1e-12);
+
+        let r = distribution_capability(&x, spec, Distribution::Lognormal).unwrap();
+        close(r.ppu.unwrap(), 0.22897612772919865, 1e-11);
+        close(r.ppl.unwrap(), 0.9848696477819987, 1e-11);
+        close(r.ppm_expected.above_usl.unwrap(), 69422.35774159316, 1e-10);
+        close(r.ppm_expected.below_lsl.unwrap(), 2351.026047398011, 1e-9);
+
+        let one_sided = SpecLimits {
+            lsl: None,
+            usl: Some(6.0),
+            target: None,
+        };
+        let r = distribution_capability(&x, one_sided, Distribution::Weibull).unwrap();
+        assert!(r.pp.is_none() && r.ppl.is_none());
+    }
+
     #[test]
     fn box_cox_capability() {
         let g: Vec<Vec<f64>> = LOGNORMAL.iter().map(|&v| vec![v]).collect();

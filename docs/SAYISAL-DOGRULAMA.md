@@ -130,6 +130,11 @@ eklenecek.
   örneği ve statsmodels `fleiss_kappa` ile; standart hata ve kategori
   kappaları Fleiss, Nee ve Landis (1979) formülleriyle NumPy/SciPy'de;
   uyuşma oranı güven aralıkları statsmodels `proportion_confint(method="beta")`.
+- **Normal dışı yeterlilik:** Weibull EÇO parametreleri olabilirlik
+  denkleminin SciPy `brentq` ile kökü (ve `weibull_min.fit(floc=0)`),
+  lognormal SciPy `lognorm.fit(floc=0)`; Weibull AD istatistiği ve p SciPy
+  `anderson(ln x, "gumbel_l", method="interpolate")`; yüzdelikler, Pp/Ppk ve
+  beklenen ppm SciPy `ppf`/`cdf`/`sf` ile.
 - **Planlanan:** R ve SciPy ile rastgele üretilmiş binlerce veri setinde
   karşılaştırma; Montgomery ve AIAG el kitaplarındaki çözümlü örnekler
   (SPC, yeterlilik, MSA).
@@ -154,6 +159,7 @@ Birden çok tanımı olan istatistiklerde seçilen tanım burada kayıtlıdır.
 | Yeterlilikte genel σ | Tüm verinin örneklem std sapması (payda n − 1), c4 düzeltmesi yok |
 | Box-Cox dönüşümü | (y^λ − 1)/λ, λ = 0'da ln y (artan biçim; indeksler y^λ ile aynı). λ profil log-olabilirliği ℓ(λ) = (λ − 1)Σ ln y − n/2·ln σ̂²(λ) (σ̂² payda n) en büyüklenerek, [−5, 5] aralığında Brent yöntemiyle. %95 aralık: ℓ(λ) ≥ ℓ(λ̂) − χ²₁;₀,₉₅/2. Kullanılan λ: 0,5'in katına yuvarlanmış değer aralıktaysa o, değilse λ̂ |
 | Box-Cox yeterlilik | Veri, AŞS, ÜŞS ve hedef dönüştürülür, normal yeterlilik dönüştürülmüş ölçekte hesaplanır. Veri ve sınırlar pozitif olmalı. Dönüşümden önce ve sonra Anderson-Darling p değeri bildirilir |
+| Normal dışı yeterlilik | Yüzdelik yöntemi (ISO 22514-2): Pp = (ÜŞS − AŞS)/(P₉₉,₈₆₅ − P₀,₁₃₅), PPU = (ÜŞS − medyan)/(P₉₉,₈₆₅ − medyan), PPL = (medyan − AŞS)/(medyan − P₀,₁₃₅), Ppk = min. Yüzdelikler ve beklenen ppm uydurulan dağılımdan. Weibull iki parametreli EÇO; lognormal ln x ortalaması ve EÇO std sapması (payda n). Uyum: Weibull için ln x üzerinde Gumbel AD, Stephens (1977) tablosu A²(1 + 0,2/√n), p doğrusal ara değerleme, [0,01; 0,25] dışında sınır olarak; lognormal için ln x'e normal AD. Alt grup içi (Cp/Cpk) verilmez |
 | Cpm | (ÜŞS − AŞS) / (6·√(Σ(x − T)² / (n − 1))) |
 | Özel neden testleri | Nelson (1984) varsayılanları: 1) 1 nokta > 3σ, 2) 9 nokta aynı tarafta, 3) 6 nokta sürekli artan/azalan, 4) 14 nokta sırayla aşağı-yukarı, 5) 3'ün 2'si aynı tarafta > 2σ, 6) 5'in 4'ü aynı tarafta > 1σ, 7) 15 nokta 1σ içinde, 8) 8 nokta 1σ dışında. Pencereyi tamamlayan son nokta işaretlenir; 5 ve 6'da son nokta da bölge dışında olmalıdır. Dağılım grafiklerinde (MR, R, S) yalnızca test 1 uygulanır. Eksik nokta pencereyi böler. |
 | İki örneklem t | Varsayılan Welch (varyanslar eşit kabul edilmez), serbestlik derecesi Welch–Satterthwaite; "varyansları eşit kabul et" seçilirse birleştirilmiş varyans, SD = n₁ + n₂ − 2 |

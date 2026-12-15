@@ -43,6 +43,8 @@ function specTitle(spec: AnalysisSpec): MessageKey {
       return "chart.title";
     case "capability":
       return "cap.title";
+    case "distribution_capability":
+      return "cap.dist.title";
     case "hypothesis_test":
       return `hyp.type.${spec.test.type}` as MessageKey;
     case "one_way_anova":

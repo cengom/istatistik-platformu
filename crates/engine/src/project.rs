@@ -19,13 +19,16 @@ use crate::categorical::{
 use crate::data::{ColumnId, Worksheet, WorksheetId};
 use crate::descriptive::Histogram;
 use crate::descriptive::{self, Summary};
+use crate::distfit;
 use crate::doe::{self, FactorData, FactorialResult};
 use crate::error::{StatError, StatResult};
 use crate::graphs::{self, ParetoResult, ProbabilityPlot};
 use crate::hypothesis::{self, Alternative, TestResult};
 use crate::regression::{self, LinearModel, RegressionResult};
 use crate::spc::attributes::{self, AttributeChart, AttributeChartResult};
-use crate::spc::capability::{self, CapabilityResult, CapabilityTransform, SpecLimits};
+use crate::spc::capability::{
+    self, CapabilityResult, CapabilityTransform, DistributionCapability, SpecLimits,
+};
 use crate::spc::charts::{self, KnownParameters, SeriesKind, Subgrouping};
 use crate::spc::tests::TestSettings;
 use crate::spc::{ControlChartResult, SigmaMethod};
@@ -157,6 +160,13 @@ pub enum AnalysisSpec {
         within_method: SigmaMethod,
         #[serde(default, skip_serializing_if = "CapabilityTransform::is_none")]
         transform: CapabilityTransform,
+    },
+    /// Normal dışı dağılımla (Weibull, lognormal) süreç yeterliliği, yüzdelik yöntemi.
+    DistributionCapability {
+        worksheet: WorksheetId,
+        column: ColumnId,
+        spec: SpecLimits,
+        distribution: distfit::Distribution,
     },
     /// Nitelik kontrol grafiği (P, NP, C, U).
     AttributeChart {
@@ -437,6 +447,9 @@ pub enum AnalysisOutput {
     TwoWayAnova {
         result: Box<anova::TwoWayResult>,
     },
+    DistributionCapability {
+        result: Box<DistributionCapability>,
+    },
     AttributeAgreement {
         result: Box<agreement::AttributeAgreementResult>,
     },
@@ -648,6 +661,28 @@ impl AnalysisSpec {
                     }
                 };
                 Ok(AnalysisOutput::Pareto { result })
+            }
+            AnalysisSpec::DistributionCapability {
+                worksheet,
+                column,
+                spec,
+                distribution,
+            } => {
+                let ws = project.worksheet(worksheet)?;
+                let x: Vec<f64> = ws
+                    .column(column)?
+                    .as_numeric()?
+                    .iter()
+                    .flatten()
+                    .copied()
+                    .collect();
+                Ok(AnalysisOutput::DistributionCapability {
+                    result: Box::new(capability::distribution_capability(
+                        &x,
+                        *spec,
+                        *distribution,
+                    )?),
+                })
             }
             AnalysisSpec::ProbabilityPlot { worksheet, column } => {
                 let ws = project.worksheet(worksheet)?;
