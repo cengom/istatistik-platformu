@@ -107,6 +107,15 @@ export type AnalysisSpec =
       spec: SpecLimits;
       within_method?: SigmaMethod;
     }
+  | { kind: "one_way_anova"; worksheet: string; response: string; factor: string; confidence?: number }
+  | {
+      kind: "gage_rr";
+      worksheet: string;
+      measurement: string;
+      part: string;
+      operator: string;
+      options?: Partial<GageOptions>;
+    }
   | {
       kind: "hypothesis_test";
       worksheet: string;
@@ -226,7 +235,9 @@ export type AnalysisOutput =
   | { kind: "regression"; result: RegressionResult }
   | { kind: "control_chart"; result: ControlChartResult }
   | { kind: "capability"; result: CapabilityResult }
-  | { kind: "hypothesis_test"; result: TestResult };
+  | { kind: "hypothesis_test"; result: TestResult }
+  | { kind: "one_way_anova"; result: OneWayResult }
+  | { kind: "gage_rr"; result: GageResult };
 
 export interface AnalysisRecord {
   id: string;
@@ -246,3 +257,72 @@ export type EngineError =
 export type CommandError =
   | ({ source: "engine" } & EngineError)
   | { source: "internal"; message: string };
+
+export type Source = "factor" | "part" | "operator" | "part_operator" | "error" | "total";
+
+export interface SourceRow {
+  source: Source;
+  df: number;
+  ss: number;
+  ms: number | null;
+  f: number | null;
+  p_value: number | null;
+}
+
+export interface GroupStats {
+  level: string;
+  n: number;
+  mean: number;
+  std_dev: number | null;
+  ci_lower: number;
+  ci_upper: number;
+}
+
+export interface OneWayResult {
+  n: number;
+  confidence: number;
+  table: SourceRow[];
+  pooled_std_dev: number;
+  r_squared: number;
+  adj_r_squared: number;
+  groups: GroupStats[];
+}
+
+export interface GageOptions {
+  interaction_alpha: number;
+  study_multiplier: number;
+  tolerance: number | null;
+}
+
+export type GageComponent =
+  | "total_gage_rr"
+  | "repeatability"
+  | "reproducibility"
+  | "operator"
+  | "part_operator"
+  | "part_to_part"
+  | "total_variation";
+
+export interface ComponentRow {
+  component: GageComponent;
+  variance: number;
+  contribution_percent: number;
+  std_dev: number;
+  study_var: number;
+  study_var_percent: number;
+  tolerance_percent: number | null;
+}
+
+export interface GageResult {
+  parts: number;
+  operators: number;
+  replicates: number;
+  options: GageOptions;
+  full_table: SourceRow[];
+  reduced_table: SourceRow[] | null;
+  interaction_removed: boolean;
+  components: ComponentRow[];
+  distinct_categories: number;
+  part_labels: string[];
+  operator_labels: string[];
+}

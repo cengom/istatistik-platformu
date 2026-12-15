@@ -94,8 +94,8 @@ export const SAMPLES: SampleDataset[] = [
     id: "gage",
     title: { tr: "Ölçüm sistemi: Gage R&R (10 parça × 3 operatör × 2)", en: "Measurement system: Gage R&R (10 parts × 3 operators × 2)" },
     note: {
-      tr: "Çapraz Gage R&R için hazır veri: Parça, Operatör, Ölçüm. Gage R&R analizi sonraki sürümde geliyor; şimdilik tanımlayıcı istatistikle bakılabilir.",
-      en: "Crossed Gage R&R data: Part, Operator, Measurement. The Gage R&R analysis is coming in a later version.",
+      tr: "Çaprazlı Gage R&R: Kalite araçları → Gage R&R; ölçüm Ölçüm, parça Parça, operatör Operatör. Tek yönlü ANOVA için de Operatör faktör olarak kullanılabilir.",
+      en: "Crossed Gage R&R: Quality tools → Gage R&R; measurement Ölçüm, part Parça, operator Operatör. Operatör also works as the factor for one-way ANOVA.",
     },
     build: () => {
       const rnd = normalGenerator(4004);
