@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import { copySection, copySvgImage } from "../lib/clipboard";
 import { CapabilityView, DistributionCapabilityView } from "./CapabilityView";
 import { IdentificationView } from "./IdentificationView";
+import { NonparametricView, nonparametricTitle } from "./NonparametricView";
 import { AttributeChartView, ControlChartView, type CopyFactory } from "./ControlChartView";
 import { HistogramView } from "./HistogramView";
 import { ResidualPlots } from "./ResidualPlots";
@@ -44,6 +45,8 @@ function observations(r: AnalysisRecord): number | null {
     case "equal_variances":
     case "two_way_anova":
       return r.output.result.n;
+    case "nonparametric":
+      return r.output.result.groups.reduce((a, g) => a + g.n, 0);
     case "histogram":
       return r.output.result.n;
     case "pareto":
@@ -88,6 +91,7 @@ const TITLES: Record<AnalysisRecord["output"]["kind"], MessageKey> = {
   one_way_anova: "anova.title",
   two_way_anova: "anova2.title",
   equal_variances: "eqvar.title",
+  nonparametric: "np.title",
   attribute_chart: "attr.title",
   histogram: "hist.title",
   gage_rr: "gage.title",
@@ -103,6 +107,7 @@ const TITLES: Record<AnalysisRecord["output"]["kind"], MessageKey> = {
 function titleOf(r: AnalysisRecord): MessageKey {
   if (r.spec.kind === "hypothesis_test") return hypothesisTitle(r.spec);
   if (r.spec.kind === "proportion_test") return proportionTitle(r.spec);
+  if (r.spec.kind === "nonparametric") return nonparametricTitle(r.spec);
   if (r.output.kind === "capability" && r.output.result.transform) return "cap.titleBoxCox";
   return TITLES[r.output.kind];
 }
@@ -418,6 +423,7 @@ function Entry({ e, stale, onRerun }: { e: OutputEntry; stale: boolean; onRerun:
       {r.output.kind === "one_way_anova" && r.spec.kind === "one_way_anova" && (
         <OneWayView result={r.output.result} factorName={e.names[r.spec.factor] ?? r.spec.factor} />
       )}
+      {r.output.kind === "nonparametric" && <NonparametricView result={r.output.result} />}
       {r.output.kind === "equal_variances" && r.spec.kind === "equal_variances" && (
         <EqualVariancesView
           result={r.output.result}

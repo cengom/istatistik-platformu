@@ -24,6 +24,7 @@ use crate::doe::{self, FactorData, FactorialResult};
 use crate::error::{StatError, StatResult};
 use crate::graphs::{self, ParetoResult, ProbabilityPlot};
 use crate::hypothesis::{self, Alternative, TestResult};
+use crate::nonparametric;
 use crate::regression::{self, LinearModel, RegressionResult};
 use crate::spc::attributes::{self, AttributeChart, AttributeChartResult};
 use crate::spc::capability::{
@@ -263,6 +264,13 @@ pub enum AnalysisSpec {
         #[serde(default = "default_confidence")]
         confidence: f64,
     },
+    /// Parametrik olmayan testler (Mann-Whitney, Wilcoxon, Kruskal-Wallis).
+    Nonparametric {
+        worksheet: WorksheetId,
+        test: NonparametricSpec,
+        #[serde(default)]
+        alternative: Alternative,
+    },
     /// Oran testi; özet veriyle (olay ve deneme sayıları).
     ProportionTest {
         test: ProportionSpec,
@@ -450,6 +458,9 @@ pub enum AnalysisOutput {
     },
     Capability {
         result: Box<CapabilityResult>,
+    },
+    Nonparametric {
+        result: nonparametric::NonparametricResult,
     },
     HypothesisTest {
         result: TestResult,
@@ -702,6 +713,55 @@ impl AnalysisSpec {
                         *distribution,
                     )?),
                 })
+            }
+            AnalysisSpec::Nonparametric {
+                worksheet,
+                test,
+                alternative,
+            } => {
+                let ws = project.worksheet(worksheet)?;
+                let col = |id: &ColumnId| -> StatResult<Vec<f64>> {
+                    Ok(ws
+                        .column(id)?
+                        .as_numeric()?
+                        .iter()
+                        .flatten()
+                        .copied()
+                        .collect())
+                };
+                let name =
+                    |id: &ColumnId| ws.column(id).map(|c| c.name.clone()).unwrap_or_default();
+                let result = match test {
+                    NonparametricSpec::MannWhitney { column1, column2 } => {
+                        nonparametric::mann_whitney(
+                            &col(column1)?,
+                            &col(column2)?,
+                            [&name(column1), &name(column2)],
+                            *alternative,
+                        )?
+                    }
+                    NonparametricSpec::Wilcoxon { column, median0 } => nonparametric::wilcoxon(
+                        &col(column)?,
+                        *median0,
+                        &name(column),
+                        *alternative,
+                    )?,
+                    NonparametricSpec::WilcoxonPaired { column1, column2 } => {
+                        let a = ws.column(column1)?.as_numeric()?;
+                        let b = ws.column(column2)?.as_numeric()?;
+                        let d: Vec<f64> = a
+                            .iter()
+                            .zip(b.iter())
+                            .filter_map(|(x, y)| Some((*x)? - (*y)?))
+                            .collect();
+                        let label = format!("{} − {}", name(column1), name(column2));
+                        nonparametric::wilcoxon(&d, 0.0, &label, *alternative)?
+                    }
+                    NonparametricSpec::KruskalWallis { response, factor } => {
+                        nonparametric::kruskal_wallis(&grouped(ws, response, factor)?)?
+                    }
+                };
+                Ok(AnalysisOutput::Nonparametric { result })
             }
             AnalysisSpec::DistributionIdentification { worksheet, column } => {
                 let ws = project.worksheet(worksheet)?;
@@ -1112,6 +1172,33 @@ fn labels(ws: &Worksheet, column: &ColumnId) -> StatResult<Vec<Option<String>>> 
     })
 }
 
+/// Parametrik olmayan testin veri düzeni.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum NonparametricSpec {
+    /// İki bağımsız örneklem, ayrı sütunlarda.
+    MannWhitney {
+        column1: ColumnId,
+        column2: ColumnId,
+    },
+    /// Tek örneklem medyan testi.
+    Wilcoxon {
+        column: ColumnId,
+        #[serde(default)]
+        median0: f64,
+    },
+    /// Eşleştirilmiş: d = sütun1 − sütun2; ikisi de dolu satırlar.
+    WilcoxonPaired {
+        column1: ColumnId,
+        column2: ColumnId,
+    },
+    /// k grup: yanıt ve faktör sütunları.
+    KruskalWallis {
+        response: ColumnId,
+        factor: ColumnId,
+    },
+}
+
 /// Yanıtı faktör düzeylerine göre gruplar (ilk görülme sırasıyla).
 fn grouped(
     ws: &Worksheet,
@@ -1279,6 +1366,26 @@ mod tests {
         let json = r#"{"kind":"hypothesis_test","worksheet":"ws1",
             "test":{"type":"normality","column":"x"}}"#;
         let spec: AnalysisSpec = serde_json::from_str(json).unwrap();
+        assert!(spec.run(&p).is_ok());
+    }
+
+    #[test]
+    fn nonparametric_specs_run() {
+        let p = sample_project();
+        // Eşleştirilmiş: y'nin eksik satırı atılır → 4 fark
+        let spec: AnalysisSpec = serde_json::from_str(
+            r#"{"kind":"nonparametric","worksheet":"ws1","test":{"type":"wilcoxon_paired","column1":"x","column2":"y"}}"#,
+        )
+        .unwrap();
+        let AnalysisOutput::Nonparametric { result } = spec.run(&p).unwrap() else {
+            panic!("wrong output kind");
+        };
+        assert_eq!(result.groups[0].n, 4);
+        assert_eq!(result.groups[0].label, "Sıcaklık − Ağırlık");
+        let spec: AnalysisSpec = serde_json::from_str(
+            r#"{"kind":"nonparametric","worksheet":"ws1","test":{"type":"mann_whitney","column1":"x","column2":"y"},"alternative":"less"}"#,
+        )
+        .unwrap();
         assert!(spec.run(&p).is_ok());
     }
 
