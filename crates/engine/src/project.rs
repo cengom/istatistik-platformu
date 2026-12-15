@@ -16,6 +16,7 @@ use crate::data::{ColumnId, Worksheet, WorksheetId};
 use crate::descriptive::Histogram;
 use crate::descriptive::{self, Summary};
 use crate::error::{StatError, StatResult};
+use crate::graphs::{self, ParetoResult, ProbabilityPlot};
 use crate::hypothesis::{self, Alternative, TestResult};
 use crate::regression::{self, LinearModel, RegressionResult};
 use crate::spc::attributes::{self, AttributeChart, AttributeChartResult};
@@ -168,6 +169,23 @@ pub enum AnalysisSpec {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         bins: Option<usize>,
     },
+    /// Pareto grafiği. `counts` yoksa her satır bir olay sayılır.
+    Pareto {
+        worksheet: WorksheetId,
+        labels: ColumnId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        counts: Option<ColumnId>,
+        /// Birikimli yüzde bu değere ulaşınca kalanlar "Diğer"de birleşir.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        combine_after: Option<f64>,
+        #[serde(default = "default_other_label")]
+        other_label: String,
+    },
+    /// Normal olasılık grafiği (Anderson-Darling testiyle).
+    ProbabilityPlot {
+        worksheet: WorksheetId,
+        column: ColumnId,
+    },
     /// Tek yönlü ANOVA; yanıt ve faktör (düzey etiketleri) ayrı sütunlarda.
     OneWayAnova {
         worksheet: WorksheetId,
@@ -197,6 +215,10 @@ pub enum AnalysisSpec {
 
 fn default_within_method() -> SigmaMethod {
     SigmaMethod::Pooled
+}
+
+fn default_other_label() -> String {
+    "Diğer".into()
 }
 
 fn default_confidence() -> f64 {
@@ -291,6 +313,8 @@ pub enum AnalysisOutput {
     OneWayAnova { result: OneWayResult },
     AttributeChart { result: AttributeChartResult },
     Histogram { result: Histogram },
+    Pareto { result: ParetoResult },
+    ProbabilityPlot { result: ProbabilityPlot },
     GageRr { result: Box<GageResult> },
 }
 
@@ -450,6 +474,39 @@ impl AnalysisSpec {
                     .collect();
                 Ok(AnalysisOutput::Histogram {
                     result: descriptive::histogram(&x, *bins)?,
+                })
+            }
+            AnalysisSpec::Pareto {
+                worksheet,
+                labels: label_col,
+                counts,
+                combine_after,
+                other_label,
+            } => {
+                let ws = project.worksheet(worksheet)?;
+                let result = match counts {
+                    Some(c) => {
+                        let (v, l) = labelled_values(ws, c, label_col)?;
+                        graphs::pareto(&l, Some(&v), *combine_after, other_label)?
+                    }
+                    None => {
+                        let l: Vec<String> = labels(ws, label_col)?.into_iter().flatten().collect();
+                        graphs::pareto(&l, None, *combine_after, other_label)?
+                    }
+                };
+                Ok(AnalysisOutput::Pareto { result })
+            }
+            AnalysisSpec::ProbabilityPlot { worksheet, column } => {
+                let ws = project.worksheet(worksheet)?;
+                let x: Vec<f64> = ws
+                    .column(column)?
+                    .as_numeric()?
+                    .iter()
+                    .flatten()
+                    .copied()
+                    .collect();
+                Ok(AnalysisOutput::ProbabilityPlot {
+                    result: graphs::normal_probability_plot(&x)?,
                 })
             }
             AnalysisSpec::OneWayAnova {
@@ -781,6 +838,35 @@ mod tests {
             panic!("wrong output kind");
         };
         assert_eq!(result.n, 4);
+    }
+
+    #[test]
+    fn pareto_spec_with_text_labels() {
+        let mut p = sample_project();
+        p.worksheets[0].columns.push(Column::text(
+            "k",
+            "Kusur",
+            ["çizik", "çapak", "çizik", "çizik", "ölçü"]
+                .iter()
+                .map(|s| Some(s.to_string()))
+                .collect(),
+        ));
+        let spec: AnalysisSpec =
+            serde_json::from_str(r#"{"kind":"pareto","worksheet":"ws1","labels":"k"}"#).unwrap();
+        let AnalysisOutput::Pareto { result } = spec.run(&p).unwrap() else {
+            panic!("wrong output kind");
+        };
+        assert_eq!(result.bars[0].label, "çizik");
+        assert_eq!(result.bars[0].count, 3.0);
+        // Sayı sütunuyla: eksik sayılı satır atılır (y'nin 5. satırı boş).
+        let spec: AnalysisSpec = serde_json::from_str(
+            r#"{"kind":"pareto","worksheet":"ws1","labels":"k","counts":"y"}"#,
+        )
+        .unwrap();
+        let AnalysisOutput::Pareto { result } = spec.run(&p).unwrap() else {
+            panic!("wrong output kind");
+        };
+        assert!((result.total - (2.1 + 3.9 + 6.2 + 7.8)).abs() < 1e-12);
     }
 
     #[test]

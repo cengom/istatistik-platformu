@@ -3,7 +3,7 @@ import type { AnalysisSpec, Worksheet } from "../engine/types";
 import { useI18n } from "../i18n";
 import { VariablePicker } from "./VariablePicker";
 
-export type DialogKind = "descriptive" | "regression" | "histogram";
+export type DialogKind = "descriptive" | "regression" | "histogram" | "probability_plot";
 
 interface Props {
   kind: DialogKind;
@@ -20,12 +20,12 @@ export function AnalysisDialog({ kind, worksheet, onRun, onClose }: Props) {
   const [intercept, setIntercept] = useState(true);
 
   const canRun =
-    kind === "regression" ? response.length === 1 && selected.length > 0 : kind === "histogram" ? selected.length === 1 : selected.length > 0;
+    kind === "regression" ? response.length === 1 && selected.length > 0 : kind === "histogram" || kind === "probability_plot" ? selected.length === 1 : selected.length > 0;
 
   const run = () => {
     if (kind === "descriptive") {
       onRun({ kind, worksheet: worksheet.id, columns: selected });
-    } else if (kind === "histogram") {
+    } else if (kind === "histogram" || kind === "probability_plot") {
       onRun({ kind, worksheet: worksheet.id, column: selected[0] });
     } else {
       onRun({ kind, worksheet: worksheet.id, response: response[0], predictors: selected, intercept });
@@ -35,12 +35,12 @@ export function AnalysisDialog({ kind, worksheet, onRun, onClose }: Props) {
   return (
     <div className="dialog-backdrop" role="dialog" aria-modal="true">
       <div className="dialog">
-        <h2>{kind === "descriptive" ? t("desc.title") : kind === "histogram" ? t("hist.title") : t("reg.title")}</h2>
+        <h2>{kind === "descriptive" ? t("desc.title") : kind === "histogram" ? t("hist.title") : kind === "probability_plot" ? t("prob.title") : t("reg.title")}</h2>
         {numeric.length === 0 ? (
           <p>{t("dialog.noNumeric")}</p>
         ) : kind === "descriptive" ? (
           <VariablePicker columns={numeric} selected={selected} onChange={setSelected} label={t("dialog.variables")} />
-        ) : kind === "histogram" ? (
+        ) : kind === "histogram" || kind === "probability_plot" ? (
           <VariablePicker columns={numeric} selected={selected} onChange={setSelected} label={t("dialog.column")} single />
         ) : (
           <>

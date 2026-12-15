@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnalysisDialog, type DialogKind } from "./components/AnalysisDialog";
 import { AttributeDialog } from "./components/AttributeDialog";
+import { ParetoDialog } from "./components/ParetoDialog";
 import { FactorDialog, type FactorKind } from "./components/FactorDialog";
 import { HYPOTHESIS_TYPES, HypothesisDialog } from "./components/HypothesisDialog";
 import { MenuButton } from "./components/MenuButton";
@@ -47,6 +48,10 @@ function specTitle(spec: AnalysisSpec): MessageKey {
       return "attr.title";
     case "histogram":
       return "hist.title";
+    case "pareto":
+      return "pareto.title";
+    case "probability_plot":
+      return "prob.title";
     case "gage_rr":
       return "gage.title";
   }
@@ -63,6 +68,7 @@ export default function App() {
   const [hypothesis, setHypothesis] = useState<HypothesisType | null>(null);
   const [factorDialog, setFactorDialog] = useState<FactorKind | null>(null);
   const [attrOpen, setAttrOpen] = useState(false);
+  const [paretoOpen, setParetoOpen] = useState(false);
   const [entries, setEntries] = useState<OutputEntry[]>([]);
   const [note, setNote] = useState<string | null>(null);
   const worksheet = useMemo(() => toWorksheet(sheet), [sheet]);
@@ -158,6 +164,7 @@ export default function App() {
     setHypothesis(null);
     setFactorDialog(null);
     setAttrOpen(false);
+    setParetoOpen(false);
     const names = Object.fromEntries(worksheet.columns.map((c) => [c.id, c.name]));
     try {
       await putWorksheet(worksheet);
@@ -245,6 +252,7 @@ export default function App() {
               items={[
                 { label: t("menu.descriptive"), onSelect: () => setDialog("descriptive") },
                 { label: t("menu.histogram"), onSelect: () => setDialog("histogram") },
+                { label: t("menu.probability"), onSelect: () => setDialog("probability_plot") },
                 { label: t("menu.regression"), onSelect: () => setDialog("regression") },
                 { label: t("menu.anova"), onSelect: () => setFactorDialog("one_way_anova") },
               ]}
@@ -263,6 +271,7 @@ export default function App() {
                 { label: t("menu.attributeChart"), onSelect: () => setAttrOpen(true) },
                 { label: t("menu.capability"), onSelect: () => setQuality("capability") },
                 { label: t("menu.gage"), onSelect: () => setFactorDialog("gage_rr") },
+                { label: t("menu.pareto"), onSelect: () => setParetoOpen(true) },
               ]}
             />
           </div>
@@ -362,6 +371,7 @@ export default function App() {
             </div>
           </div>
         )}
+        {paretoOpen && <ParetoDialog worksheet={worksheet} onRun={run} onClose={() => setParetoOpen(false)} />}
         {attrOpen && <AttributeDialog worksheet={worksheet} onRun={run} onClose={() => setAttrOpen(false)} />}
         {factorDialog && (
           <FactorDialog kind={factorDialog} worksheet={worksheet} onRun={run} onClose={() => setFactorDialog(null)} />

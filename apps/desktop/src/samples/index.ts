@@ -161,6 +161,24 @@ export const SAMPLES: SampleDataset[] = [
       };
     },
   },
+  {
+    id: "defects",
+    title: { tr: "Kusur türleri: Pareto (bir haftalık kayıt)", en: "Defect types: Pareto (one week of records)" },
+    note: {
+      tr: "Pareto grafiği: kategori Kusur türü, sayı sütunu Adet. Ham liste olarak denemek için yalnız Kusur türü seçilebilir (her satır bir kayıt sayılır).",
+      en: "Pareto chart: category Kusur türü, count column Adet. Choose only Kusur türü to treat each row as one record.",
+    },
+    build: () => ({
+      name: "Kusurlar",
+      columns: [
+        {
+          name: "Kusur türü",
+          values: ["Çapak", "Çizik", "Ölçü dışı", "Eksik dolum", "Renk farkı", "Çöküntü", "Kabarcık", "Etiket hatası"],
+        },
+        { name: "Adet", values: [142, 87, 41, 23, 12, 9, 5, 3] },
+      ],
+    }),
+  },
 ];
 
 /** Örnek veri setini çalışma sayfasına dönüştürür. Sayılar yerel ayara göre yazılır. */

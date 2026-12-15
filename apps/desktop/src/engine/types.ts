@@ -109,6 +109,8 @@ export type AnalysisSpec =
     }
   | { kind: "attribute_chart"; worksheet: string; chart: AttributeChartType; counts: string; size?: SampleSize }
   | { kind: "histogram"; worksheet: string; column: string; bins?: number }
+  | { kind: "pareto"; worksheet: string; labels: string; counts?: string; combine_after?: number; other_label?: string }
+  | { kind: "probability_plot"; worksheet: string; column: string }
   | { kind: "one_way_anova"; worksheet: string; response: string; factor: string; confidence?: number }
   | {
       kind: "gage_rr";
@@ -271,6 +273,8 @@ export type AnalysisOutput =
   | { kind: "one_way_anova"; result: OneWayResult }
   | { kind: "attribute_chart"; result: AttributeChartResult }
   | { kind: "histogram"; result: Histogram }
+  | { kind: "pareto"; result: ParetoResult }
+  | { kind: "probability_plot"; result: ProbabilityPlot }
   | { kind: "gage_rr"; result: GageResult };
 
 export interface AnalysisRecord {
@@ -361,4 +365,27 @@ export interface GageResult {
   distinct_categories: number;
   part_labels: string[];
   operator_labels: string[];
+}
+
+export interface ParetoBar {
+  label: string;
+  count: number;
+  percent: number;
+  cumulative_percent: number;
+}
+
+export interface ParetoResult {
+  total: number;
+  bars: ParetoBar[];
+  other_categories: number;
+}
+
+export interface ProbabilityPlot {
+  x: number[];
+  p: number[];
+  z: number[];
+  mean: number;
+  std_dev: number;
+  ticks: [number, number][];
+  test: TestResult;
 }

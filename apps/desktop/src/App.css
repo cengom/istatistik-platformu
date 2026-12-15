@@ -99,7 +99,7 @@ table.result thead th { color: var(--muted); font-weight: 500; }
 .dialog .field { margin-bottom: 8px; }
 figure.chart { margin: 8px 0; }
 figure.chart figcaption { font-size: 12px; color: var(--muted); }
-figure.chart svg { width: 100%; max-width: 900px; height: auto; }
+figure.chart svg { display: block; max-width: 100%; height: auto; }
 .chart .axis { stroke: var(--line); }
 .chart .tick, .chart .chart-label { font-size: 10px; fill: var(--muted); }
 .chart .limit { stroke: #b42318; stroke-width: 1; fill: none; stroke-dasharray: 4 3; }
