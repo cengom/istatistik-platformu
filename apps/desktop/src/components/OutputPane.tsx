@@ -9,7 +9,7 @@ import { ResidualPlots } from "./ResidualPlots";
 import { ParetoView, ProbabilityView } from "./GraphViews";
 import { HypothesisView, hypothesisTitle } from "./HypothesisView";
 import { AgreementView } from "./AgreementView";
-import { GageView, OneWayView, TwoWayView } from "./AnovaView";
+import { EqualVariancesView, GageView, OneWayView, TwoWayView } from "./AnovaView";
 import { FactorialView } from "./DoeView";
 import { ContingencyView, GoodnessOfFitView, ProportionView, proportionTitle } from "./CategoricalView";
 import { type MessageKey, useI18n } from "../i18n";
@@ -41,6 +41,7 @@ function observations(r: AnalysisRecord): number | null {
     case "control_chart":
       return r.output.result.location.points.reduce((a, p) => a + p.size, 0);
     case "one_way_anova":
+    case "equal_variances":
     case "two_way_anova":
       return r.output.result.n;
     case "histogram":
@@ -86,6 +87,7 @@ const TITLES: Record<AnalysisRecord["output"]["kind"], MessageKey> = {
   hypothesis_test: "hyp.title",
   one_way_anova: "anova.title",
   two_way_anova: "anova2.title",
+  equal_variances: "eqvar.title",
   attribute_chart: "attr.title",
   histogram: "hist.title",
   gage_rr: "gage.title",
@@ -415,6 +417,13 @@ function Entry({ e, stale, onRerun }: { e: OutputEntry; stale: boolean; onRerun:
       )}
       {r.output.kind === "one_way_anova" && r.spec.kind === "one_way_anova" && (
         <OneWayView result={r.output.result} factorName={e.names[r.spec.factor] ?? r.spec.factor} />
+      )}
+      {r.output.kind === "equal_variances" && r.spec.kind === "equal_variances" && (
+        <EqualVariancesView
+          result={r.output.result}
+          factorName={e.names[r.spec.factor] ?? r.spec.factor}
+          copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />}
+        />
       )}
       {r.output.kind === "two_way_anova" && r.spec.kind === "two_way_anova" && (
         <TwoWayView

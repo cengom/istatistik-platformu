@@ -4,7 +4,7 @@ import { useI18n } from "../i18n";
 import { parseCell } from "../lib/numbers";
 import { VariablePicker } from "./VariablePicker";
 
-export type FactorKind = "one_way_anova" | "two_way_anova" | "gage_rr";
+export type FactorKind = "one_way_anova" | "equal_variances" | "two_way_anova" | "gage_rr";
 
 interface Props {
   kind: FactorKind;
@@ -33,14 +33,14 @@ export function FactorDialog({ kind, worksheet, onRun, onClose }: Props) {
   const tolOk = tol === null || (typeof tol === "number" && tol > 0);
   const canRun =
     response !== "" &&
-    (kind === "one_way_anova"
+    (kind === "one_way_anova" || kind === "equal_variances"
       ? factor !== ""
       : kind === "two_way_anova"
         ? factor !== "" && factorB !== "" && factor !== factorB
         : part !== "" && operator !== "" && part !== operator && tolOk);
 
   const run = () => {
-    if (kind === "one_way_anova") {
+    if (kind === "one_way_anova" || kind === "equal_variances") {
       onRun({ kind, worksheet: worksheet.id, response, factor });
     } else if (kind === "two_way_anova") {
       onRun({ kind, worksheet: worksheet.id, response, factor_a: factor, factor_b: factorB, interaction });
@@ -77,7 +77,7 @@ export function FactorDialog({ kind, worksheet, onRun, onClose }: Props) {
   return (
     <div className="dialog-backdrop" role="dialog" aria-modal="true">
       <div className="dialog">
-        <h2>{kind === "one_way_anova" ? t("anova.title") : kind === "two_way_anova" ? t("anova2.title") : t("gage.title")}</h2>
+        <h2>{kind === "one_way_anova" ? t("anova.title") : kind === "equal_variances" ? t("eqvar.title") : kind === "two_way_anova" ? t("anova2.title") : t("gage.title")}</h2>
         {numeric.length === 0 ? (
           <p>{t("dialog.noNumeric")}</p>
         ) : (
@@ -89,7 +89,7 @@ export function FactorDialog({ kind, worksheet, onRun, onClose }: Props) {
               label={kind === "gage_rr" ? t("gage.measurement") : t("dialog.response")}
               single
             />
-            {kind === "one_way_anova" ? (
+            {kind === "one_way_anova" || kind === "equal_variances" ? (
               <div className="field-row">{select(factor, setFactor, t("anova.factor"))}</div>
             ) : kind === "two_way_anova" ? (
               <>

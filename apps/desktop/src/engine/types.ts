@@ -134,6 +134,7 @@ export type AnalysisSpec =
   | { kind: "pareto"; worksheet: string; labels: string; counts?: string; combine_after?: number; other_label?: string }
   | { kind: "probability_plot"; worksheet: string; column: string }
   | { kind: "one_way_anova"; worksheet: string; response: string; factor: string; confidence?: number }
+  | { kind: "equal_variances"; worksheet: string; response: string; factor: string; confidence?: number }
   | {
       kind: "attribute_agreement";
       worksheet: string;
@@ -525,6 +526,7 @@ export type AnalysisOutput =
   | { kind: "distribution_identification"; result: Identification }
   | { kind: "hypothesis_test"; result: TestResult }
   | { kind: "one_way_anova"; result: OneWayResult }
+  | { kind: "equal_variances"; result: EqualVariancesResult }
   | { kind: "two_way_anova"; result: TwoWayResult }
   | { kind: "attribute_agreement"; result: AttributeAgreementResult }
   | { kind: "attribute_chart"; result: AttributeChartResult }
@@ -638,6 +640,29 @@ export interface AttributeAgreementResult {
   appraisers: AppraiserAssessment[];
   between: Assessment;
   all_vs_standard: Assessment | null;
+}
+
+export interface SigmaInterval {
+  level: string;
+  n: number;
+  std_dev: number;
+  ci_lower: number;
+  ci_upper: number;
+}
+
+export interface VarianceTest {
+  statistic: number;
+  df1: number;
+  df2: number | null;
+  p_value: number;
+}
+
+export interface EqualVariancesResult {
+  n: number;
+  confidence: number;
+  groups: SigmaInterval[];
+  bartlett: VarianceTest;
+  levene: VarianceTest;
 }
 
 export interface CellStats {

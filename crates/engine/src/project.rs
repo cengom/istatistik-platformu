@@ -216,6 +216,14 @@ pub enum AnalysisSpec {
         #[serde(default = "default_confidence")]
         confidence: f64,
     },
+    /// k grubun varyans eşitliği (Bartlett, Levene); yanıt ve faktör sütunları.
+    EqualVariances {
+        worksheet: WorksheetId,
+        response: ColumnId,
+        factor: ColumnId,
+        #[serde(default = "default_confidence")]
+        confidence: f64,
+    },
     /// İki yönlü ANOVA (çaprazlı, sabit etkili); etkileşim isteğe bağlı.
     TwoWayAnova {
         worksheet: WorksheetId,
@@ -451,6 +459,9 @@ pub enum AnalysisOutput {
     },
     TwoWayAnova {
         result: Box<anova::TwoWayResult>,
+    },
+    EqualVariances {
+        result: anova::EqualVariancesResult,
     },
     DistributionCapability {
         result: Box<DistributionCapability>,
@@ -724,17 +735,20 @@ impl AnalysisSpec {
                 factor,
                 confidence,
             } => {
-                let ws = project.worksheet(worksheet)?;
-                let (y, l) = labelled_values(ws, response, factor)?;
-                let mut groups: Vec<(String, Vec<f64>)> = Vec::new();
-                for (v, label) in y.into_iter().zip(l) {
-                    match groups.iter_mut().find(|g| g.0 == label) {
-                        Some(g) => g.1.push(v),
-                        None => groups.push((label, vec![v])),
-                    }
-                }
+                let groups = grouped(project.worksheet(worksheet)?, response, factor)?;
                 Ok(AnalysisOutput::OneWayAnova {
                     result: anova::one_way(&groups, *confidence)?,
+                })
+            }
+            AnalysisSpec::EqualVariances {
+                worksheet,
+                response,
+                factor,
+                confidence,
+            } => {
+                let groups = grouped(project.worksheet(worksheet)?, response, factor)?;
+                Ok(AnalysisOutput::EqualVariances {
+                    result: anova::equal_variances(&groups, *confidence)?,
                 })
             }
             AnalysisSpec::TwoWayAnova {
@@ -1096,6 +1110,23 @@ fn labels(ws: &Worksheet, column: &ColumnId) -> StatResult<Vec<Option<String>>> 
         crate::data::ColumnData::Numeric(v) => v.iter().map(|x| x.map(|x| x.to_string())).collect(),
         crate::data::ColumnData::Date(v) => v.iter().map(|x| x.map(|x| x.to_string())).collect(),
     })
+}
+
+/// Yanıtı faktör düzeylerine göre gruplar (ilk görülme sırasıyla).
+fn grouped(
+    ws: &Worksheet,
+    response: &ColumnId,
+    factor: &ColumnId,
+) -> StatResult<Vec<(String, Vec<f64>)>> {
+    let (y, l) = labelled_values(ws, response, factor)?;
+    let mut groups: Vec<(String, Vec<f64>)> = Vec::new();
+    for (v, label) in y.into_iter().zip(l) {
+        match groups.iter_mut().find(|g| g.0 == label) {
+            Some(g) => g.1.push(v),
+            None => groups.push((label, vec![v])),
+        }
+    }
+    Ok(groups)
 }
 
 /// Sayısal sütun ve etiket sütunu; ikisinden birinde eksik olan satırlar atılır.
