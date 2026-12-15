@@ -13,6 +13,7 @@ import { HypothesisView, hypothesisTitle } from "./HypothesisView";
 import { AgreementView } from "./AgreementView";
 import { AttributeCapabilityView } from "./AttributeCapabilityView";
 import { LinearityView } from "./LinearityView";
+import { CorrelationView } from "./CorrelationView";
 import { Type1View } from "./Type1View";
 import { TimeWeightedView } from "./TimeWeightedView";
 import { EqualVariancesView, GageView, OneWayView, TwoWayView } from "./AnovaView";
@@ -40,6 +41,10 @@ function observations(r: AnalysisRecord): number | null {
     }
     case "regression":
       return r.output.result.n;
+    case "correlation": {
+      const ns = r.output.result.pairs.map((p) => p.n);
+      return ns.length > 0 && ns.every((n) => n === ns[0]) ? ns[0] : null;
+    }
     case "capability":
     case "distribution_capability":
     case "distribution_identification":
@@ -98,6 +103,7 @@ function observations(r: AnalysisRecord): number | null {
 const TITLES: Record<AnalysisRecord["output"]["kind"], MessageKey> = {
   descriptive: "desc.title",
   regression: "reg.title",
+  correlation: "corr.title",
   control_chart: "chart.title",
   capability: "cap.title",
   distribution_capability: "cap.dist.title",
@@ -128,6 +134,7 @@ function titleOf(r: AnalysisRecord): MessageKey {
   if (r.spec.kind === "hypothesis_test") return hypothesisTitle(r.spec);
   if (r.spec.kind === "proportion_test") return proportionTitle(r.spec);
   if (r.spec.kind === "nonparametric") return nonparametricTitle(r.spec);
+  if (r.spec.kind === "correlation") return r.spec.method === "spearman" ? "corr.titleSpearman" : "corr.titlePearson";
   if (r.spec.kind === "time_weighted_chart") return r.spec.chart.type === "ewma" ? "tw.ewma" : "tw.cusum";
   if (r.spec.kind === "attribute_capability")
     return r.spec.distribution === "binomial" ? "acap.titleBinomial" : "acap.titlePoisson";
@@ -399,6 +406,13 @@ function Entry({ e, stale, onRerun }: { e: OutputEntry; stale: boolean; onRerun:
           result={r.output.result}
           response={e.names[r.spec.response] ?? r.spec.response}
           terms={r.spec.predictors.map((p) => e.names[p] ?? p)}
+          copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />}
+        />
+      )}
+      {r.output.kind === "correlation" && r.spec.kind === "correlation" && (
+        <CorrelationView
+          result={r.output.result}
+          names={r.spec.columns.map((c) => e.names[c] ?? c)}
           copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />}
         />
       )}

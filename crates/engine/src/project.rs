@@ -16,6 +16,7 @@ use crate::anova::{self, GageOptions, GageResult, OneWayResult};
 use crate::categorical::{
     self, ContingencyResult, GoodnessOfFitResult, ProportionMethod, ProportionTestResult,
 };
+use crate::correlation::{self, CorrelationMethod, CorrelationResult};
 use crate::data::{ColumnId, Worksheet, WorksheetId};
 use crate::descriptive::Histogram;
 use crate::descriptive::{self, Summary};
@@ -137,6 +138,15 @@ impl Project {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum AnalysisSpec {
+    /// Korelasyon matrisi (Pearson ya da Spearman), ikili silme.
+    Correlation {
+        worksheet: WorksheetId,
+        columns: Vec<ColumnId>,
+        #[serde(default)]
+        method: CorrelationMethod,
+        #[serde(default = "default_confidence")]
+        confidence: f64,
+    },
     Descriptive {
         worksheet: WorksheetId,
         columns: Vec<ColumnId>,
@@ -520,6 +530,9 @@ pub struct ColumnSummary {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum AnalysisOutput {
+    Correlation {
+        result: CorrelationResult,
+    },
     Descriptive {
         columns: Vec<ColumnSummary>,
     },
@@ -614,6 +627,21 @@ impl AnalysisSpec {
     /// Tanımı projedeki güncel veri üzerinde çalıştırır.
     pub fn run(&self, project: &Project) -> StatResult<AnalysisOutput> {
         match self {
+            AnalysisSpec::Correlation {
+                worksheet,
+                columns,
+                method,
+                confidence,
+            } => {
+                let ws = project.worksheet(worksheet)?;
+                let cols = columns
+                    .iter()
+                    .map(|id| Ok(ws.column(id)?.as_numeric()?.to_vec()))
+                    .collect::<StatResult<Vec<_>>>()?;
+                Ok(AnalysisOutput::Correlation {
+                    result: correlation::correlation(&cols, *method, *confidence)?,
+                })
+            }
             AnalysisSpec::Descriptive { worksheet, columns } => {
                 let ws = project.worksheet(worksheet)?;
                 let columns = columns
