@@ -25,6 +25,7 @@ use crate::error::{StatError, StatResult};
 use crate::graphs::{self, ParetoResult, ProbabilityPlot};
 use crate::hypothesis::{self, Alternative, TestResult};
 use crate::nonparametric;
+use crate::power;
 use crate::regression::{self, LinearModel, RegressionResult};
 use crate::spc::attributes::{self, AttributeChart, AttributeChartResult};
 use crate::spc::capability::{
@@ -271,6 +272,16 @@ pub enum AnalysisSpec {
         #[serde(default)]
         alternative: Alternative,
     },
+    /// Güç ve örneklem büyüklüğü (t testleri); çalışma sayfası gerekmez.
+    PowerSampleSize {
+        test: power::PowerTest,
+        sigma: f64,
+        #[serde(default = "default_alpha")]
+        alpha: f64,
+        #[serde(default)]
+        alternative: Alternative,
+        solve: power::PowerSolve,
+    },
     /// Oran testi; özet veriyle (olay ve deneme sayıları).
     ProportionTest {
         test: ProportionSpec,
@@ -461,6 +472,9 @@ pub enum AnalysisOutput {
     },
     Nonparametric {
         result: nonparametric::NonparametricResult,
+    },
+    PowerSampleSize {
+        result: power::PowerResult,
     },
     HypothesisTest {
         result: TestResult,
@@ -714,6 +728,15 @@ impl AnalysisSpec {
                     )?),
                 })
             }
+            AnalysisSpec::PowerSampleSize {
+                test,
+                sigma,
+                alpha,
+                alternative,
+                solve,
+            } => Ok(AnalysisOutput::PowerSampleSize {
+                result: power::solve(*test, *sigma, *alpha, *alternative, solve)?,
+            }),
             AnalysisSpec::Nonparametric {
                 worksheet,
                 test,

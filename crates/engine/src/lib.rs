@@ -23,6 +23,7 @@ pub mod graphs;
 pub mod hypothesis;
 pub mod nonparametric;
 pub mod numeric;
+pub mod power;
 pub mod project;
 pub mod regression;
 pub mod spc;

@@ -4,6 +4,7 @@ import { copySection, copySvgImage } from "../lib/clipboard";
 import { CapabilityView, DistributionCapabilityView } from "./CapabilityView";
 import { IdentificationView } from "./IdentificationView";
 import { NonparametricView, nonparametricTitle } from "./NonparametricView";
+import { PowerView } from "./PowerView";
 import { AttributeChartView, ControlChartView, type CopyFactory } from "./ControlChartView";
 import { HistogramView } from "./HistogramView";
 import { ResidualPlots } from "./ResidualPlots";
@@ -47,6 +48,8 @@ function observations(r: AnalysisRecord): number | null {
       return r.output.result.n;
     case "nonparametric":
       return r.output.result.groups.reduce((a, g) => a + g.n, 0);
+    case "power_sample_size":
+      return null;
     case "histogram":
       return r.output.result.n;
     case "pareto":
@@ -92,6 +95,7 @@ const TITLES: Record<AnalysisRecord["output"]["kind"], MessageKey> = {
   two_way_anova: "anova2.title",
   equal_variances: "eqvar.title",
   nonparametric: "np.title",
+  power_sample_size: "power.title",
   attribute_chart: "attr.title",
   histogram: "hist.title",
   gage_rr: "gage.title",
@@ -424,6 +428,12 @@ function Entry({ e, stale, onRerun }: { e: OutputEntry; stale: boolean; onRerun:
         <OneWayView result={r.output.result} factorName={e.names[r.spec.factor] ?? r.spec.factor} />
       )}
       {r.output.kind === "nonparametric" && <NonparametricView result={r.output.result} />}
+      {r.output.kind === "power_sample_size" && (
+        <PowerView
+          result={r.output.result}
+          copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />}
+        />
+      )}
       {r.output.kind === "equal_variances" && r.spec.kind === "equal_variances" && (
         <EqualVariancesView
           result={r.output.result}
@@ -480,7 +490,7 @@ export function OutputPane({ entries, currentDataKey, onRerun }: PaneProps) {
             key={e.record!.id}
             e={e}
             // Özet veriyle çalışan oran testi çalışma sayfasına bağlı değil; eskimez.
-            stale={e.record!.spec.kind !== "proportion_test" && e.dataKey !== currentDataKey}
+            stale={e.record!.spec.kind !== "proportion_test" && e.record!.spec.kind !== "power_sample_size" && e.dataKey !== currentDataKey}
             onRerun={onRerun}
           />
         ),
