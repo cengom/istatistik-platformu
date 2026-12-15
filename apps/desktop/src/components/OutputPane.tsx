@@ -5,7 +5,7 @@ import { CapabilityView } from "./CapabilityView";
 import { ControlChartView } from "./ControlChartView";
 import { HypothesisView, hypothesisTitle } from "./HypothesisView";
 import { type MessageKey, useI18n } from "../i18n";
-import { formatNumber } from "../lib/numbers";
+import { formatNumber, formatP } from "../lib/numbers";
 
 export interface OutputEntry {
   record?: AnalysisRecord;
@@ -19,8 +19,11 @@ export interface OutputEntry {
 /** Sonucun kullandığı gözlem sayısı (başlıkta gösterilir). */
 function observations(r: AnalysisRecord): number | null {
   switch (r.output.kind) {
-    case "descriptive":
-      return null; // her sütunun N'i tabloda
+    case "descriptive": {
+      // Sütunların N'i eşitse başlıkta göster; farklıysa tablo zaten veriyor.
+      const ns = r.output.columns.map((c) => c.summary.n);
+      return ns.length > 0 && ns.every((n) => n === ns[0]) ? ns[0] : null;
+    }
     case "regression":
       return r.output.result.n;
     case "capability":
@@ -129,7 +132,7 @@ function RegressionView({ result, terms, response }: { result: RegressionResult;
               <td>{f(c.estimate)}</td>
               <td>{f(c.std_error)}</td>
               <td>{f(c.t_value)}</td>
-              <td>{formatNumber(c.p_value, locale, 4)}</td>
+              <td>{formatP(c.p_value, locale)}</td>
             </tr>
           ))}
         </tbody>
@@ -172,7 +175,7 @@ function RegressionView({ result, terms, response }: { result: RegressionResult;
             <td>{f(result.regression.ss)}</td>
             <td>{f(result.regression.ms)}</td>
             <td>{f(result.f_value)}</td>
-            <td>{formatNumber(result.f_p_value, locale, 4)}</td>
+            <td>{formatP(result.f_p_value, locale)}</td>
           </tr>
           <tr>
             <th>{t("reg.error")}</th>
@@ -204,8 +207,9 @@ interface PaneProps {
 
 function CopyButton({ action, label }: { action: () => Promise<void>; label: string }) {
   const { t } = useI18n();
-  const [state, setState] = useState<"idle" | "done" | "failed">("idle");
+  const [state, setState] = useState<"idle" | "busy" | "done" | "failed">("idle");
   const run = async () => {
+    setState("busy");
     try {
       await action();
       setState("done");
@@ -215,8 +219,14 @@ function CopyButton({ action, label }: { action: () => Promise<void>; label: str
     setTimeout(() => setState("idle"), 1800);
   };
   return (
-    <button className="copy" onClick={run}>
-      {state === "done" ? t("output.copied") : state === "failed" ? t("output.copyFailed") : label}
+    <button className="copy" onClick={run} disabled={state === "busy"}>
+      {state === "busy"
+        ? t("output.copying")
+        : state === "done"
+          ? t("output.copied")
+          : state === "failed"
+            ? t("output.copyFailed")
+            : label}
     </button>
   );
 }

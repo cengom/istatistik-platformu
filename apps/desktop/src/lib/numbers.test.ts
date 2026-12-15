@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatNumber, parseCell, parseClipboardTable } from "./numbers";
+import { formatNumber, formatP, parseCell, parseClipboardTable } from "./numbers";
 
 describe("parseCell", () => {
   it("Türkçe ondalık virgülü", () => {
@@ -36,5 +36,14 @@ describe("parseClipboardTable", () => {
       ["a", "b"],
       ["1", "2"],
     ]);
+  });
+});
+
+describe("formatP", () => {
+  it("dört ondalık, çok küçükse alt sınır", () => {
+    expect(formatP(0.72687, "tr-TR")).toBe("0,7269");
+    expect(formatP(0.00048573, "en-US")).toBe("0.0005");
+    expect(formatP(1.1e-71, "tr-TR")).toBe("< 0,0001");
+    expect(formatP(null, "tr-TR")).toBe("—");
   });
 });

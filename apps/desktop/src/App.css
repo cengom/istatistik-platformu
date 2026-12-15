@@ -139,7 +139,10 @@ table.result tr.key th, table.result tr.key td { font-weight: 700; }
 /* Bölmeler */
 .pane-body { overflow: auto; flex: 1; min-height: 0; }
 .output-pane { overflow: hidden; }
-.splitter { height: 6px; cursor: row-resize; margin: 1px 0; border-radius: 3px; }
+/* Tutma alanı 10 px (ayrıca üst/alt 4 px görünmez pay); ortada ince bir tutamaç çizgisi. */
+.splitter { user-select: none; position: relative; height: 10px; cursor: row-resize; border-radius: 3px; }
+.splitter::before { content: ""; position: absolute; inset: -4px 0; }
+.splitter::after { content: ""; position: absolute; left: 50%; top: 4px; width: 48px; height: 2px; margin-left: -24px; border-radius: 1px; background: #cfc9bf; }
 .splitter:hover, .splitter:active { background: #e9d3c3; }
 .pane-header button { font-size: 12px; padding: 2px 8px; }
 .output-entry header .spacer { flex: 1; }

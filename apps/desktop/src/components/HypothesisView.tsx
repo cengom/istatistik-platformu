@@ -1,6 +1,6 @@
 import type { AnalysisSpec, TestResult } from "../engine/types";
 import { type MessageKey, useI18n } from "../i18n";
-import { formatNumber } from "../lib/numbers";
+import { formatNumber, formatP } from "../lib/numbers";
 
 type Spec = Extract<AnalysisSpec, { kind: "hypothesis_test" }>;
 
@@ -97,7 +97,7 @@ export function HypothesisView({ spec, result: r, names }: { spec: Spec; result:
             )}
             <td>{f(r.statistic)}</td>
             {r.df !== null && <td>{r.df2 !== null ? `${f(r.df)}; ${f(r.df2)}` : f(r.df)}</td>}
-            <td className={reject ? "signal" : ""}>{formatNumber(r.p_value, locale, 4)}</td>
+            <td className={reject ? "signal" : ""}>{formatP(r.p_value, locale)}</td>
           </tr>
         </tbody>
       </table>

@@ -43,3 +43,14 @@ export function parseClipboardTable(text: string): string[][] {
   if (rows.length > 0 && rows[rows.length - 1] === "") rows.pop();
   return rows.map((r) => r.split("\t"));
 }
+
+/**
+ * p değeri gösterimi: dört ondalık; 0,0001'den küçükse "< 0,0001".
+ * Kalite raporlarında okunması kolay olsun diye üstel gösterim kullanılmaz.
+ */
+export function formatP(p: number | null | undefined, locale: string): string {
+  if (p === null || p === undefined || Number.isNaN(p)) return "—";
+  const fmt = (v: number) =>
+    new Intl.NumberFormat(locale, { minimumFractionDigits: 4, maximumFractionDigits: 4, useGrouping: false }).format(v);
+  return p < 0.0001 ? `< ${fmt(0.0001)}` : fmt(p);
+}
