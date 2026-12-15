@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AnalysisDialog, type DialogKind } from "./components/AnalysisDialog";
 import { AttributeDialog } from "./components/AttributeDialog";
 import { ParetoDialog } from "./components/ParetoDialog";
+import { AgreementDialog } from "./components/AgreementDialog";
 import { FactorDialog, type FactorKind } from "./components/FactorDialog";
 import { HYPOTHESIS_TYPES, HypothesisDialog } from "./components/HypothesisDialog";
 import { DesignDialog, FactorialDialog } from "./components/DoeDialog";
@@ -58,6 +59,8 @@ function specTitle(spec: AnalysisSpec): MessageKey {
       return "prob.title";
     case "gage_rr":
       return "gage.title";
+    case "attribute_agreement":
+      return "agree.title";
     case "proportion_test":
       return spec.test.type === "one" ? "cat.type.proportion_one" : "cat.type.proportion_two";
     case "chi_square_independence":
@@ -83,6 +86,7 @@ export default function App() {
   const [doeDialog, setDoeDialog] = useState<"create" | "analyze" | null>(null);
   const [attrOpen, setAttrOpen] = useState(false);
   const [paretoOpen, setParetoOpen] = useState(false);
+  const [agreeOpen, setAgreeOpen] = useState(false);
   const [entries, setEntries] = useState<OutputEntry[]>([]);
   const [note, setNote] = useState<string | null>(null);
   const worksheet = useMemo(() => toWorksheet(sheet), [sheet]);
@@ -181,6 +185,7 @@ export default function App() {
     setDoeDialog(null);
     setAttrOpen(false);
     setParetoOpen(false);
+    setAgreeOpen(false);
     const names = Object.fromEntries(worksheet.columns.map((c) => [c.id, c.name]));
     try {
       await putWorksheet(worksheet);
@@ -334,6 +339,7 @@ export default function App() {
                 { label: t("menu.attributeChart"), onSelect: () => setAttrOpen(true) },
                 { label: t("menu.capability"), onSelect: () => setQuality("capability") },
                 { label: t("menu.gage"), onSelect: () => setFactorDialog("gage_rr") },
+                { label: t("menu.agreement"), onSelect: () => setAgreeOpen(true) },
                 { label: t("menu.pareto"), onSelect: () => setParetoOpen(true) },
               ]}
             />
@@ -442,6 +448,7 @@ export default function App() {
           </div>
         )}
         {paretoOpen && <ParetoDialog worksheet={worksheet} onRun={run} onClose={() => setParetoOpen(false)} />}
+        {agreeOpen && <AgreementDialog worksheet={worksheet} onRun={run} onClose={() => setAgreeOpen(false)} />}
         {attrOpen && <AttributeDialog worksheet={worksheet} onRun={run} onClose={() => setAttrOpen(false)} />}
         {factorDialog && (
           <FactorDialog kind={factorDialog} worksheet={worksheet} onRun={run} onClose={() => setFactorDialog(null)} />

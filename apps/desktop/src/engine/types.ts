@@ -126,6 +126,15 @@ export type AnalysisSpec =
   | { kind: "pareto"; worksheet: string; labels: string; counts?: string; combine_after?: number; other_label?: string }
   | { kind: "probability_plot"; worksheet: string; column: string }
   | { kind: "one_way_anova"; worksheet: string; response: string; factor: string; confidence?: number }
+  | {
+      kind: "attribute_agreement";
+      worksheet: string;
+      part: string;
+      appraiser: string;
+      rating: string;
+      standard?: string;
+      confidence?: number;
+    }
   | { kind: "two_way_anova"; worksheet: string; response: string; factor_a: string; factor_b: string; interaction?: boolean }
   | {
       kind: "gage_rr";
@@ -455,6 +464,7 @@ export type AnalysisOutput =
   | { kind: "hypothesis_test"; result: TestResult }
   | { kind: "one_way_anova"; result: OneWayResult }
   | { kind: "two_way_anova"; result: TwoWayResult }
+  | { kind: "attribute_agreement"; result: AttributeAgreementResult }
   | { kind: "attribute_chart"; result: AttributeChartResult }
   | { kind: "histogram"; result: Histogram }
   | { kind: "pareto"; result: ParetoResult }
@@ -524,6 +534,48 @@ export interface OneWayResult {
   adj_r_squared: number;
   groups: GroupStats[];
   tukey?: PairComparison[];
+}
+
+export interface KappaValue {
+  category: string | null;
+  kappa: number;
+  std_error: number;
+  z: number;
+  p_value: number;
+}
+
+export interface FleissKappa {
+  overall: KappaValue;
+  categories: KappaValue[];
+}
+
+export interface MatchSummary {
+  inspected: number;
+  matched: number;
+  percent: number;
+  ci_lower: number;
+  ci_upper: number;
+}
+
+export interface Assessment {
+  matches: MatchSummary;
+  kappa: FleissKappa | null;
+}
+
+export interface AppraiserAssessment {
+  appraiser: string;
+  within: Assessment | null;
+  vs_standard: Assessment | null;
+}
+
+export interface AttributeAgreementResult {
+  confidence: number;
+  parts: number;
+  trials: number;
+  categories: string[];
+  appraisers: AppraiserAssessment[];
+  between: Assessment;
+  all_vs_standard: Assessment | null;
 }
 
 export interface CellStats {
