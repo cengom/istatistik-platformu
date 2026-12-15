@@ -5,6 +5,7 @@ import { ParetoDialog } from "./components/ParetoDialog";
 import { AgreementDialog } from "./components/AgreementDialog";
 import { LinearityDialog } from "./components/LinearityDialog";
 import { CorrelationDialog } from "./components/CorrelationDialog";
+import { LogisticDialog } from "./components/LogisticDialog";
 import { Type1Dialog } from "./components/Type1Dialog";
 import { PowerDialog } from "./components/PowerDialog";
 import { NONPARAMETRIC_KINDS, NonparametricDialog, type NonparametricKind } from "./components/NonparametricDialog";
@@ -46,6 +47,8 @@ function specTitle(spec: AnalysisSpec): MessageKey {
       return spec.method === "spearman" ? "corr.titleSpearman" : "corr.titlePearson";
     case "regression":
       return "reg.title";
+    case "logistic_regression":
+      return "logit.title";
     case "control_chart":
       return "chart.title";
     case "capability":
@@ -115,6 +118,7 @@ export default function App() {
   const [agreeOpen, setAgreeOpen] = useState(false);
   const [linOpen, setLinOpen] = useState(false);
   const [corrOpen, setCorrOpen] = useState(false);
+  const [logitOpen, setLogitOpen] = useState(false);
   const [type1Open, setType1Open] = useState(false);
   const [npKind, setNpKind] = useState<NonparametricKind | null>(null);
   const [powerOpen, setPowerOpen] = useState(false);
@@ -220,6 +224,7 @@ export default function App() {
     setAgreeOpen(false);
     setLinOpen(false);
     setCorrOpen(false);
+    setLogitOpen(false);
     setType1Open(false);
     setNpKind(null);
     setPowerOpen(false);
@@ -354,6 +359,7 @@ export default function App() {
                 { label: t("menu.distid"), onSelect: () => setDialog("distribution_identification") },
                 { label: t("menu.correlation"), onSelect: () => setCorrOpen(true) },
                 { label: t("menu.regression"), onSelect: () => setDialog("regression") },
+                { label: t("menu.logistic"), onSelect: () => setLogitOpen(true) },
                 { label: t("menu.anova"), onSelect: () => setFactorDialog("one_way_anova") },
                 { label: t("menu.anova2"), onSelect: () => setFactorDialog("two_way_anova") },
                 { label: t("menu.eqvar"), onSelect: () => setFactorDialog("equal_variances") },
@@ -500,6 +506,7 @@ export default function App() {
         {agreeOpen && <AgreementDialog worksheet={worksheet} onRun={run} onClose={() => setAgreeOpen(false)} />}
         {linOpen && <LinearityDialog worksheet={worksheet} onRun={run} onClose={() => setLinOpen(false)} />}
         {corrOpen && <CorrelationDialog worksheet={worksheet} onRun={run} onClose={() => setCorrOpen(false)} />}
+        {logitOpen && <LogisticDialog worksheet={worksheet} onRun={run} onClose={() => setLogitOpen(false)} />}
         {type1Open && <Type1Dialog worksheet={worksheet} onRun={run} onClose={() => setType1Open(false)} />}
         {powerOpen && <PowerDialog onRun={run} onClose={() => setPowerOpen(false)} />}
         {npKind && <NonparametricDialog kind={npKind} worksheet={worksheet} onRun={run} onClose={() => setNpKind(null)} />}
