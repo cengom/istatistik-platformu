@@ -143,6 +143,9 @@ eklenecek.
 - **Güç ve örneklem büyüklüğü:** merkezi olmayan t cdf'i SciPy `nct.cdf` ile
   (mutlak hata < 1e-9); güç statsmodels `TTestPower` ve `TTestIndPower`
   `power` ile; saptanabilir fark güç denkleminin SciPy `brentq` ile kökü.
+  Merkezi olmayan F sağ kuyruğu SciPy `ncf.sf` ile; ANOVA gücü statsmodels
+  `FTestAnovaPower` ile; oran gücü Fleiss formülünün SciPy `norm` ile hesabı
+  (0,30–0,20 için grup başına 294 ders kitabı değeri).
 - **Planlanan:** R ve SciPy ile rastgele üretilmiş binlerce veri setinde
   karşılaştırma; Montgomery ve AIAG el kitaplarındaki çözümlü örnekler
   (SPC, yeterlilik, MSA).
@@ -185,6 +188,8 @@ Birden çok tanımı olan istatistiklerde seçilen tanım burada kayıtlıdır.
 | Wilcoxon işaretli sıra | Sıfır farklar atılır. W⁺ = pozitif farkların sıra toplamı. n ≤ 50 ve \|d\|'de bağ yoksa kesin dağılım; değilse bağ düzeltmeli z, süreklilik düzeltmesi yok. İki yönlü kesin p = min(1, 2·min(P(W ≤ w), P(W ≥ w))). Konum: Walsh ortalamalarının medyanı |
 | Kruskal-Wallis | H bağ düzeltmeli (1 − Σ(t³ − t)/(N³ − N) ile bölünür), ki-kare (k − 1). Grup z = (R̄ᵢ − (N+1)/2)/√((N+1)(N/nᵢ − 1)/12) |
 | Güç (t testleri) | Merkezi olmayan t (AS 243). Tek örneklem/eşleştirilmiş: sd n−1, δ = d/σ·√n; iki örneklem (eşit n, eşit varyans): sd 2n−2, δ = d/σ·√(n/2). Çift yönlü güç iki kuyruğun toplamıdır. Örneklem büyüklüğü hedef güce ulaşan en küçük tam sayı (iki örneklemde grup başına); saptanabilir fark güç denkleminin ikiye bölme ile kökü, H₁ "küçük" ise negatif |
+| Güç (oranlar) | Normal yaklaşımlı z testi. Reddetme sınırı H₀ standart hatasıyla: tek oranda √(p₀q₀/n), iki oranda birleştirilmiş √(2p̄q̄/n), p̄ = (p₁+p₂)/2; test istatistiği gerçek oranlarda N(d, SH₁²), SH₁ = √(pq/n) ya da √((p₁q₁+p₂q₂)/n). İki yönlü güç iki kuyruğun toplamı. Saptanabilir oran iki yönlüde p₀'ın iki yanı için ayrı verilir |
+| Güç (tek yönlü ANOVA) | Merkezi olmayan F, sd₁ = k−1, sd₂ = k(n−1), λ = nΔ²/(2σ²): Δ en büyük ve en küçük ortalama farkı, diğer ortalamalar ortada (en elverişsiz durum). F sağ kuyruğu Poisson ağırlıklı tamamlanmamış beta serisiyle |
 | Öznitelik uyuşma | Uyuşan parça: kendi içinde tüm denemeler aynı; standarda karşı tüm denemeler standarda eşit; değerlendiriciler arası tüm değerlendirici ve denemeler aynı. Yüzde için Clopper-Pearson kesin aralığı. Kappa: Fleiss (1971); SH sıfır hipotezi altında Fleiss, Nee ve Landis (1979); p tek yönlü (H₁: κ > 0). Standarda karşı kappa: her (parça, deneme) birimi için iki "değerlendirici" (karar ve standart) alınarak Fleiss kappa'sı; tümü standarda karşı aynı birimler tüm değerlendiricilerden birleştirilerek |
 | Cp, Pp güven aralığı | Ĉ·√(χ²_{α/2,ν}/ν) … Ĉ·√(χ²_{1−α/2,ν}/ν), %95. ν: genel σ için n − 1; alt grup içi σ birleştirilmiş std sapmaysa Σ(nᵢ − 1), MR̄ ile n − 1 (yaklaşık) |
 | Cpk, Ppk güven aralığı | Bissell yaklaşımı Ĉ ± z_{1−α/2}·√(1/(9n) + Ĉ²/(2ν)), ν yukarıdaki gibi (Montgomery, *Introduction to Statistical Quality Control*) |

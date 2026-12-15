@@ -3,6 +3,27 @@ import type { PowerResult } from "../engine/types";
 import { type MessageKey, useI18n } from "../i18n";
 import { formatNumber } from "../lib/numbers";
 import type { CopyFactory } from "./ControlChartView";
+import { isPerGroup, isProportion } from "./PowerDialog";
+
+/** Etki sütununun ve eksenin adı. */
+function effectLabel(r: PowerResult, t: (k: MessageKey) => string): string {
+  return isProportion(r.test) || r.test === "one_way_anova" ? t(`power.effect.${r.test}` as MessageKey) : t("power.difference");
+}
+
+function noteKey(r: PowerResult): MessageKey {
+  switch (r.test) {
+    case "one_proportion":
+      return "power.noteProp1";
+    case "two_proportions":
+      return "power.noteProp2";
+    case "one_way_anova":
+      return "power.noteAnova";
+    case "two_sample_t":
+      return "power.noteTwo";
+    default:
+      return "power.noteOne";
+  }
+}
 
 const FONT = "-apple-system, Segoe UI, sans-serif";
 const SERIES = ["#1f4e8c", "#b42318", "#2f7d4a", "#a15c00", "#6b3fa0", "#0f766e", "#9d174d", "#4b5563"];
@@ -43,7 +64,7 @@ function PowerCurves({ r, copyButton }: { r: PowerResult; copyButton?: CopyFacto
           </text>
         ))}
         <text x={(P.l + W - P.r) / 2} y={H - P.b + 30} fontSize={10} fill="#6b7280" fontFamily={FONT} textAnchor="middle">
-          {t("power.diffAxis")}
+          {effectLabel(r, t)}
         </text>
         <text x={14} y={(P.t + H - P.b) / 2} fontSize={10} fill="#6b7280" fontFamily={FONT} textAnchor="middle" transform={`rotate(-90 14 ${(P.t + H - P.b) / 2})`}>
           {t("power.powerAxis")}
@@ -84,18 +105,32 @@ export function PowerView({ result: r, copyButton }: { result: PowerResult; copy
   return (
     <>
       <p className="muted hint">
-        {t("power.summary", {
-          test: t(`power.test.${r.test}` as MessageKey),
-          sigma: formatNumber(r.sigma, locale, 5),
-          alpha: formatNumber(r.alpha, locale, 4),
-          alt: t(`hyp.alt.${r.alternative}` as MessageKey),
-        })}
+        {isProportion(r.test)
+          ? t("power.summaryProp", {
+              test: t(`power.test.${r.test}` as MessageKey),
+              base: `${t(`power.baseline.${r.test}` as MessageKey)} = ${formatNumber(r.baseline ?? 0, locale, 5)}`,
+              alpha: formatNumber(r.alpha, locale, 4),
+              alt: t(`hyp.alt.${r.alternative}` as MessageKey),
+            })
+          : r.test === "one_way_anova"
+            ? t("power.summaryAnova", {
+                test: t(`power.test.${r.test}` as MessageKey),
+                k: String(r.levels ?? ""),
+                sigma: formatNumber(r.sigma, locale, 5),
+                alpha: formatNumber(r.alpha, locale, 4),
+              })
+            : t("power.summary", {
+                test: t(`power.test.${r.test}` as MessageKey),
+                sigma: formatNumber(r.sigma, locale, 5),
+                alpha: formatNumber(r.alpha, locale, 4),
+                alt: t(`hyp.alt.${r.alternative}` as MessageKey),
+              })}
       </p>
       <table className="result">
         <thead>
           <tr>
-            <th>{r.test === "two_sample_t" ? t("power.sizesPerGroup") : t("power.sizes")}</th>
-            <th>{t("power.difference")}</th>
+            <th>{isPerGroup(r.test) ? t("power.sizesPerGroup") : t("power.sizes")}</th>
+            <th>{effectLabel(r, t)}</th>
             {hasTarget && <th>{t("power.target")}</th>}
             <th>{t("power.actual")}</th>
           </tr>
@@ -111,7 +146,7 @@ export function PowerView({ result: r, copyButton }: { result: PowerResult; copy
           ))}
         </tbody>
       </table>
-      <p className="muted hint">{t(r.test === "two_sample_t" ? "power.noteTwo" : "power.noteOne")}</p>
+      <p className="muted hint">{t(noteKey(r))}</p>
       <PowerCurves r={r} copyButton={copyButton} />
     </>
   );
