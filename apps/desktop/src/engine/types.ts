@@ -135,6 +135,7 @@ export type AnalysisSpec =
   | { kind: "probability_plot"; worksheet: string; column: string }
   | { kind: "one_way_anova"; worksheet: string; response: string; factor: string; confidence?: number }
   | { kind: "equal_variances"; worksheet: string; response: string; factor: string; confidence?: number }
+  | { kind: "nonparametric"; worksheet: string; test: NonparametricSpec; alternative?: Alternative }
   | {
       kind: "attribute_agreement";
       worksheet: string;
@@ -527,6 +528,7 @@ export type AnalysisOutput =
   | { kind: "hypothesis_test"; result: TestResult }
   | { kind: "one_way_anova"; result: OneWayResult }
   | { kind: "equal_variances"; result: EqualVariancesResult }
+  | { kind: "nonparametric"; result: NonparametricResult }
   | { kind: "two_way_anova"; result: TwoWayResult }
   | { kind: "attribute_agreement"; result: AttributeAgreementResult }
   | { kind: "attribute_chart"; result: AttributeChartResult }
@@ -640,6 +642,34 @@ export interface AttributeAgreementResult {
   appraisers: AppraiserAssessment[];
   between: Assessment;
   all_vs_standard: Assessment | null;
+}
+
+export type NonparametricSpec =
+  | { type: "mann_whitney"; column1: string; column2: string }
+  | { type: "wilcoxon"; column: string; median0: number }
+  | { type: "wilcoxon_paired"; column1: string; column2: string }
+  | { type: "kruskal_wallis"; response: string; factor: string };
+
+export interface RankGroup {
+  label: string;
+  n: number;
+  median: number;
+  mean_rank: number | null;
+  z: number | null;
+}
+
+export interface NonparametricResult {
+  test: "mann_whitney" | "wilcoxon" | "kruskal_wallis";
+  alternative: Alternative;
+  statistic: number;
+  z: number | null;
+  df: number | null;
+  p_value: number;
+  method: "exact" | "normal_approximation" | "chi_square_approximation";
+  estimate: number | null;
+  hypothesized: number;
+  zeros_dropped: number;
+  groups: RankGroup[];
 }
 
 export interface SigmaInterval {

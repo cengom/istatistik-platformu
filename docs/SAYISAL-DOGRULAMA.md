@@ -137,6 +137,9 @@ eklenecek.
   beklenen ppm SciPy `ppf`/`cdf`/`sf` ile.
 - **Eşit varyans testi:** SciPy `bartlett`, `levene(center="median")`;
   σ aralıkları `chi2.ppf` ile Bonferroni düzeltmeli.
+- **Parametrik olmayan testler:** SciPy `mannwhitneyu` (varsayılan yöntem
+  seçimi), `wilcoxon` (kesin; bağlı veride `method="asymptotic"`), `kruskal`;
+  Hodges-Lehmann tahminleri NumPy medyanıyla.
 - **Planlanan:** R ve SciPy ile rastgele üretilmiş binlerce veri setinde
   karşılaştırma; Montgomery ve AIAG el kitaplarındaki çözümlü örnekler
   (SPC, yeterlilik, MSA).
@@ -175,6 +178,9 @@ Birden çok tanımı olan istatistiklerde seçilen tanım burada kayıtlıdır.
 | Regresyon artıkları | Kaldıraç hᵢ = x_iᵀ(XᵀX)⁻¹x_i (QR'den). Standartlaştırılmış artık eᵢ/(s√(1−hᵢ)) (iç); silinmiş artık aynı biçimde i. gözlem çıkarılmış s₍ᵢ₎ ile (dış, t). Cook D = rᵢ²·hᵢ/(p(1−hᵢ)). Sıra dışı: \|rᵢ\| > 2 (R) ya da hᵢ > 3p/n (X). Durbin-Watson = Σ(eᵢ − eᵢ₋₁)²/Σeᵢ². VIF = 1/(1 − Rⱼ²), yalnızca sabitli modelde. Tam uyumda (SSE ≈ 0) ya da artık SD < 2 iken tanılar verilmez |
 | İki yönlü ANOVA KT | Düzeltilmiş (tip III) KT: model etki (toplamı sıfır) kodlamasıyla regresyon olarak kurulur; bir terimin KT'si, o terim çıkarıldığında artan hata KT'sidir. Dengeli veride sıralı KT ile aynıdır. F testleri hata KO'suna karşı (sabit etkiler). Etkileşimli modelde boş hücreye izin verilmez. Tukey karşılaştırmaları uydurulan (en küçük kareler) düzey ortalamaları üzerinde: fark cᵀb, SH² = s²·cᵀ(XcᵀXc)⁻¹c, q = |fark|/(SH/√2), p ve aralık studentized range(k, hata SD) ile |
 | Eşit varyans testi | Levene: medyandan mutlak sapmalarla tek yönlü ANOVA F'si (Brown-Forsythe biçimi). Bartlett: düzeltme faktörlü ki-kare (SD k − 1). σ aralıkları: ki-kare, her biri 1 − α/k güvenle (Bonferroni) |
+| Mann-Whitney | U = birinci örneklemin sıra toplamı − n₁(n₁+1)/2. Bağ yok ve min(n₁, n₂) ≤ 8 ise kesin dağılım; değilse bağ düzeltmeli varyans ve 0,5 süreklilik düzeltmeli z (SciPy varsayılanı). Konum: tüm xᵢ − yⱼ farklarının medyanı (Hodges-Lehmann) |
+| Wilcoxon işaretli sıra | Sıfır farklar atılır. W⁺ = pozitif farkların sıra toplamı. n ≤ 50 ve \|d\|'de bağ yoksa kesin dağılım; değilse bağ düzeltmeli z, süreklilik düzeltmesi yok. İki yönlü kesin p = min(1, 2·min(P(W ≤ w), P(W ≥ w))). Konum: Walsh ortalamalarının medyanı |
+| Kruskal-Wallis | H bağ düzeltmeli (1 − Σ(t³ − t)/(N³ − N) ile bölünür), ki-kare (k − 1). Grup z = (R̄ᵢ − (N+1)/2)/√((N+1)(N/nᵢ − 1)/12) |
 | Öznitelik uyuşma | Uyuşan parça: kendi içinde tüm denemeler aynı; standarda karşı tüm denemeler standarda eşit; değerlendiriciler arası tüm değerlendirici ve denemeler aynı. Yüzde için Clopper-Pearson kesin aralığı. Kappa: Fleiss (1971); SH sıfır hipotezi altında Fleiss, Nee ve Landis (1979); p tek yönlü (H₁: κ > 0). Standarda karşı kappa: her (parça, deneme) birimi için iki "değerlendirici" (karar ve standart) alınarak Fleiss kappa'sı; tümü standarda karşı aynı birimler tüm değerlendiricilerden birleştirilerek |
 | Cp, Pp güven aralığı | Ĉ·√(χ²_{α/2,ν}/ν) … Ĉ·√(χ²_{1−α/2,ν}/ν), %95. ν: genel σ için n − 1; alt grup içi σ birleştirilmiş std sapmaysa Σ(nᵢ − 1), MR̄ ile n − 1 (yaklaşık) |
 | Cpk, Ppk güven aralığı | Bissell yaklaşımı Ĉ ± z_{1−α/2}·√(1/(9n) + Ĉ²/(2ν)), ν yukarıdaki gibi (Montgomery, *Introduction to Statistical Quality Control*) |

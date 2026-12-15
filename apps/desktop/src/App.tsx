@@ -3,6 +3,7 @@ import { AnalysisDialog, type DialogKind } from "./components/AnalysisDialog";
 import { AttributeDialog } from "./components/AttributeDialog";
 import { ParetoDialog } from "./components/ParetoDialog";
 import { AgreementDialog } from "./components/AgreementDialog";
+import { NONPARAMETRIC_KINDS, NonparametricDialog, type NonparametricKind } from "./components/NonparametricDialog";
 import { FactorDialog, type FactorKind } from "./components/FactorDialog";
 import { HYPOTHESIS_TYPES, HypothesisDialog } from "./components/HypothesisDialog";
 import { DesignDialog, FactorialDialog } from "./components/DoeDialog";
@@ -55,6 +56,8 @@ function specTitle(spec: AnalysisSpec): MessageKey {
       return "anova2.title";
     case "equal_variances":
       return "eqvar.title";
+    case "nonparametric":
+      return `np.type.${spec.test.type}` as MessageKey;
     case "attribute_chart":
       return "attr.title";
     case "histogram":
@@ -93,6 +96,7 @@ export default function App() {
   const [attrOpen, setAttrOpen] = useState(false);
   const [paretoOpen, setParetoOpen] = useState(false);
   const [agreeOpen, setAgreeOpen] = useState(false);
+  const [npKind, setNpKind] = useState<NonparametricKind | null>(null);
   const [entries, setEntries] = useState<OutputEntry[]>([]);
   const [note, setNote] = useState<string | null>(null);
   const worksheet = useMemo(() => toWorksheet(sheet), [sheet]);
@@ -192,6 +196,7 @@ export default function App() {
     setAttrOpen(false);
     setParetoOpen(false);
     setAgreeOpen(false);
+    setNpKind(null);
     const names = Object.fromEntries(worksheet.columns.map((c) => [c.id, c.name]));
     try {
       await putWorksheet(worksheet);
@@ -338,6 +343,10 @@ export default function App() {
                   label: `${t(`cat.type.${k}` as MessageKey)}…`,
                   onSelect: () => setCategorical(k),
                 })),
+                ...NONPARAMETRIC_KINDS.map((k) => ({
+                  label: `${t(`np.type.${k}` as MessageKey)}…`,
+                  onSelect: () => setNpKind(k),
+                })),
               ]}
             />
             <MenuButton
@@ -457,6 +466,7 @@ export default function App() {
         )}
         {paretoOpen && <ParetoDialog worksheet={worksheet} onRun={run} onClose={() => setParetoOpen(false)} />}
         {agreeOpen && <AgreementDialog worksheet={worksheet} onRun={run} onClose={() => setAgreeOpen(false)} />}
+        {npKind && <NonparametricDialog kind={npKind} worksheet={worksheet} onRun={run} onClose={() => setNpKind(null)} />}
         {attrOpen && <AttributeDialog worksheet={worksheet} onRun={run} onClose={() => setAttrOpen(false)} />}
         {factorDialog && (
           <FactorDialog kind={factorDialog} worksheet={worksheet} onRun={run} onClose={() => setFactorDialog(null)} />
