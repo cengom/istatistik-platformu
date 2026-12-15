@@ -45,6 +45,8 @@ function specTitle(spec: AnalysisSpec): MessageKey {
       return "cap.title";
     case "distribution_capability":
       return "cap.dist.title";
+    case "distribution_identification":
+      return "distid.title";
     case "hypothesis_test":
       return `hyp.type.${spec.test.type}` as MessageKey;
     case "one_way_anova":
@@ -316,6 +318,7 @@ export default function App() {
                 { label: t("menu.descriptive"), onSelect: () => setDialog("descriptive") },
                 { label: t("menu.histogram"), onSelect: () => setDialog("histogram") },
                 { label: t("menu.probability"), onSelect: () => setDialog("probability_plot") },
+                { label: t("menu.distid"), onSelect: () => setDialog("distribution_identification") },
                 { label: t("menu.regression"), onSelect: () => setDialog("regression") },
                 { label: t("menu.anova"), onSelect: () => setFactorDialog("one_way_anova") },
                 { label: t("menu.anova2"), onSelect: () => setFactorDialog("two_way_anova") },

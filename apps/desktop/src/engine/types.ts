@@ -112,6 +112,7 @@ export type AnalysisSpec =
       subgroup: SubgroupSpec;
       known?: KnownParameters;
     }
+  | { kind: "distribution_identification"; worksheet: string; column: string }
   | {
       kind: "distribution_capability";
       worksheet: string;
@@ -387,6 +388,24 @@ export interface FittedDistribution {
   p_bound: "at_least" | "at_most" | null;
 }
 
+export interface ProbabilityPlotData {
+  points: [number, number][];
+  line: [[number, number], [number, number]];
+  x_ticks: [number, number][];
+  p_ticks: [number, number][];
+}
+
+export interface IdentificationRow {
+  fit: FittedDistribution;
+  plot: ProbabilityPlotData;
+}
+
+export interface Identification {
+  n: number;
+  rows: IdentificationRow[];
+  best: FitDistribution;
+}
+
 export interface DistributionCapability {
   n: number;
   spec: SpecLimits;
@@ -503,6 +522,7 @@ export type AnalysisOutput =
   | { kind: "control_chart"; result: ControlChartResult }
   | { kind: "capability"; result: CapabilityResult }
   | { kind: "distribution_capability"; result: DistributionCapability }
+  | { kind: "distribution_identification"; result: Identification }
   | { kind: "hypothesis_test"; result: TestResult }
   | { kind: "one_way_anova"; result: OneWayResult }
   | { kind: "two_way_anova"; result: TwoWayResult }

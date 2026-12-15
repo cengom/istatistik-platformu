@@ -292,6 +292,169 @@ pub fn fit(x: &[f64], distribution: Distribution) -> StatResult<FittedDistributi
     }
 }
 
+// ------------------------------------------------------- dağılım tanılama
+
+/// Olasılık grafiği: veri ve olasılık eksenleri doğrusallaştırılmış ölçekte.
+/// Yatay `u`: normalde x, lognormal ve Weibull'da ln x. Dikey `v`: normal ve
+/// lognormalde Φ⁻¹(p), Weibull'da ln(−ln(1 − p)). Uydurulan dağılım bu
+/// ölçekte doğrudur.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ProbabilityPlotData {
+    /// (u, v) noktaları; p = Benard medyan sırası (i − 0,3)/(n + 0,4).
+    pub points: Vec<(f64, f64)>,
+    /// Uydurulan dağılımın doğrusu: iki uç nokta (u, v).
+    pub line: [(f64, f64); 2],
+    /// Yatay eksen işaretleri: (özgün birimde değer, u).
+    pub x_ticks: Vec<(f64, f64)>,
+    /// Dikey eksen işaretleri: (yüzde, v).
+    pub p_ticks: Vec<(f64, f64)>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct IdentificationRow {
+    pub fit: FittedDistribution,
+    pub plot: ProbabilityPlotData,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Identification {
+    pub n: usize,
+    /// Veri pozitif değilse yalnız normal satırı vardır.
+    pub rows: Vec<IdentificationRow>,
+    /// En yüksek AD p değerli dağılım (eşitlikte listede önce gelen).
+    pub best: Distribution,
+}
+
+fn u_of(d: Distribution, x: f64) -> f64 {
+    match d {
+        Distribution::Normal => x,
+        _ => x.ln(),
+    }
+}
+
+fn v_of(d: Distribution, p: f64) -> StatResult<f64> {
+    Ok(match d {
+        Distribution::Weibull => (-(-p).ln_1p()).ln(),
+        _ => normal::quantile(p)?,
+    })
+}
+
+/// 1, 2, 5 × 10ᵏ dizisinden [lo, hi] içinde kalan değerler (log eksen için).
+fn log_ticks(lo: f64, hi: f64) -> Vec<f64> {
+    let mut out = Vec::new();
+    let mut e = 10f64.powf(lo.log10().floor());
+    while e <= hi * 10.0 && out.len() < 40 {
+        for m in [1.0, 2.0, 5.0] {
+            let v = m * e;
+            if v >= lo && v <= hi {
+                out.push(v);
+            }
+        }
+        e *= 10.0;
+    }
+    out
+}
+
+/// Doğrusal eksen için yaklaşık beş "yuvarlak" değer.
+fn linear_ticks(lo: f64, hi: f64) -> Vec<f64> {
+    if hi <= lo {
+        return vec![lo];
+    }
+    let raw = (hi - lo) / 5.0;
+    let mag = 10f64.powf(raw.log10().floor());
+    let f = raw / mag;
+    let step = mag
+        * if f < 1.5 {
+            1.0
+        } else if f < 3.0 {
+            2.0
+        } else if f < 7.0 {
+            5.0
+        } else {
+            10.0
+        };
+    let mut out = Vec::new();
+    let mut v = (lo / step).ceil() * step;
+    while v <= hi + step * 1e-9 {
+        out.push(if v.abs() < step * 1e-9 { 0.0 } else { v });
+        v += step;
+    }
+    out
+}
+
+fn plot_data(x: &[f64], fit: &FittedDistribution) -> StatResult<ProbabilityPlotData> {
+    let d = fit.distribution;
+    let mut sorted = x.to_vec();
+    sorted.sort_by(f64::total_cmp);
+    let n = sorted.len() as f64;
+    let points = sorted
+        .iter()
+        .enumerate()
+        .map(|(i, &xi)| Ok((u_of(d, xi), v_of(d, (i as f64 + 0.7) / (n + 0.4))?)))
+        .collect::<StatResult<Vec<_>>>()?;
+    // Doğru: uydurulan dağılımın %0,5 ve %99,5 yüzdelikleri (veri aralığını kapsayacak biçimde)
+    let (p_lo, p_hi) = (0.5 / (n + 1.0), (n + 0.5) / (n + 1.0));
+    let line = [
+        (u_of(d, fit.params.quantile(p_lo)?), v_of(d, p_lo)?),
+        (u_of(d, fit.params.quantile(p_hi)?), v_of(d, p_hi)?),
+    ];
+    let (xmin, xmax) = (sorted[0], sorted[sorted.len() - 1]);
+    let x_ticks = match d {
+        Distribution::Normal => linear_ticks(xmin, xmax),
+        _ => {
+            let t = log_ticks(xmin, xmax);
+            if t.len() >= 2 { t } else { vec![xmin, xmax] }
+        }
+    }
+    .into_iter()
+    .map(|v| (v, u_of(d, v)))
+    .collect();
+    let p_ticks = [1.0, 5.0, 10.0, 20.0, 50.0, 80.0, 90.0, 95.0, 99.0]
+        .iter()
+        .map(|&pct| Ok((pct, v_of(d, pct / 100.0)?)))
+        .collect::<StatResult<Vec<_>>>()?;
+    Ok(ProbabilityPlotData {
+        points,
+        line,
+        x_ticks,
+        p_ticks,
+    })
+}
+
+/// Veriye normal, lognormal ve Weibull uydurur; her biri için uyum testi ve
+/// olasılık grafiği verisi döndürür.
+pub fn identify(x: &[f64]) -> StatResult<Identification> {
+    let positive = x.iter().all(|v| *v > 0.0);
+    let dists: &[Distribution] = if positive {
+        &[
+            Distribution::Normal,
+            Distribution::Lognormal,
+            Distribution::Weibull,
+        ]
+    } else {
+        &[Distribution::Normal]
+    };
+    let mut rows = Vec::new();
+    for &d in dists {
+        let f = fit(x, d)?;
+        let plot = plot_data(x, &f)?;
+        rows.push(IdentificationRow { fit: f, plot });
+    }
+    let best = rows
+        .iter()
+        .fold(None::<&IdentificationRow>, |b, r| match b {
+            Some(b) if b.fit.p_value >= r.fit.p_value => Some(b),
+            _ => Some(r),
+        })
+        .map(|r| r.fit.distribution)
+        .unwrap_or(Distribution::Normal);
+    Ok(Identification {
+        n: x.len(),
+        rows,
+        best,
+    })
+}
+
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
@@ -367,6 +530,31 @@ pub(crate) mod tests {
                 close(p.cdf(p.quantile(q).unwrap()), q, 1e-12);
             }
         }
+    }
+
+    /// Olasılık grafiği konumları Benard medyan sırası; referans değerler
+    /// SciPy `norm.ppf((i − 0,3)/(n + 0,4))` ve ln(−ln(1 − p)) ile.
+    #[test]
+    fn identification_rows_and_plot_positions() {
+        let r = identify(&X).unwrap();
+        assert_eq!(r.rows.len(), 3);
+        // Weibull'dan üretilmiş veri: Weibull p ≥ 0,25, lognormal p ≈ 0,014.
+        assert_eq!(r.best, Distribution::Weibull);
+        let w = &r.rows[2].plot;
+        // En küçük gözlem 0,136: p₁ = 0,7/30,4
+        close(w.points[0].0, 0.136f64.ln(), 1e-15);
+        close(w.points[0].1, -3.759492382748432, 1e-12);
+        let nrm = &r.rows[0].plot;
+        close(nrm.points[29].1, 1.9949105966812484, 1e-12);
+        // Doğru, uydurulan dağılımın yüzdeliklerinden geçer.
+        let DistParams::Weibull { shape, .. } = r.rows[2].fit.params else {
+            panic!()
+        };
+        let slope = (w.line[1].1 - w.line[0].1) / (w.line[1].0 - w.line[0].0);
+        close(slope, shape, 1e-12);
+        // Pozitif olmayan veride yalnız normal
+        let r = identify(&[-1.0, 0.5, 2.0, 3.0]).unwrap();
+        assert_eq!(r.rows.len(), 1);
     }
 
     #[test]

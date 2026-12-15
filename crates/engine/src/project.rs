@@ -161,6 +161,11 @@ pub enum AnalysisSpec {
         #[serde(default, skip_serializing_if = "CapabilityTransform::is_none")]
         transform: CapabilityTransform,
     },
+    /// Dağılım tanılama: normal, lognormal ve Weibull uyumu yan yana.
+    DistributionIdentification {
+        worksheet: WorksheetId,
+        column: ColumnId,
+    },
     /// Normal dışı dağılımla (Weibull, lognormal) süreç yeterliliği, yüzdelik yöntemi.
     DistributionCapability {
         worksheet: WorksheetId,
@@ -450,6 +455,9 @@ pub enum AnalysisOutput {
     DistributionCapability {
         result: Box<DistributionCapability>,
     },
+    DistributionIdentification {
+        result: Box<distfit::Identification>,
+    },
     AttributeAgreement {
         result: Box<agreement::AttributeAgreementResult>,
     },
@@ -682,6 +690,19 @@ impl AnalysisSpec {
                         *spec,
                         *distribution,
                     )?),
+                })
+            }
+            AnalysisSpec::DistributionIdentification { worksheet, column } => {
+                let ws = project.worksheet(worksheet)?;
+                let x: Vec<f64> = ws
+                    .column(column)?
+                    .as_numeric()?
+                    .iter()
+                    .flatten()
+                    .copied()
+                    .collect();
+                Ok(AnalysisOutput::DistributionIdentification {
+                    result: Box::new(distfit::identify(&x)?),
                 })
             }
             AnalysisSpec::ProbabilityPlot { worksheet, column } => {
