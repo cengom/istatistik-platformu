@@ -130,6 +130,15 @@ export type AnalysisSpec =
       transform?: CapabilityTransform;
     }
   | { kind: "attribute_chart"; worksheet: string; chart: AttributeChartType; counts: string; size?: SampleSize }
+  | {
+      kind: "attribute_capability";
+      worksheet: string;
+      distribution: AttributeDistribution;
+      counts: string;
+      size: SampleSize;
+      confidence?: number;
+      target?: number;
+    }
   | { kind: "histogram"; worksheet: string; column: string; bins?: number }
   | { kind: "pareto"; worksheet: string; labels: string; counts?: string; combine_after?: number; other_label?: string }
   | { kind: "probability_plot"; worksheet: string; column: string }
@@ -361,6 +370,26 @@ export interface AttributeChartResult {
   series: ChartSeries;
 }
 
+export type AttributeDistribution = "binomial" | "poisson";
+
+export interface AttributeCapabilityResult {
+  distribution: AttributeDistribution;
+  total_count: number;
+  total_size: number;
+  mean: number;
+  ci: ConfidenceInterval;
+  ppm: number | null;
+  process_z: number | null;
+  z_lower: number | null;
+  z_upper: number | null;
+  target: number | null;
+  min_rate: number;
+  max_rate: number;
+  cumulative: number[];
+  rates: [number, number][];
+  chart: AttributeChartResult;
+}
+
 export interface Histogram {
   edges: number[];
   counts: number[];
@@ -545,6 +574,7 @@ export type AnalysisOutput =
   | { kind: "two_way_anova"; result: TwoWayResult }
   | { kind: "attribute_agreement"; result: AttributeAgreementResult }
   | { kind: "attribute_chart"; result: AttributeChartResult }
+  | { kind: "attribute_capability"; result: AttributeCapabilityResult }
   | { kind: "histogram"; result: Histogram }
   | { kind: "pareto"; result: ParetoResult }
   | { kind: "probability_plot"; result: ProbabilityPlot }

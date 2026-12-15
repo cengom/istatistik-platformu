@@ -126,8 +126,8 @@ export const SAMPLES: SampleDataset[] = [
     id: "inspection",
     title: { tr: "Son kontrol: kusurlu parça ve kusur sayıları (30 gün)", en: "Final inspection: defectives and defects (30 days)" },
     note: {
-      tr: "Nitelik kontrol grafiği: P için Kusurlu ve örneklem sütunu Denetlenen; U için Yüzey kusuru ve Denetlenen; C için yalnız Yüzey kusuru. 21. günde süreç bozuluyor.",
-      en: "Attribute chart: P with Kusurlu and sample size column Denetlenen; U with Yüzey kusuru and Denetlenen; C with Yüzey kusuru alone. The process goes wrong on day 21.",
+      tr: "Nitelik kontrol grafiği: P için Kusurlu ve örneklem sütunu Denetlenen; U için Yüzey kusuru ve Denetlenen; C için yalnız Yüzey kusuru. 21. günde süreç bozuluyor. Nitelik yeterliliği: Binom, Kusurlu, Denetlenen (önce kararlılığa bakın).",
+      en: "Attribute chart: P with Kusurlu and sample size column Denetlenen; U with Yüzey kusuru and Denetlenen; C with Yüzey kusuru alone. The process goes wrong on day 21. Attribute capability: Binomial, Kusurlu, Denetlenen (check stability first).",
     },
     build: () => {
       const u = mulberry32(5005);

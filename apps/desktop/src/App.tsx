@@ -76,6 +76,8 @@ function specTitle(spec: AnalysisSpec): MessageKey {
       return "agree.title";
     case "gage_linearity":
       return "lin.title";
+    case "attribute_capability":
+      return spec.distribution === "binomial" ? "acap.titleBinomial" : "acap.titlePoisson";
     case "proportion_test":
       return spec.test.type === "one" ? "cat.type.proportion_one" : "cat.type.proportion_two";
     case "chi_square_independence":
@@ -100,6 +102,7 @@ export default function App() {
   const [categorical, setCategorical] = useState<CategoricalKind | null>(null);
   const [doeDialog, setDoeDialog] = useState<"create" | "analyze" | null>(null);
   const [attrOpen, setAttrOpen] = useState(false);
+  const [attrCapOpen, setAttrCapOpen] = useState(false);
   const [paretoOpen, setParetoOpen] = useState(false);
   const [agreeOpen, setAgreeOpen] = useState(false);
   const [linOpen, setLinOpen] = useState(false);
@@ -202,6 +205,7 @@ export default function App() {
     setCategorical(null);
     setDoeDialog(null);
     setAttrOpen(false);
+    setAttrCapOpen(false);
     setParetoOpen(false);
     setAgreeOpen(false);
     setLinOpen(false);
@@ -366,6 +370,7 @@ export default function App() {
                 { label: t("menu.controlChart"), onSelect: () => setQuality("control_chart") },
                 { label: t("menu.attributeChart"), onSelect: () => setAttrOpen(true) },
                 { label: t("menu.capability"), onSelect: () => setQuality("capability") },
+                { label: t("menu.attrCapability"), onSelect: () => setAttrCapOpen(true) },
                 { label: t("menu.gage"), onSelect: () => setFactorDialog("gage_rr") },
                 { label: t("menu.linearity"), onSelect: () => setLinOpen(true) },
                 { label: t("menu.agreement"), onSelect: () => setAgreeOpen(true) },
@@ -482,6 +487,7 @@ export default function App() {
         {powerOpen && <PowerDialog onRun={run} onClose={() => setPowerOpen(false)} />}
         {npKind && <NonparametricDialog kind={npKind} worksheet={worksheet} onRun={run} onClose={() => setNpKind(null)} />}
         {attrOpen && <AttributeDialog worksheet={worksheet} onRun={run} onClose={() => setAttrOpen(false)} />}
+        {attrCapOpen && <AttributeDialog mode="capability" worksheet={worksheet} onRun={run} onClose={() => setAttrCapOpen(false)} />}
         {factorDialog && (
           <FactorDialog kind={factorDialog} worksheet={worksheet} onRun={run} onClose={() => setFactorDialog(null)} />
         )}

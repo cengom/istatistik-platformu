@@ -28,6 +28,7 @@ use crate::linearity;
 use crate::nonparametric;
 use crate::power;
 use crate::regression::{self, LinearModel, RegressionResult};
+use crate::spc::attribute_capability;
 use crate::spc::attributes::{self, AttributeChart, AttributeChartResult};
 use crate::spc::capability::{
     self, CapabilityResult, CapabilityTransform, DistributionCapability, SpecLimits,
@@ -185,6 +186,21 @@ pub enum AnalysisSpec {
         /// Örneklem büyüklüğü; C grafiğinde gerekmez.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         size: Option<SampleSize>,
+        #[serde(default = "attributes::attribute_test_defaults")]
+        tests: TestSettings,
+    },
+    /// Nitelik verisi için süreç yeterliliği (binom ya da Poisson).
+    AttributeCapability {
+        worksheet: WorksheetId,
+        distribution: attribute_capability::AttributeDistribution,
+        /// Kusurlu (binom) ya da kusur (Poisson) sayıları.
+        counts: ColumnId,
+        size: SampleSize,
+        #[serde(default = "default_confidence")]
+        confidence: f64,
+        /// Hedef oran (binom) ya da birim başına kusur (Poisson).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        target: Option<f64>,
         #[serde(default = "attributes::attribute_test_defaults")]
         tests: TestSettings,
     },
@@ -529,6 +545,9 @@ pub enum AnalysisOutput {
     AttributeChart {
         result: AttributeChartResult,
     },
+    AttributeCapability {
+        result: Box<attribute_capability::AttributeCapabilityResult>,
+    },
     Histogram {
         result: Histogram,
     },
@@ -670,35 +689,32 @@ impl AnalysisSpec {
                 tests,
             } => {
                 let ws = project.worksheet(worksheet)?;
-                let (c, n): (Vec<f64>, Option<Vec<f64>>) = match size {
-                    Some(SampleSize::Column { column }) => {
-                        let rows = ws.complete_rows(&[counts.clone(), column.clone()])?;
-                        let mut it = rows.into_iter();
-                        (it.next().unwrap_or_default(), it.next())
-                    }
-                    Some(SampleSize::Constant { size }) => {
-                        let c: Vec<f64> = ws
-                            .column(counts)?
-                            .as_numeric()?
-                            .iter()
-                            .flatten()
-                            .copied()
-                            .collect();
-                        let n = vec![*size; c.len()];
-                        (c, Some(n))
-                    }
-                    None => (
-                        ws.column(counts)?
-                            .as_numeric()?
-                            .iter()
-                            .flatten()
-                            .copied()
-                            .collect(),
-                        None,
-                    ),
-                };
+                let (c, n) = count_columns(ws, counts, size.as_ref())?;
                 Ok(AnalysisOutput::AttributeChart {
                     result: attributes::attribute_chart(*chart, &c, n.as_deref(), tests)?,
+                })
+            }
+            AnalysisSpec::AttributeCapability {
+                worksheet,
+                distribution,
+                counts,
+                size,
+                confidence,
+                target,
+                tests,
+            } => {
+                let ws = project.worksheet(worksheet)?;
+                let (c, n) = count_columns(ws, counts, Some(size))?;
+                let n = n.unwrap_or_default();
+                Ok(AnalysisOutput::AttributeCapability {
+                    result: Box::new(attribute_capability::attribute_capability(
+                        *distribution,
+                        &c,
+                        &n,
+                        *confidence,
+                        *target,
+                        tests,
+                    )?),
                 })
             }
             AnalysisSpec::Histogram {
@@ -1249,6 +1265,37 @@ fn subgroups(ws: &Worksheet, column: &ColumnId, spec: &SubgroupSpec) -> StatResu
 }
 
 /// Bir sütunun değerlerini düzey etiketi olarak okur (metin, sayı ya da tarih).
+/// Sayım sütunu ve (varsa) örneklem büyüklükleri; sütunla verilmişse iki
+/// sütunun da dolu olduğu satırlar.
+fn count_columns(
+    ws: &Worksheet,
+    counts: &ColumnId,
+    size: Option<&SampleSize>,
+) -> StatResult<(Vec<f64>, Option<Vec<f64>>)> {
+    let values = || -> StatResult<Vec<f64>> {
+        Ok(ws
+            .column(counts)?
+            .as_numeric()?
+            .iter()
+            .flatten()
+            .copied()
+            .collect())
+    };
+    Ok(match size {
+        Some(SampleSize::Column { column }) => {
+            let rows = ws.complete_rows(&[counts.clone(), column.clone()])?;
+            let mut it = rows.into_iter();
+            (it.next().unwrap_or_default(), it.next())
+        }
+        Some(SampleSize::Constant { size }) => {
+            let c = values()?;
+            let n = vec![*size; c.len()];
+            (c, Some(n))
+        }
+        None => (values()?, None),
+    })
+}
+
 fn labels(ws: &Worksheet, column: &ColumnId) -> StatResult<Vec<Option<String>>> {
     Ok(match &ws.column(column)?.data {
         crate::data::ColumnData::Text(v) => v.clone(),
