@@ -124,7 +124,8 @@ eklenecek.
 - **İki yönlü ANOVA:** Montgomery Örnek 5.1 (pil ömrü, 3 × 3, 4 tekrar) ve
   aynı verinin 4 gözlemi atılmış dengesiz hâli; KT, F ve p değerleri
   statsmodels `anova_lm(typ=3)` (Sum kodlaması) ile, etkileşimli ve
-  etkileşimsiz model.
+  etkileşimsiz model. Tukey farkları ve SH'leri statsmodels OLS `t_test` ile,
+  q/p SciPy `studentized_range` ile.
 - **Öznitelik uyuşma:** Fleiss kappa'sı Wikipedia "Fleiss' kappa" çözümlü
   örneği ve statsmodels `fleiss_kappa` ile; standart hata ve kategori
   kappaları Fleiss, Nee ve Landis (1979) formülleriyle NumPy/SciPy'de;
@@ -163,7 +164,7 @@ Birden çok tanımı olan istatistiklerde seçilen tanım burada kayıtlıdır.
 | Tek yönlü güven aralığı | Alternatif hipotezle tutarlı: "büyük" seçilince yalnız alt sınır, "küçük" seçilince yalnız üst sınır |
 | Regresyon p değerleri | Katsayılar: iki yönlü t, SD = artık SD. Genel F: sağ kuyruk F(regresyon SD, artık SD) |
 | Regresyon artıkları | Kaldıraç hᵢ = x_iᵀ(XᵀX)⁻¹x_i (QR'den). Standartlaştırılmış artık eᵢ/(s√(1−hᵢ)) (iç); silinmiş artık aynı biçimde i. gözlem çıkarılmış s₍ᵢ₎ ile (dış, t). Cook D = rᵢ²·hᵢ/(p(1−hᵢ)). Sıra dışı: \|rᵢ\| > 2 (R) ya da hᵢ > 3p/n (X). Durbin-Watson = Σ(eᵢ − eᵢ₋₁)²/Σeᵢ². VIF = 1/(1 − Rⱼ²), yalnızca sabitli modelde. Tam uyumda (SSE ≈ 0) ya da artık SD < 2 iken tanılar verilmez |
-| İki yönlü ANOVA KT | Düzeltilmiş (tip III) KT: model etki (toplamı sıfır) kodlamasıyla regresyon olarak kurulur; bir terimin KT'si, o terim çıkarıldığında artan hata KT'sidir. Dengeli veride sıralı KT ile aynıdır. F testleri hata KO'suna karşı (sabit etkiler). Etkileşimli modelde boş hücreye izin verilmez |
+| İki yönlü ANOVA KT | Düzeltilmiş (tip III) KT: model etki (toplamı sıfır) kodlamasıyla regresyon olarak kurulur; bir terimin KT'si, o terim çıkarıldığında artan hata KT'sidir. Dengeli veride sıralı KT ile aynıdır. F testleri hata KO'suna karşı (sabit etkiler). Etkileşimli modelde boş hücreye izin verilmez. Tukey karşılaştırmaları uydurulan (en küçük kareler) düzey ortalamaları üzerinde: fark cᵀb, SH² = s²·cᵀ(XcᵀXc)⁻¹c, q = |fark|/(SH/√2), p ve aralık studentized range(k, hata SD) ile |
 | Öznitelik uyuşma | Uyuşan parça: kendi içinde tüm denemeler aynı; standarda karşı tüm denemeler standarda eşit; değerlendiriciler arası tüm değerlendirici ve denemeler aynı. Yüzde için Clopper-Pearson kesin aralığı. Kappa: Fleiss (1971); SH sıfır hipotezi altında Fleiss, Nee ve Landis (1979); p tek yönlü (H₁: κ > 0). Standarda karşı kappa: her (parça, deneme) birimi için iki "değerlendirici" (karar ve standart) alınarak Fleiss kappa'sı; tümü standarda karşı aynı birimler tüm değerlendiricilerden birleştirilerek |
 | Cp, Pp güven aralığı | Ĉ·√(χ²_{α/2,ν}/ν) … Ĉ·√(χ²_{1−α/2,ν}/ν), %95. ν: genel σ için n − 1; alt grup içi σ birleştirilmiş std sapmaysa Σ(nᵢ − 1), MR̄ ile n − 1 (yaklaşık) |
 | Cpk, Ppk güven aralığı | Bissell yaklaşımı Ĉ ± z_{1−α/2}·√(1/(9n) + Ĉ²/(2ν)), ν yukarıdaki gibi (Montgomery, *Introduction to Statistical Quality Control*) |

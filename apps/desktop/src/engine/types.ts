@@ -589,10 +589,12 @@ export interface LevelMean {
   level: string;
   n: number;
   mean: number;
+  fitted_mean: number;
 }
 
 export interface TwoWayResult {
   n: number;
+  confidence: number;
   interaction: boolean;
   balanced: boolean;
   table: SourceRow[];
@@ -602,6 +604,8 @@ export interface TwoWayResult {
   levels_a: LevelMean[];
   levels_b: LevelMean[];
   cells: CellStats[];
+  tukey_a: PairComparison[];
+  tukey_b: PairComparison[];
   fitted: number[];
   residuals: number[];
   diagnostics: Diagnostics | null;

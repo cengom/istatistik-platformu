@@ -1,5 +1,14 @@
 import { useRef } from "react";
-import type { GageComponent, GageResult, OneWayResult, Source, SourceRow, TwoWayResult } from "../engine/types";
+import type {
+  GageComponent,
+  GageResult,
+  LevelMean,
+  OneWayResult,
+  PairComparison,
+  Source,
+  SourceRow,
+  TwoWayResult,
+} from "../engine/types";
 import { type MessageKey, useI18n } from "../i18n";
 import { formatNumber, formatP } from "../lib/numbers";
 import type { CopyFactory } from "./ControlChartView";
@@ -50,6 +59,41 @@ export function SourceTable({ rows, factorName, names }: { rows: SourceRow[]; fa
             <td className={r.p_value !== null && r.p_value < 0.05 ? "signal" : ""}>
               {r.p_value === null ? "" : formatP(r.p_value, locale)}
             </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+/** Tukey çoklu karşılaştırma tablosu. */
+export function TukeyTable({ pairs, confidence }: { pairs: PairComparison[]; confidence: number }) {
+  const { t, locale } = useI18n();
+  const f = (v: number) => formatNumber(v, locale);
+  const level = formatNumber(confidence * 100, locale, 3);
+  return (
+    <table className="result">
+      <thead>
+        <tr>
+          <th>{t("anova.pair")}</th>
+          <th>{t("anova.diff")}</th>
+          <th>{t("hyp.ci", { level })}</th>
+          <th>q</th>
+          <th>{t("anova.adjP")}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {pairs.map((c) => (
+          <tr key={`${c.a}|${c.b}`}>
+            <th>
+              {c.a} − {c.b}
+            </th>
+            <td>{f(c.difference)}</td>
+            <td>
+              ({f(c.ci_lower)}; {f(c.ci_upper)})
+            </td>
+            <td>{formatNumber(c.q, locale, 4)}</td>
+            <td className={c.p_value < 1 - confidence ? "signal" : ""}>{formatP(c.p_value, locale)}</td>
           </tr>
         ))}
       </tbody>
@@ -112,32 +156,7 @@ export function OneWayView({ result: r, factorName }: { result: OneWayResult; fa
       {r.tukey && r.tukey.length > 0 && (
         <>
           <h4>{t("anova.tukey", { level })}</h4>
-          <table className="result">
-            <thead>
-              <tr>
-                <th>{t("anova.pair")}</th>
-                <th>{t("anova.diff")}</th>
-                <th>{t("hyp.ci", { level })}</th>
-                <th>q</th>
-                <th>{t("anova.adjP")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {r.tukey.map((c) => (
-                <tr key={`${c.a}|${c.b}`}>
-                  <th>
-                    {c.a} − {c.b}
-                  </th>
-                  <td>{f(c.difference)}</td>
-                  <td>
-                    ({f(c.ci_lower)}; {f(c.ci_upper)})
-                  </td>
-                  <td>{formatNumber(c.q, locale, 4)}</td>
-                  <td className={c.p_value < 1 - r.confidence ? "signal" : ""}>{formatP(c.p_value, locale)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <TukeyTable pairs={r.tukey} confidence={r.confidence} />
           <p className="muted hint">{t("anova.tukeyNote")}</p>
         </>
       )}
@@ -328,6 +347,65 @@ function TwoWayInteractionPlot({
   );
 }
 
+/** Ana etkiler grafiği: her faktör için uydurulan düzey ortalamaları, genel ortalama kesikli çizgi. */
+function MainEffects({ panels, copyButton }: { panels: [string, LevelMean[]][]; copyButton?: CopyFactory }) {
+  const { t, locale } = useI18n();
+  const ref = useRef<SVGSVGElement>(null);
+  const all = panels.flatMap(([, l]) => l.map((x) => x.fitted_mean));
+  const lo = Math.min(...all);
+  const hi = Math.max(...all);
+  const pad = (hi - lo) * 0.12 || 1;
+  const pw = 260;
+  const ph = 180;
+  const P = { l: 62, t: 26, gap: 30, b: 44 };
+  const W = P.l + panels.length * pw + (panels.length - 1) * P.gap + 16;
+  const H = P.t + ph + P.b;
+  const y = (v: number) => P.t + ((hi + pad - v) / (hi - lo + 2 * pad)) * ph;
+  const grand = panels[0][1].reduce((a, x) => a + x.fitted_mean, 0) / panels[0][1].length;
+  return (
+    <figure className="chart">
+      <figcaption>
+        {t("anova2.mainEffects")}
+        {copyButton && copyButton(() => ref.current!)}
+      </figcaption>
+      <svg ref={ref} xmlns="http://www.w3.org/2000/svg" width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t("anova2.mainEffects")}>
+        <rect width={W} height={H} fill="#ffffff" />
+        {[lo, hi].map((v, i) => (
+          <text key={i} x={P.l - 5} y={y(v) + 3} fontSize={9.5} fill="#6b7280" fontFamily={FONT} textAnchor="end">
+            {formatNumber(v, locale, 4)}
+          </text>
+        ))}
+        {panels.map(([name, levels], k) => {
+          const x0 = P.l + k * (pw + P.gap);
+          const x = (i: number) => x0 + 20 + (levels.length === 1 ? 0 : (i / (levels.length - 1)) * (pw - 40));
+          return (
+            <g key={name}>
+              <rect x={x0} y={P.t} width={pw} height={ph} fill="none" stroke="#d8d4cc" />
+              <text x={x0 + pw / 2} y={P.t - 8} fontSize={11} fill="#1f2a44" fontFamily={FONT} textAnchor="middle">
+                {name}
+              </text>
+              <line x1={x0} x2={x0 + pw} y1={y(grand)} y2={y(grand)} stroke="#9ca3af" strokeDasharray="3 3" />
+              <polyline points={levels.map((l, i) => `${x(i)},${y(l.fitted_mean)}`).join(" ")} fill="none" stroke={SERIES[0]} strokeWidth={1.6} />
+              {levels.map((l, i) => (
+                <g key={l.level}>
+                  <circle cx={x(i)} cy={y(l.fitted_mean)} r={3.2} fill={SERIES[0]}>
+                    <title>
+                      {l.level}: {formatNumber(l.fitted_mean, locale, 5)}
+                    </title>
+                  </circle>
+                  <text x={x(i)} y={P.t + ph + 14} fontSize={9.5} fill="#6b7280" fontFamily={FONT} textAnchor="middle">
+                    {l.level}
+                  </text>
+                </g>
+              ))}
+            </g>
+          );
+        })}
+      </svg>
+    </figure>
+  );
+}
+
 export function TwoWayView({
   result: r,
   nameA,
@@ -406,10 +484,30 @@ export function TwoWayView({
           </tr>
         </tbody>
       </table>
+      <MainEffects
+        panels={[
+          [nameA, r.levels_a],
+          [nameB, r.levels_b],
+        ]}
+        copyButton={copyButton}
+      />
+      {!r.balanced && <p className="muted hint">{t("anova2.fittedNote")}</p>}
       <TwoWayInteractionPlot r={r} nameA={nameA} nameB={nameB} copyButton={copyButton} />
       {interactionRow && interactionRow.p_value !== null && interactionRow.p_value < 0.05 && (
         <p className="muted hint">{t("anova2.interactionNote")}</p>
       )}
+      {(
+        [
+          [nameA, r.tukey_a],
+          [nameB, r.tukey_b],
+        ] as [string, PairComparison[]][]
+      ).map(([name, pairs]) => (
+        <div key={name}>
+          <h4>{t("anova2.tukey", { factor: name, level: formatNumber(r.confidence * 100, locale, 3) })}</h4>
+          <TukeyTable pairs={pairs} confidence={r.confidence} />
+        </div>
+      ))}
+      <p className="muted hint">{t("anova2.tukeyNote")}</p>
       <ResidualPlots fitted={r.fitted} diagnostics={r.diagnostics} copyButton={copyButton} />
       <p className="conclusion">
         {significant.length > 0 ? t("anova2.significant", { terms: significant.join(", ") }) : t("anova2.noneSignificant")}
