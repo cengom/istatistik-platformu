@@ -126,7 +126,79 @@ export type AnalysisSpec =
       test: HypothesisSpec;
       alternative: Alternative;
       confidence: number;
+    }
+  | { kind: "proportion_test"; test: ProportionSpec; alternative: Alternative; confidence: number }
+  | { kind: "chi_square_independence"; worksheet: string; data: ContingencySpec }
+  | { kind: "goodness_of_fit"; worksheet: string; observed: string; categories?: string; proportions?: string };
+
+export type ProportionMethod = "exact" | "normal";
+
+export type ProportionSpec =
+  | { type: "one"; events: number; trials: number; p0: number; method: ProportionMethod }
+  | {
+      type: "two";
+      events1: number;
+      trials1: number;
+      events2: number;
+      trials2: number;
+      diff0: number;
+      pooled: boolean;
     };
+
+export type ContingencySpec =
+  | { by: "table"; columns: string[]; row_labels?: string }
+  | { by: "raw"; rows: string; columns: string };
+
+export interface ConfidenceInterval {
+  level: number;
+  lower: number | null;
+  upper: number | null;
+}
+
+export interface ProportionTestResult {
+  method: ProportionMethod;
+  alternative: Alternative;
+  samples: { events: number; trials: number; proportion: number }[];
+  estimate: number;
+  hypothesized: number;
+  statistic: number | null;
+  p_value: number;
+  ci: ConfidenceInterval;
+  fisher_p_value?: number | null;
+  pooled: boolean;
+}
+
+export interface ChiSquareStatistic {
+  statistic: number;
+  df: number;
+  p_value: number;
+}
+
+export interface ContingencyResult {
+  row_labels: string[];
+  column_labels: string[];
+  observed: number[][];
+  expected: number[][];
+  contributions: number[][];
+  row_totals: number[];
+  column_totals: number[];
+  total: number;
+  pearson: ChiSquareStatistic;
+  likelihood_ratio: ChiSquareStatistic;
+  low_expected: number;
+  min_expected: number;
+}
+
+export interface GoodnessOfFitResult {
+  categories: string[];
+  observed: number[];
+  proportions: number[];
+  expected: number[];
+  contributions: number[];
+  total: number;
+  test: ChiSquareStatistic;
+  low_expected: number;
+}
 
 export interface ChartPoint {
   value: number | null;
@@ -275,7 +347,10 @@ export type AnalysisOutput =
   | { kind: "histogram"; result: Histogram }
   | { kind: "pareto"; result: ParetoResult }
   | { kind: "probability_plot"; result: ProbabilityPlot }
-  | { kind: "gage_rr"; result: GageResult };
+  | { kind: "gage_rr"; result: GageResult }
+  | { kind: "proportion_test"; result: ProportionTestResult }
+  | { kind: "chi_square_independence"; result: ContingencyResult }
+  | { kind: "goodness_of_fit"; result: GoodnessOfFitResult };
 
 export interface AnalysisRecord {
   id: string;

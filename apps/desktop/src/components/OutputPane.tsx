@@ -7,6 +7,7 @@ import { HistogramView } from "./HistogramView";
 import { ParetoView, ProbabilityView } from "./GraphViews";
 import { HypothesisView, hypothesisTitle } from "./HypothesisView";
 import { GageView, OneWayView } from "./AnovaView";
+import { ContingencyView, GoodnessOfFitView, ProportionView, proportionTitle } from "./CategoricalView";
 import { type MessageKey, useI18n } from "../i18n";
 import { formatNumber, formatP } from "../lib/numbers";
 
@@ -53,6 +54,12 @@ function observations(r: AnalysisRecord): number | null {
       if (r.spec.kind === "hypothesis_test" && r.spec.test.type === "paired_t") return s[s.length - 1].n;
       return s.reduce((a, x) => a + x.n, 0);
     }
+    case "proportion_test":
+      return r.output.result.samples.reduce((a, x) => a + x.trials, 0);
+    case "chi_square_independence":
+      return r.output.result.total;
+    case "goodness_of_fit":
+      return r.output.result.total;
   }
 }
 
@@ -68,10 +75,15 @@ const TITLES: Record<AnalysisRecord["output"]["kind"], MessageKey> = {
   gage_rr: "gage.title",
   pareto: "pareto.title",
   probability_plot: "prob.title",
+  proportion_test: "cat.type.proportion_one",
+  chi_square_independence: "cat.type.chi_independence",
+  goodness_of_fit: "cat.type.goodness_of_fit",
 };
 
 function titleOf(r: AnalysisRecord): MessageKey {
-  return r.spec.kind === "hypothesis_test" ? hypothesisTitle(r.spec) : TITLES[r.output.kind];
+  if (r.spec.kind === "hypothesis_test") return hypothesisTitle(r.spec);
+  if (r.spec.kind === "proportion_test") return proportionTitle(r.spec);
+  return TITLES[r.output.kind];
 }
 
 const SUMMARY_ROWS: [MessageKey, keyof Summary][] = [
@@ -318,6 +330,11 @@ function Entry({ e, stale, onRerun }: { e: OutputEntry; stale: boolean; onRerun:
       {r.output.kind === "hypothesis_test" && r.spec.kind === "hypothesis_test" && (
         <HypothesisView spec={r.spec} result={r.output.result} names={e.names} />
       )}
+      {r.output.kind === "proportion_test" && r.spec.kind === "proportion_test" && (
+        <ProportionView spec={r.spec} result={r.output.result} />
+      )}
+      {r.output.kind === "chi_square_independence" && <ContingencyView result={r.output.result} />}
+      {r.output.kind === "goodness_of_fit" && <GoodnessOfFitView result={r.output.result} />}
     </section>
   );
 }
@@ -333,7 +350,13 @@ export function OutputPane({ entries, currentDataKey, onRerun }: PaneProps) {
             {e.error}
           </section>
         ) : (
-          <Entry key={e.record!.id} e={e} stale={e.dataKey !== currentDataKey} onRerun={onRerun} />
+          <Entry
+            key={e.record!.id}
+            e={e}
+            // Özet veriyle çalışan oran testi çalışma sayfasına bağlı değil; eskimez.
+            stale={e.record!.spec.kind !== "proportion_test" && e.dataKey !== currentDataKey}
+            onRerun={onRerun}
+          />
         ),
       )}
     </div>

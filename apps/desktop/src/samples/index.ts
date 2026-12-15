@@ -179,6 +179,23 @@ export const SAMPLES: SampleDataset[] = [
       ],
     }),
   },
+  {
+    id: "shifts",
+    title: { tr: "Vardiyaya göre kusur türleri: ki-kare", en: "Defect types by shift: chi-square" },
+    note: {
+      tr: "Ki-kare bağımsızlık testi, özet tablo: tablo sütunları Çapak, Çizik, Ölçü dışı; satır adları Vardiya. Kusur türü vardiyaya bağlı mı? Gece vardiyasında ölçü dışı belirgin biçimde fazla.",
+      en: "Chi-square test of independence, summary table: table columns Çapak, Çizik, Ölçü dışı; row names Vardiya. Does the defect type depend on the shift? The night shift has noticeably more out-of-size parts.",
+    },
+    build: () => ({
+      name: "Vardiyalar",
+      columns: [
+        { name: "Vardiya", values: ["Sabah", "Akşam", "Gece"] },
+        { name: "Çapak", values: [48, 52, 40] },
+        { name: "Çizik", values: [30, 33, 22] },
+        { name: "Ölçü dışı", values: [9, 11, 26] },
+      ],
+    }),
+  },
 ];
 
 /** Örnek veri setini çalışma sayfasına dönüştürür. Sayılar yerel ayara göre yazılır. */

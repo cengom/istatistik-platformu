@@ -152,6 +152,7 @@ figure.chart figcaption { display: flex; align-items: center; gap: 10px; }
 /* Hipotez testi */
 .conclusion { margin: 6px 0 0; font-weight: 600; }
 table.result td.signal { color: #b42318; font-weight: 600; }
+table.result td.cell-stack { line-height: 1.35; }
 .hint.reserve { min-height: 1.3em; }
 
 /* Dosya durumu */
