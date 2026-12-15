@@ -24,6 +24,7 @@ use crate::doe::{self, FactorData, FactorialResult};
 use crate::error::{StatError, StatResult};
 use crate::graphs::{self, ParetoResult, ProbabilityPlot};
 use crate::hypothesis::{self, Alternative, TestResult};
+use crate::linearity;
 use crate::nonparametric;
 use crate::power;
 use crate::regression::{self, LinearModel, RegressionResult};
@@ -256,6 +257,14 @@ pub enum AnalysisSpec {
         operator: ColumnId,
         #[serde(default)]
         options: GageOptions,
+    },
+    /// Ölçüm sistemi doğrusallık ve sapma çalışması.
+    GageLinearity {
+        worksheet: WorksheetId,
+        reference: ColumnId,
+        measurement: ColumnId,
+        #[serde(default)]
+        options: linearity::LinearityOptions,
     },
     HypothesisTest {
         worksheet: WorksheetId,
@@ -531,6 +540,9 @@ pub enum AnalysisOutput {
     },
     GageRr {
         result: Box<GageResult>,
+    },
+    GageLinearity {
+        result: linearity::LinearityResult,
     },
     ProportionTest {
         result: ProportionTestResult,
@@ -954,6 +966,24 @@ impl AnalysisSpec {
                 }
                 Ok(AnalysisOutput::GageRr {
                     result: Box::new(anova::gage_crossed(&yy, &pp, &oo, *options)?),
+                })
+            }
+            AnalysisSpec::GageLinearity {
+                worksheet,
+                reference,
+                measurement,
+                options,
+            } => {
+                let ws = project.worksheet(worksheet)?;
+                let r = ws.column(reference)?.as_numeric()?;
+                let y = ws.column(measurement)?.as_numeric()?;
+                let (rr, yy): (Vec<f64>, Vec<f64>) = r
+                    .iter()
+                    .zip(y.iter())
+                    .filter_map(|(r, y)| Some(((*r)?, (*y)?)))
+                    .unzip();
+                Ok(AnalysisOutput::GageLinearity {
+                    result: linearity::gage_linearity(&rr, &yy, *options)?,
                 })
             }
             AnalysisSpec::HypothesisTest {

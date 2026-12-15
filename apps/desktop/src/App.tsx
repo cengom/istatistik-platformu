@@ -3,6 +3,7 @@ import { AnalysisDialog, type DialogKind } from "./components/AnalysisDialog";
 import { AttributeDialog } from "./components/AttributeDialog";
 import { ParetoDialog } from "./components/ParetoDialog";
 import { AgreementDialog } from "./components/AgreementDialog";
+import { LinearityDialog } from "./components/LinearityDialog";
 import { PowerDialog } from "./components/PowerDialog";
 import { NONPARAMETRIC_KINDS, NonparametricDialog, type NonparametricKind } from "./components/NonparametricDialog";
 import { FactorDialog, type FactorKind } from "./components/FactorDialog";
@@ -73,6 +74,8 @@ function specTitle(spec: AnalysisSpec): MessageKey {
       return "gage.title";
     case "attribute_agreement":
       return "agree.title";
+    case "gage_linearity":
+      return "lin.title";
     case "proportion_test":
       return spec.test.type === "one" ? "cat.type.proportion_one" : "cat.type.proportion_two";
     case "chi_square_independence":
@@ -99,6 +102,7 @@ export default function App() {
   const [attrOpen, setAttrOpen] = useState(false);
   const [paretoOpen, setParetoOpen] = useState(false);
   const [agreeOpen, setAgreeOpen] = useState(false);
+  const [linOpen, setLinOpen] = useState(false);
   const [npKind, setNpKind] = useState<NonparametricKind | null>(null);
   const [powerOpen, setPowerOpen] = useState(false);
   const [entries, setEntries] = useState<OutputEntry[]>([]);
@@ -200,6 +204,7 @@ export default function App() {
     setAttrOpen(false);
     setParetoOpen(false);
     setAgreeOpen(false);
+    setLinOpen(false);
     setNpKind(null);
     setPowerOpen(false);
     const names = Object.fromEntries(worksheet.columns.map((c) => [c.id, c.name]));
@@ -362,6 +367,7 @@ export default function App() {
                 { label: t("menu.attributeChart"), onSelect: () => setAttrOpen(true) },
                 { label: t("menu.capability"), onSelect: () => setQuality("capability") },
                 { label: t("menu.gage"), onSelect: () => setFactorDialog("gage_rr") },
+                { label: t("menu.linearity"), onSelect: () => setLinOpen(true) },
                 { label: t("menu.agreement"), onSelect: () => setAgreeOpen(true) },
                 { label: t("menu.pareto"), onSelect: () => setParetoOpen(true) },
               ]}
@@ -472,6 +478,7 @@ export default function App() {
         )}
         {paretoOpen && <ParetoDialog worksheet={worksheet} onRun={run} onClose={() => setParetoOpen(false)} />}
         {agreeOpen && <AgreementDialog worksheet={worksheet} onRun={run} onClose={() => setAgreeOpen(false)} />}
+        {linOpen && <LinearityDialog worksheet={worksheet} onRun={run} onClose={() => setLinOpen(false)} />}
         {powerOpen && <PowerDialog onRun={run} onClose={() => setPowerOpen(false)} />}
         {npKind && <NonparametricDialog kind={npKind} worksheet={worksheet} onRun={run} onClose={() => setNpKind(null)} />}
         {attrOpen && <AttributeDialog worksheet={worksheet} onRun={run} onClose={() => setAttrOpen(false)} />}

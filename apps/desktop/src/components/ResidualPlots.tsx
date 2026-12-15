@@ -16,7 +16,7 @@ interface Panel {
 }
 
 /** [lo, hi] aralığında yaklaşık `count` adet "yuvarlak" eksen değeri (1, 2, 5 × 10^k adımlı). */
-function niceTicks(lo: number, hi: number, count = 5): number[] {
+export function niceTicks(lo: number, hi: number, count = 5): number[] {
   if (!(hi > lo)) return [lo];
   const raw = (hi - lo) / count;
   const mag = Math.pow(10, Math.floor(Math.log10(raw)));

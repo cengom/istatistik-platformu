@@ -21,6 +21,7 @@ pub mod doe;
 pub mod error;
 pub mod graphs;
 pub mod hypothesis;
+pub mod linearity;
 pub mod nonparametric;
 pub mod numeric;
 pub mod power;
