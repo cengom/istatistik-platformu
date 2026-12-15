@@ -11,6 +11,7 @@
 //! - Her yöntem NIST StRD sertifikalı değerleriyle otomatik test edilir.
 
 pub mod anova;
+pub mod categorical;
 pub mod data;
 pub mod descriptive;
 pub mod distributions;

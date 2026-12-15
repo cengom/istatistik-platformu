@@ -103,6 +103,11 @@ eklenecek.
 - **Studentized range ve Tukey:** cdf, sağ kuyruk ve ters fonksiyon SciPy
   `studentized_range` ile (mutlak hata < 1e-9); Tukey aralıkları ve p
   değerleri SciPy `tukey_hsd` ile karşılaştırılır.
+- **Oran ve ki-kare testleri:** kesin binom testi ve Clopper-Pearson aralığı
+  SciPy `binomtest` ile; z testleri ve Wald aralıkları statsmodels
+  `proportions_ztest`, `test_proportions_2indep`, `confint_proportions_2indep`
+  ile; Fisher kesin testi SciPy `fisher_exact` ile; ki-kare bağımsızlık ve G
+  istatistiği SciPy `chi2_contingency` ile; uyum iyiliği SciPy `chisquare` ile.
 - **Planlanan:** R ve SciPy ile rastgele üretilmiş binlerce veri setinde
   karşılaştırma; Montgomery ve AIAG el kitaplarındaki çözümlü örnekler
   (SPC, yeterlilik, MSA).
@@ -145,3 +150,7 @@ Birden çok tanımı olan istatistiklerde seçilen tanım burada kayıtlıdır.
 | Pareto | Kategoriler büyükten küçüğe, eşitlikte ilk görülen önce. "Diğer" birleştirmesi isteğe bağlı: birikimli yüzde verilen değere ulaştıktan sonraki kategoriler birleşir ve en sona konur; tek kategori kalacaksa birleştirilmez |
 | Normal olasılık grafiği | Çizim konumu Blom (i − 3/8)/(n + 1/4); doğru x = x̄ + s·z (s payda n − 1); normallik için Anderson-Darling |
 | Tukey çoklu karşılaştırma | Tukey-Kramer: fark ± q_{1−α; k, ν} · √(KO_hata/2 · (1/nᵢ + 1/nⱼ)); düzeltilmiş p = P(Q > q). Studentized range dağılımı tanımından sayısal integralle (parçalı Gauss-Legendre) |
+| Tek oran testi | Varsayılan kesin binom testi; iki yönlü p, olasılığı gözlenenin olasılığından büyük olmayan sonuçların toplamı (göreli tolerans 10⁻⁷). Aralık Clopper-Pearson. Normal yaklaşım seçilirse z = (p̂ − p₀)/√(p₀(1−p₀)/n), aralık Wald p̂ ± z·√(p̂(1−p̂)/n) |
+| İki oran testi | z testi; fark hipotezi 0 iken varsayılan birleştirilmiş oran p̂ = (x₁+x₂)/(n₁+n₂), aksi halde birleştirilmemiş. Aralık birleştirilmemiş Wald. Fark hipotezi 0 iken Fisher kesin testi de verilir (iki yönlü: olasılığı gözlenenden büyük olmayan tablolar) |
+| Ki-kare bağımsızlık | Pearson Σ(O − E)²/E, Yates süreklilik düzeltmesi yok; SD (r−1)(c−1). Olabilirlik oranı G = 2ΣO·ln(O/E). Beklenen değeri 5'in altında kalan hücre sayısı bildirilir. Özet tabloda boş hücre 0 sayılır, tamamen boş satır atılır |
+| Ki-kare uyum iyiliği | Pearson, SD k − 1; oranlar verilmezse eşit oranlar, verilirse toplamı 1'e ölçeklenir |

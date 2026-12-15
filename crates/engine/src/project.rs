@@ -12,6 +12,9 @@
 use serde::{Deserialize, Serialize};
 
 use crate::anova::{self, GageOptions, GageResult, OneWayResult};
+use crate::categorical::{
+    self, ContingencyResult, GoodnessOfFitResult, ProportionMethod, ProportionTestResult,
+};
 use crate::data::{ColumnId, Worksheet, WorksheetId};
 use crate::descriptive::Histogram;
 use crate::descriptive::{self, Summary};
@@ -211,6 +214,72 @@ pub enum AnalysisSpec {
         #[serde(default = "default_confidence")]
         confidence: f64,
     },
+    /// Oran testi; özet veriyle (olay ve deneme sayıları).
+    ProportionTest {
+        test: ProportionSpec,
+        #[serde(default)]
+        alternative: Alternative,
+        #[serde(default = "default_confidence")]
+        confidence: f64,
+    },
+    /// Ki-kare bağımsızlık testi.
+    ChiSquareIndependence {
+        worksheet: WorksheetId,
+        data: ContingencySpec,
+    },
+    /// Ki-kare uyum iyiliği testi; gözlenen sayılar bir sütunda.
+    GoodnessOfFit {
+        worksheet: WorksheetId,
+        observed: ColumnId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        categories: Option<ColumnId>,
+        /// Sıfır hipotezindeki oranlar; yoksa eşit oranlar.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        proportions: Option<ColumnId>,
+    },
+}
+
+/// Oran testinin türü ve özet verisi.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum ProportionSpec {
+    One {
+        events: u64,
+        trials: u64,
+        p0: f64,
+        #[serde(default)]
+        method: ProportionMethod,
+    },
+    Two {
+        events1: u64,
+        trials1: u64,
+        events2: u64,
+        trials2: u64,
+        #[serde(default)]
+        diff0: f64,
+        /// z testinde birleştirilmiş oran (yalnız `diff0 = 0` iken).
+        #[serde(default = "default_true")]
+        pooled: bool,
+    },
+}
+
+fn default_true() -> bool {
+    true
+}
+
+/// Ki-kare bağımsızlık testinin verisi.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "by", rename_all = "snake_case")]
+pub enum ContingencySpec {
+    /// Özet tablo: her sütun bir kategori, satırlar diğer değişkenin
+    /// düzeyleri; satır adları isteğe bağlı bir etiket sütunundan.
+    Table {
+        columns: Vec<ColumnId>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        row_labels: Option<ColumnId>,
+    },
+    /// Ham veri: her satır bir gözlem, iki kategorik sütun.
+    Raw { rows: ColumnId, columns: ColumnId },
 }
 
 fn default_within_method() -> SigmaMethod {
@@ -316,6 +385,9 @@ pub enum AnalysisOutput {
     Pareto { result: ParetoResult },
     ProbabilityPlot { result: ProbabilityPlot },
     GageRr { result: Box<GageResult> },
+    ProportionTest { result: ProportionTestResult },
+    ChiSquareIndependence { result: ContingencyResult },
+    GoodnessOfFit { result: GoodnessOfFitResult },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -608,6 +680,123 @@ impl AnalysisSpec {
                 };
                 Ok(AnalysisOutput::HypothesisTest { result })
             }
+            AnalysisSpec::ProportionTest {
+                test,
+                alternative,
+                confidence,
+            } => {
+                let result = match test {
+                    ProportionSpec::One {
+                        events,
+                        trials,
+                        p0,
+                        method,
+                    } => categorical::one_proportion(
+                        *events,
+                        *trials,
+                        *p0,
+                        *method,
+                        *alternative,
+                        *confidence,
+                    )?,
+                    ProportionSpec::Two {
+                        events1,
+                        trials1,
+                        events2,
+                        trials2,
+                        diff0,
+                        pooled,
+                    } => categorical::two_proportions(
+                        *events1,
+                        *trials1,
+                        *events2,
+                        *trials2,
+                        *diff0,
+                        *pooled,
+                        *alternative,
+                        *confidence,
+                    )?,
+                };
+                Ok(AnalysisOutput::ProportionTest { result })
+            }
+            AnalysisSpec::ChiSquareIndependence { worksheet, data } => {
+                let ws = project.worksheet(worksheet)?;
+                let (table, rl, cl) = match data {
+                    ContingencySpec::Table {
+                        columns,
+                        row_labels,
+                    } => {
+                        let cols = columns
+                            .iter()
+                            .map(|c| ws.column(c))
+                            .collect::<StatResult<Vec<_>>>()?;
+                        let values = cols
+                            .iter()
+                            .map(|c| c.as_numeric())
+                            .collect::<StatResult<Vec<_>>>()?;
+                        let names = row_labels.as_ref().map(|r| labels(ws, r)).transpose()?;
+                        let mut table = Vec::new();
+                        let mut rl = Vec::new();
+                        for i in 0..ws.row_count() {
+                            let row: Vec<Option<f64>> =
+                                values.iter().map(|v| v.get(i).copied().flatten()).collect();
+                            if row.iter().all(Option::is_none) {
+                                continue;
+                            }
+                            table.push(row.into_iter().map(|v| v.unwrap_or(0.0)).collect());
+                            let name = names.as_ref().and_then(|n| n.get(i).cloned().flatten());
+                            rl.push(name.unwrap_or_else(|| (i + 1).to_string()));
+                        }
+                        let cl = cols.iter().map(|c| c.name.clone()).collect();
+                        (table, rl, cl)
+                    }
+                    ContingencySpec::Raw { rows, columns } => {
+                        let a = labels(ws, rows)?;
+                        let b = labels(ws, columns)?;
+                        let (a, b): (Vec<String>, Vec<String>) = a
+                            .into_iter()
+                            .zip(b)
+                            .filter_map(|(a, b)| Some((a?, b?)))
+                            .unzip();
+                        let t = categorical::cross_tabulate(&a, &b)?;
+                        (t.counts, t.row_labels, t.column_labels)
+                    }
+                };
+                Ok(AnalysisOutput::ChiSquareIndependence {
+                    result: categorical::chi_square_independence(table, rl, cl)?,
+                })
+            }
+            AnalysisSpec::GoodnessOfFit {
+                worksheet,
+                observed,
+                categories,
+                proportions,
+            } => {
+                let ws = project.worksheet(worksheet)?;
+                let o = ws.column(observed)?.as_numeric()?;
+                let names = categories.as_ref().map(|c| labels(ws, c)).transpose()?;
+                let props = proportions
+                    .as_ref()
+                    .map(|c| ws.column(c).and_then(|c| c.as_numeric()))
+                    .transpose()?;
+                let (mut obs, mut cats, mut ps) = (vec![], vec![], vec![]);
+                for (i, v) in o.iter().enumerate() {
+                    let Some(v) = v else { continue };
+                    obs.push(*v);
+                    let name = names.as_ref().and_then(|n| n.get(i).cloned().flatten());
+                    cats.push(name.unwrap_or_else(|| (i + 1).to_string()));
+                    if let Some(p) = props {
+                        ps.push(p.get(i).copied().flatten().ok_or_else(|| {
+                            StatError::InvalidArgument {
+                                name: "missing proportion".into(),
+                            }
+                        })?);
+                    }
+                }
+                Ok(AnalysisOutput::GoodnessOfFit {
+                    result: categorical::chi_square_goodness_of_fit(obs, props.map(|_| ps), cats)?,
+                })
+            }
         }
     }
 }
@@ -838,6 +1027,84 @@ mod tests {
             panic!("wrong output kind");
         };
         assert_eq!(result.n, 4);
+    }
+
+    #[test]
+    fn proportion_spec_needs_no_worksheet() {
+        let p = sample_project();
+        let spec: AnalysisSpec = serde_json::from_str(
+            r#"{"kind":"proportion_test","test":{"type":"one","events":7,"trials":50,"p0":0.25}}"#,
+        )
+        .unwrap();
+        let AnalysisOutput::ProportionTest { result } = spec.run(&p).unwrap() else {
+            panic!("wrong output kind");
+        };
+        assert_eq!(result.method, ProportionMethod::Exact);
+        assert!((result.p_value - 0.07398900632569533).abs() < 1e-10);
+        let spec: AnalysisSpec = serde_json::from_str(
+            r#"{"kind":"proportion_test","test":{"type":"two","events1":45,"trials1":200,"events2":30,"trials2":210}}"#,
+        )
+        .unwrap();
+        let AnalysisOutput::ProportionTest { result } = spec.run(&p).unwrap() else {
+            panic!("wrong output kind");
+        };
+        assert!(result.pooled);
+        assert!(result.fisher_p_value.is_some());
+    }
+
+    #[test]
+    fn chi_square_specs() {
+        let mut p = sample_project();
+        let text = |v: &[&str]| v.iter().map(|s| Some(s.to_string())).collect();
+        let ws = &mut p.worksheets[0];
+        ws.columns.push(Column::text(
+            "m",
+            "Makine",
+            text(&["A", "B", "A", "B", "A"]),
+        ));
+        ws.columns.push(Column::text(
+            "s",
+            "Sonuç",
+            text(&["iyi", "iyi", "kötü", "kötü", "iyi"]),
+        ));
+        ws.columns.push(Column::text(
+            "k",
+            "Kusur",
+            text(&["çizik", "çapak", "ölçü", "leke", "diğer"]),
+        ));
+        // Özet tablo: x ve y sütunları; y'nin son satırı boş → 0 sayılır.
+        let spec: AnalysisSpec = serde_json::from_str(
+            r#"{"kind":"chi_square_independence","worksheet":"ws1","data":{"by":"table","columns":["x","y"],"row_labels":"k"}}"#,
+        )
+        .unwrap();
+        let AnalysisOutput::ChiSquareIndependence { result } = spec.run(&p).unwrap() else {
+            panic!("wrong output kind");
+        };
+        assert_eq!(result.column_labels, ["Sıcaklık", "Ağırlık"]);
+        assert_eq!(result.row_labels[0], "çizik");
+        assert_eq!(result.observed[4], vec![5.0, 0.0]);
+        assert_eq!(result.pearson.df, 4.0);
+        // Ham veri: Makine × Sonuç.
+        let spec: AnalysisSpec = serde_json::from_str(
+            r#"{"kind":"chi_square_independence","worksheet":"ws1","data":{"by":"raw","rows":"m","columns":"s"}}"#,
+        )
+        .unwrap();
+        let AnalysisOutput::ChiSquareIndependence { result } = spec.run(&p).unwrap() else {
+            panic!("wrong output kind");
+        };
+        assert_eq!(result.observed, vec![vec![2.0, 1.0], vec![1.0, 1.0]]);
+        assert_eq!(result.low_expected, 4);
+        // Uyum iyiliği: x sayıları, k kategorileri, eşit oranlar.
+        let spec: AnalysisSpec = serde_json::from_str(
+            r#"{"kind":"goodness_of_fit","worksheet":"ws1","observed":"x","categories":"k"}"#,
+        )
+        .unwrap();
+        let AnalysisOutput::GoodnessOfFit { result } = spec.run(&p).unwrap() else {
+            panic!("wrong output kind");
+        };
+        assert_eq!(result.categories[1], "çapak");
+        assert_eq!(result.expected, vec![3.0; 5]);
+        assert!((result.test.statistic - 10.0 / 3.0).abs() < 1e-12);
     }
 
     #[test]

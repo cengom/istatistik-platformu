@@ -4,6 +4,7 @@ import { AttributeDialog } from "./components/AttributeDialog";
 import { ParetoDialog } from "./components/ParetoDialog";
 import { FactorDialog, type FactorKind } from "./components/FactorDialog";
 import { HYPOTHESIS_TYPES, HypothesisDialog } from "./components/HypothesisDialog";
+import { CATEGORICAL_KINDS, type CategoricalKind, CategoricalDialog } from "./components/CategoricalDialog";
 import { MenuButton } from "./components/MenuButton";
 import { OutputPane, type OutputEntry } from "./components/OutputPane";
 import { QualityDialog, type QualityKind } from "./components/QualityDialog";
@@ -54,6 +55,12 @@ function specTitle(spec: AnalysisSpec): MessageKey {
       return "prob.title";
     case "gage_rr":
       return "gage.title";
+    case "proportion_test":
+      return spec.test.type === "one" ? "cat.type.proportion_one" : "cat.type.proportion_two";
+    case "chi_square_independence":
+      return "cat.type.chi_independence";
+    case "goodness_of_fit":
+      return "cat.type.goodness_of_fit";
   }
 }
 
@@ -67,6 +74,7 @@ export default function App() {
   const [quality, setQuality] = useState<QualityKind | null>(null);
   const [hypothesis, setHypothesis] = useState<HypothesisType | null>(null);
   const [factorDialog, setFactorDialog] = useState<FactorKind | null>(null);
+  const [categorical, setCategorical] = useState<CategoricalKind | null>(null);
   const [attrOpen, setAttrOpen] = useState(false);
   const [paretoOpen, setParetoOpen] = useState(false);
   const [entries, setEntries] = useState<OutputEntry[]>([]);
@@ -163,6 +171,7 @@ export default function App() {
     setQuality(null);
     setHypothesis(null);
     setFactorDialog(null);
+    setCategorical(null);
     setAttrOpen(false);
     setParetoOpen(false);
     const names = Object.fromEntries(worksheet.columns.map((c) => [c.id, c.name]));
@@ -259,10 +268,16 @@ export default function App() {
             />
             <MenuButton
               label={t("menu.basic")}
-              items={HYPOTHESIS_TYPES.map((h) => ({
-                label: `${t(`hyp.type.${h}` as MessageKey)}…`,
-                onSelect: () => setHypothesis(h),
-              }))}
+              items={[
+                ...HYPOTHESIS_TYPES.map((h) => ({
+                  label: `${t(`hyp.type.${h}` as MessageKey)}…`,
+                  onSelect: () => setHypothesis(h),
+                })),
+                ...CATEGORICAL_KINDS.map((k) => ({
+                  label: `${t(`cat.type.${k}` as MessageKey)}…`,
+                  onSelect: () => setCategorical(k),
+                })),
+              ]}
             />
             <MenuButton
               label={t("menu.quality")}
@@ -375,6 +390,15 @@ export default function App() {
         {attrOpen && <AttributeDialog worksheet={worksheet} onRun={run} onClose={() => setAttrOpen(false)} />}
         {factorDialog && (
           <FactorDialog kind={factorDialog} worksheet={worksheet} onRun={run} onClose={() => setFactorDialog(null)} />
+        )}
+        {categorical && (
+          <CategoricalDialog
+            key={categorical}
+            kind={categorical}
+            worksheet={worksheet}
+            onRun={run}
+            onClose={() => setCategorical(null)}
+          />
         )}
         {hypothesis && (
           <HypothesisDialog initial={hypothesis} worksheet={worksheet} onRun={run} onClose={() => setHypothesis(null)} />
