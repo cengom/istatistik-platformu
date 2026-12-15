@@ -312,6 +312,20 @@ export const SAMPLES: SampleDataset[] = [
       };
     },
   },
+  {
+    id: "runout",
+    title: { tr: "Mil salgısı: Weibull dağılımlı veri", en: "Shaft runout: Weibull-distributed data" },
+    note: {
+      tr: "Süreç yeterliliği: alt grup büyüklüğü 1, ÜŞS 40, Dağılım = Weibull. Salgı sıfırdan küçük olamaz ve sağa çarpıktır; normal varsayımla karşılaştırın.",
+      en: "Process capability: subgroup size 1, USL 40, Distribution = Weibull. Runout cannot be negative and is right-skewed; compare with the normal assumption.",
+    },
+    build: () => {
+      const u = mulberry32(8080);
+      // Weibull(k = 1,6, λ = 12) ters dağılım fonksiyonuyla
+      const runout = Array.from({ length: 80 }, () => Math.max(0.01, round(12 * Math.pow(-Math.log(1 - u()), 1 / 1.6), 2)));
+      return { name: "Salgı", columns: [{ name: "Salgı (µm)", values: runout }] };
+    },
+  },
 ];
 
 /** Örnek veri setini çalışma sayfasına dönüştürür. Sayılar yerel ayara göre yazılır. */

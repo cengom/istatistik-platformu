@@ -1,5 +1,5 @@
-import type { Bounds, CapabilityResult, Ppm } from "../engine/types";
-import { useI18n } from "../i18n";
+import type { Bounds, CapabilityResult, DistributionCapability, FittedDistribution, Ppm } from "../engine/types";
+import { type MessageKey, useI18n } from "../i18n";
 import { formatNumber, formatP } from "../lib/numbers";
 import type { CopyFactory } from "./ControlChartView";
 import { HistogramView } from "./HistogramView";
@@ -134,6 +134,113 @@ export function CapabilityView({ result: r, copyButton }: { result: CapabilityRe
           </table>
         </div>
       </div>
+    </>
+  );
+}
+
+/** Uydurulan dağılımın parametreleri ve uyum testi, tek satır metin. */
+export function fitSummary(fit: FittedDistribution, t: ReturnType<typeof useI18n>["t"], locale: string): string {
+  const f = (v: number) => formatNumber(v, locale, 5);
+  const p = fit.params;
+  const params =
+    p.type === "weibull"
+      ? t("cap.dist.weibullParams", { shape: f(p.shape), scale: f(p.scale) })
+      : p.type === "lognormal"
+        ? t("cap.dist.lognormalParams", { location: f(p.location), scale: f(p.scale) })
+        : t("cap.dist.normalParams", { mean: f(p.mean), sd: f(p.std_dev) });
+  const pv =
+    fit.p_bound === "at_least"
+      ? `≥ ${formatNumber(fit.p_value, locale, 2)}`
+      : fit.p_bound === "at_most"
+        ? `≤ ${formatNumber(fit.p_value, locale, 2)}`
+        : formatP(fit.p_value, locale).replace(/^(?![<>≤≥])/, "= ");
+  return `${params} · ${t("cap.dist.adTest", { a2: formatNumber(fit.ad_statistic, locale, 4), p: pv })}`;
+}
+
+export function DistributionCapabilityView({ result: r, copyButton }: { result: DistributionCapability; copyButton?: CopyFactory }) {
+  const { t, locale } = useI18n();
+  const f = (v: number | null) => formatNumber(v, locale, 4);
+  const ppm = (p: Ppm) => [p.below_lsl, p.above_usl, p.total].map((v) => formatNumber(v, locale, 5));
+  const poorFit = r.fit.p_value < 0.05;
+  return (
+    <>
+      <div className="transform-box">
+        <p>
+          <strong>{t(`cap.dist.${r.fit.distribution}` as MessageKey)}</strong> — {fitSummary(r.fit, t, locale)}
+        </p>
+        <p className="muted">{poorFit ? t("cap.dist.poorFit") : t("cap.dist.method")}</p>
+      </div>
+      {r.histogram && <HistogramView result={r.histogram} spec={r.spec} copyButton={copyButton} title={t("cap.dist.histogram")} />}
+      <table className="result">
+        <thead>
+          <tr>
+            <th>{t("dialog.lsl")}</th>
+            <th>{t("dialog.target")}</th>
+            <th>{t("dialog.usl")}</th>
+            <th>N</th>
+            <th>{t("cap.mean")}</th>
+            <th>{t("desc.stdev")}</th>
+            <th>{t("cap.dist.pLow")}</th>
+            <th>{t("cap.dist.median")}</th>
+            <th>{t("cap.dist.pHigh")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>{f(r.spec.lsl)}</td>
+            <td>{f(r.spec.target)}</td>
+            <td>{f(r.spec.usl)}</td>
+            <td>{r.n}</td>
+            <td>{formatNumber(r.mean, locale)}</td>
+            <td>{formatNumber(r.std_dev, locale)}</td>
+            <td>{formatNumber(r.lower_percentile, locale)}</td>
+            <td>{formatNumber(r.median, locale)}</td>
+            <td>{formatNumber(r.upper_percentile, locale)}</td>
+          </tr>
+        </tbody>
+      </table>
+      <div className="side-by-side">
+        <div>
+          <h4>{t("cap.overall")}</h4>
+          <table className="result">
+            <tbody>
+              <tr><th>Pp</th><td>{f(r.pp)}</td></tr>
+              <tr><th>PPL</th><td>{f(r.ppl)}</td></tr>
+              <tr><th>PPU</th><td>{f(r.ppu)}</td></tr>
+              <tr className="key"><th>Ppk</th><td>{f(r.ppk)}</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div>
+          <h4>{t("cap.ppm")}</h4>
+          <table className="result">
+            <thead>
+              <tr>
+                <th />
+                <th>{t("cap.below")}</th>
+                <th>{t("cap.above")}</th>
+                <th>{t("cap.total")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(
+                [
+                  [t("cap.observed"), r.ppm_observed],
+                  [t("cap.expOverall"), r.ppm_expected],
+                ] as [string, Ppm][]
+              ).map(([name, p]) => (
+                <tr key={name}>
+                  <th>{name}</th>
+                  {ppm(p).map((v, i) => (
+                    <td key={i}>{v}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <p className="muted hint">{t("cap.dist.formula")}</p>
     </>
   );
 }

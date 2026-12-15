@@ -15,6 +15,7 @@ pub mod anova;
 pub mod categorical;
 pub mod data;
 pub mod descriptive;
+pub mod distfit;
 pub mod distributions;
 pub mod doe;
 pub mod error;

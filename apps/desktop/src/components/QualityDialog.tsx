@@ -32,6 +32,7 @@ export function QualityDialog({ kind, worksheet, onRun, onClose }: Props) {
   const [target, setTarget] = useState("");
   const [transform, setTransform] = useState<"none" | "auto" | "fixed">("none");
   const [lambda, setLambda] = useState("0");
+  const [distribution, setDistribution] = useState<"normal" | "weibull" | "lognormal">("normal");
 
   const sizeNum = Number(size);
   const subgroup: SubgroupSpec | null =
@@ -56,6 +57,8 @@ export function QualityDialog({ kind, worksheet, onRun, onClose }: Props) {
     if (!subgroup) return;
     if (kind === "control_chart") {
       onRun({ kind, worksheet: worksheet.id, column, chart, subgroup, known: { mean: m, sigma: s } });
+    } else if (distribution !== "normal") {
+      onRun({ kind: "distribution_capability", worksheet: worksheet.id, column, spec: { lsl: l, usl: u, target: tg }, distribution });
     } else {
       onRun({
         kind,
@@ -83,7 +86,7 @@ export function QualityDialog({ kind, worksheet, onRun, onClose }: Props) {
   return (
     <div className="dialog-backdrop" role="dialog" aria-modal="true">
       <div className="dialog">
-        <h2>{kind === "control_chart" ? t("chart.title") : t("cap.title")}</h2>
+        <h2>{kind === "control_chart" ? t("chart.title") : distribution !== "normal" ? t("cap.dist.title") : t("cap.title")}</h2>
         {numeric.length === 0 ? (
           <p>{t("dialog.noNumeric")}</p>
         ) : (
@@ -154,6 +157,15 @@ export function QualityDialog({ kind, worksheet, onRun, onClose }: Props) {
             {kind === "capability" && (
               <div className="field-row">
                 <label className="field">
+                  <span>{t("cap.distribution")}</span>
+                  <select value={distribution} onChange={(e) => setDistribution(e.target.value as typeof distribution)}>
+                    <option value="normal">{t("cap.dist.normal")}</option>
+                    <option value="weibull">{t("cap.dist.weibull")}</option>
+                    <option value="lognormal">{t("cap.dist.lognormal")}</option>
+                  </select>
+                </label>
+                {distribution === "normal" && (
+                <label className="field">
                   <span>{t("cap.transform")}</span>
                   <select value={transform} onChange={(e) => setTransform(e.target.value as typeof transform)}>
                     <option value="none">{t("cap.transform.none")}</option>
@@ -161,7 +173,8 @@ export function QualityDialog({ kind, worksheet, onRun, onClose }: Props) {
                     <option value="fixed">{t("cap.transform.fixed")}</option>
                   </select>
                 </label>
-                {transform === "fixed" && (
+                )}
+                {distribution === "normal" && transform === "fixed" && (
                   <label className="field">
                     <span>λ</span>
                     <input className="small" value={lambda} onChange={(e) => setLambda(e.target.value)} />
