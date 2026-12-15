@@ -165,6 +165,7 @@ export type AnalysisSpec =
       confidence?: number;
     }
   | { kind: "two_way_anova"; worksheet: string; response: string; factor_a: string; factor_b: string; interaction?: boolean }
+  | { kind: "gage_type1"; worksheet: string; measurement: string; options: Type1Options }
   | { kind: "gage_linearity"; worksheet: string; reference: string; measurement: string; options?: { process_variation?: number | null } }
   | {
       kind: "gage_rr";
@@ -571,6 +572,7 @@ export type AnalysisOutput =
   | { kind: "nonparametric"; result: NonparametricResult }
   | { kind: "power_sample_size"; result: PowerResult }
   | { kind: "gage_linearity"; result: LinearityResult }
+  | { kind: "gage_type1"; result: Type1Result }
   | { kind: "two_way_anova"; result: TwoWayResult }
   | { kind: "attribute_agreement"; result: AttributeAgreementResult }
   | { kind: "attribute_chart"; result: AttributeChartResult }
@@ -906,4 +908,26 @@ export interface LinearityResult {
   bias: BiasRow[];
   points: [number, number][];
   band: [number, number, number, number][];
+}
+
+export interface Type1Options {
+  reference: number;
+  tolerance: number;
+  k_percent?: number;
+  spread?: number;
+  resolution?: number | null;
+}
+
+export interface Type1Result {
+  n: number;
+  mean: number;
+  std_dev: number;
+  options: Required<Type1Options>;
+  bias: number;
+  t: number;
+  p_value: number;
+  cg: number;
+  cgk: number;
+  percent_resolution: number | null;
+  values: number[];
 }
