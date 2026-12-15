@@ -1,4 +1,4 @@
-//! Grafiklerin arkasındaki hesaplar: Pareto ve normal olasılık grafiği.
+//! Grafiklerin arkasındaki hesaplar: Pareto, normal olasılık ve kutu grafiği.
 //! Arayüz yalnızca bu sonuçları çizer.
 
 use serde::{Deserialize, Serialize};
@@ -147,6 +147,58 @@ pub fn normal_probability_plot(x: &[f64]) -> StatResult<ProbabilityPlot> {
     })
 }
 
+/// Bir kutunun özeti. Çeyreklikler tanımlayıcı istatistiklerle aynı tanımı
+/// (Hyndman-Fan tür 6) kullanır. Bıyıklar [Q1 − 1,5·IQR, Q3 + 1,5·IQR]
+/// aralığındaki en uç gözlemlere uzanır; dışındakiler aykırı değerdir.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct BoxStats {
+    pub label: String,
+    pub n: usize,
+    pub mean: f64,
+    pub min: f64,
+    pub q1: f64,
+    pub median: f64,
+    pub q3: f64,
+    pub max: f64,
+    pub lower_whisker: f64,
+    pub upper_whisker: f64,
+    /// Artan sırada.
+    pub outliers: Vec<f64>,
+}
+
+pub fn box_stats(label: &str, values: &[f64]) -> StatResult<BoxStats> {
+    if values.is_empty() {
+        return Err(StatError::NotEnoughData { needed: 1, got: 0 });
+    }
+    let mut x = values.to_vec();
+    x.sort_by(f64::total_cmp);
+    let q1 = crate::descriptive::percentile_sorted(&x, 0.25)?;
+    let median = crate::descriptive::percentile_sorted(&x, 0.5)?;
+    let q3 = crate::descriptive::percentile_sorted(&x, 0.75)?;
+    let iqr = q3 - q1;
+    let (lo, hi) = (q1 - 1.5 * iqr, q3 + 1.5 * iqr);
+    let inside: Vec<f64> = x.iter().copied().filter(|v| *v >= lo && *v <= hi).collect();
+    Ok(BoxStats {
+        label: label.to_string(),
+        n: x.len(),
+        mean: sum(x.iter().copied()) / x.len() as f64,
+        min: x[0],
+        q1,
+        median,
+        q3,
+        max: x[x.len() - 1],
+        // Kutunun kendisi her zaman içeride; boş kalamaz.
+        lower_whisker: inside.first().copied().unwrap_or(q1),
+        upper_whisker: inside.last().copied().unwrap_or(q3),
+        outliers: x.iter().copied().filter(|v| *v < lo || *v > hi).collect(),
+    })
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct BoxPlot {
+    pub boxes: Vec<BoxStats>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -207,5 +259,22 @@ mod tests {
         // Simetri: z_i = −z_{n+1−i}
         assert!((r.z[0] + r.z[11]).abs() < 1e-12);
         assert!((r.test.p_value - 0.9075659714261349).abs() < 1e-9);
+    }
+
+    /// Referans: NumPy `percentile(x, [25, 50, 75], method="weibull")`
+    /// (Hyndman-Fan tür 6); bıyık ve aykırılar 1,5·IQR kuralıyla elle.
+    #[test]
+    fn box_stats_matches_numpy_type6() {
+        let x = [
+            12.1, 14.3, 13.8, 15.2, 13.1, 12.9, 14.0, 13.5, 22.4, 13.3, 14.8, 6.2, 13.9, 14.1,
+        ];
+        let b = box_stats("A", &x).unwrap();
+        assert!((b.q1 - 13.05).abs() < 1e-12);
+        assert!((b.median - 13.85).abs() < 1e-12);
+        assert!((b.q3 - 14.425).abs() < 1e-12);
+        assert_eq!((b.lower_whisker, b.upper_whisker), (12.1, 15.2));
+        assert_eq!(b.outliers, vec![6.2, 22.4]);
+        assert!((b.mean - 13.828571428571431).abs() < 1e-12);
+        assert_eq!((b.min, b.max, b.n), (6.2, 22.4, 14));
     }
 }

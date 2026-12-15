@@ -98,6 +98,7 @@ export interface SpecLimits {
 export type AnalysisSpec =
   | { kind: "descriptive"; worksheet: string; columns: string[] }
   | { kind: "correlation"; worksheet: string; columns: string[]; method?: CorrelationMethod; confidence?: number }
+  | { kind: "box_plot"; worksheet: string; columns: string[]; group?: string | null }
   | {
       kind: "regression";
       worksheet: string;
@@ -572,6 +573,7 @@ export type AnalysisOutput =
     }
   | { kind: "regression"; result: RegressionResult }
   | { kind: "correlation"; result: CorrelationResult }
+  | { kind: "box_plot"; result: { boxes: BoxStats[] } }
   | { kind: "control_chart"; result: ControlChartResult }
   | { kind: "capability"; result: CapabilityResult }
   | { kind: "distribution_capability"; result: DistributionCapability }
@@ -986,4 +988,19 @@ export interface CorrelationResult {
   confidence: number;
   pairs: CorrelationPair[];
   points: [number, number][] | null;
+}
+
+// Kaynak: crates/engine/src/graphs.rs
+export interface BoxStats {
+  label: string;
+  n: number;
+  mean: number;
+  min: number;
+  q1: number;
+  median: number;
+  q3: number;
+  max: number;
+  lower_whisker: number;
+  upper_whisker: number;
+  outliers: number[];
 }

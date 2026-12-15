@@ -24,7 +24,7 @@ use crate::distfit;
 use crate::doe::{self, FactorData, FactorialResult};
 use crate::error::{StatError, StatResult};
 use crate::gage_type1;
-use crate::graphs::{self, ParetoResult, ProbabilityPlot};
+use crate::graphs::{self, BoxPlot, ParetoResult, ProbabilityPlot};
 use crate::hypothesis::{self, Alternative, TestResult};
 use crate::linearity;
 use crate::nonparametric;
@@ -224,6 +224,13 @@ pub enum AnalysisSpec {
         target: Option<f64>,
         #[serde(default = "attributes::attribute_test_defaults")]
         tests: TestSettings,
+    },
+    /// Kutu grafiği: birkaç sütun yan yana ya da tek sütun gruplara göre.
+    BoxPlot {
+        worksheet: WorksheetId,
+        columns: Vec<ColumnId>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        group: Option<ColumnId>,
     },
     Histogram {
         worksheet: WorksheetId,
@@ -581,6 +588,9 @@ pub enum AnalysisOutput {
     AttributeCapability {
         result: Box<attribute_capability::AttributeCapabilityResult>,
     },
+    BoxPlot {
+        result: BoxPlot,
+    },
     Histogram {
         result: Histogram,
     },
@@ -779,6 +789,58 @@ impl AnalysisSpec {
                         *target,
                         tests,
                     )?),
+                })
+            }
+            AnalysisSpec::BoxPlot {
+                worksheet,
+                columns,
+                group,
+            } => {
+                let ws = project.worksheet(worksheet)?;
+                if columns.is_empty() {
+                    return Err(StatError::NotEnoughData { needed: 1, got: 0 });
+                }
+                let mut boxes = Vec::new();
+                match group {
+                    None => {
+                        for id in columns {
+                            let col = ws.column(id)?;
+                            let x: Vec<f64> = col.as_numeric()?.iter().flatten().copied().collect();
+                            boxes.push(graphs::box_stats(&col.name, &x)?);
+                        }
+                    }
+                    Some(g) => {
+                        if columns.len() != 1 {
+                            return Err(StatError::InvalidArgument {
+                                name: "grouped box plot needs exactly one column".into(),
+                            });
+                        }
+                        let x = ws.column(&columns[0])?.as_numeric()?;
+                        let labels = labels(ws, g)?;
+                        // Düzeyler ilk görüldükleri sırada (çalışma sayfasındaki sıra).
+                        let mut levels: Vec<String> = Vec::new();
+                        for l in labels.iter().flatten() {
+                            if !levels.contains(l) {
+                                levels.push(l.clone());
+                            }
+                        }
+                        for level in &levels {
+                            let v: Vec<f64> = x
+                                .iter()
+                                .zip(&labels)
+                                .filter_map(|(v, l)| match (v, l) {
+                                    (Some(v), Some(l)) if l == level => Some(*v),
+                                    _ => None,
+                                })
+                                .collect();
+                            if !v.is_empty() {
+                                boxes.push(graphs::box_stats(level, &v)?);
+                            }
+                        }
+                    }
+                }
+                Ok(AnalysisOutput::BoxPlot {
+                    result: BoxPlot { boxes },
                 })
             }
             AnalysisSpec::Histogram {
