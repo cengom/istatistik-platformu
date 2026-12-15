@@ -126,6 +126,7 @@ export type AnalysisSpec =
   | { kind: "pareto"; worksheet: string; labels: string; counts?: string; combine_after?: number; other_label?: string }
   | { kind: "probability_plot"; worksheet: string; column: string }
   | { kind: "one_way_anova"; worksheet: string; response: string; factor: string; confidence?: number }
+  | { kind: "two_way_anova"; worksheet: string; response: string; factor_a: string; factor_b: string; interaction?: boolean }
   | {
       kind: "gage_rr";
       worksheet: string;
@@ -453,6 +454,7 @@ export type AnalysisOutput =
   | { kind: "capability"; result: CapabilityResult }
   | { kind: "hypothesis_test"; result: TestResult }
   | { kind: "one_way_anova"; result: OneWayResult }
+  | { kind: "two_way_anova"; result: TwoWayResult }
   | { kind: "attribute_chart"; result: AttributeChartResult }
   | { kind: "histogram"; result: Histogram }
   | { kind: "pareto"; result: ParetoResult }
@@ -484,7 +486,16 @@ export type CommandError =
   | ({ source: "engine" } & EngineError)
   | { source: "internal"; message: string };
 
-export type Source = "factor" | "part" | "operator" | "part_operator" | "error" | "total";
+export type Source =
+  | "factor"
+  | "part"
+  | "operator"
+  | "part_operator"
+  | "factor_a"
+  | "factor_b"
+  | "interaction"
+  | "error"
+  | "total";
 
 export interface SourceRow {
   source: Source;
@@ -513,6 +524,35 @@ export interface OneWayResult {
   adj_r_squared: number;
   groups: GroupStats[];
   tukey?: PairComparison[];
+}
+
+export interface CellStats {
+  a: string;
+  b: string;
+  n: number;
+  mean: number | null;
+}
+
+export interface LevelMean {
+  level: string;
+  n: number;
+  mean: number;
+}
+
+export interface TwoWayResult {
+  n: number;
+  interaction: boolean;
+  balanced: boolean;
+  table: SourceRow[];
+  std_dev: number;
+  r_squared: number;
+  adj_r_squared: number;
+  levels_a: LevelMean[];
+  levels_b: LevelMean[];
+  cells: CellStats[];
+  fitted: number[];
+  residuals: number[];
+  diagnostics: Diagnostics | null;
 }
 
 export interface PairComparison {

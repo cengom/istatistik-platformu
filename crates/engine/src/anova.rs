@@ -1,4 +1,4 @@
-//! Varyans analizi: tek yönlü ANOVA ve çaprazlı Gage R&R (ANOVA yöntemi).
+//! Varyans analizi: tek ve iki yönlü ANOVA, çaprazlı Gage R&R (ANOVA yöntemi).
 //!
 //! Kareler toplamları ortalamalardan sapmalarla (iki geçişli) hesaplanır;
 //! `Σy² − n·ȳ²` biçimi kullanılmaz.
@@ -9,6 +9,7 @@ use crate::descriptive;
 use crate::distributions::{fisher_f, studentized_range, students_t};
 use crate::error::{StatError, StatResult};
 use crate::numeric::{NeumaierSum, sum};
+use crate::regression::{self, Diagnostics, LinearModel};
 
 /// ANOVA tablosunun bir satırı. `f` ve `p_value` yalnız test edilen
 /// kaynaklarda dolu.
@@ -29,6 +30,12 @@ pub enum Source {
     Part,
     Operator,
     PartOperator,
+    /// İki yönlü ANOVA'da birinci faktör.
+    FactorA,
+    /// İki yönlü ANOVA'da ikinci faktör.
+    FactorB,
+    /// İki yönlü ANOVA'da A×B etkileşimi.
+    Interaction,
     Error,
     Total,
 }
@@ -194,6 +201,239 @@ pub fn one_way(groups: &[(String, Vec<f64>)], confidence: f64) -> StatResult<One
         adj_r_squared: 1.0 - (1.0 - r2) * (n as f64 - 1.0) / df_e,
         groups: stats,
         tukey,
+    })
+}
+
+// ---------------------------------------------------------------- iki yönlü
+
+/// İki yönlü ANOVA'da bir hücrenin (A düzeyi × B düzeyi) özeti.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CellStats {
+    pub a: String,
+    pub b: String,
+    pub n: usize,
+    /// Hücre boşsa `None`.
+    pub mean: Option<f64>,
+}
+
+/// Bir faktör düzeyinin ham (veri) ortalaması.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LevelMean {
+    pub level: String,
+    pub n: usize,
+    pub mean: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TwoWayResult {
+    pub n: usize,
+    pub interaction: bool,
+    /// Her hücrede aynı sayıda gözlem var mı? Değilse KT'ler düzeltilmiş (tip III).
+    pub balanced: bool,
+    /// Kaynaklar: A, B, (A×B), Hata, Toplam. KT'ler düzeltilmiş KT'dir.
+    pub table: Vec<SourceRow>,
+    pub std_dev: f64,
+    pub r_squared: f64,
+    pub adj_r_squared: f64,
+    pub levels_a: Vec<LevelMean>,
+    pub levels_b: Vec<LevelMean>,
+    /// A düzeyi dış, B düzeyi iç döngü olacak biçimde tüm hücreler.
+    pub cells: Vec<CellStats>,
+    pub fitted: Vec<f64>,
+    pub residuals: Vec<f64>,
+    /// Artık tanıları (VIF bu modelde anlamsız olduğu için boş bırakılır).
+    pub diagnostics: Option<Diagnostics>,
+}
+
+/// Düzeyleri ilk görülme sırasıyla döndürür, her gözlemin düzey indeksiyle.
+fn level_index(labels: &[String]) -> (Vec<String>, Vec<usize>) {
+    let mut levels: Vec<String> = Vec::new();
+    let idx = labels
+        .iter()
+        .map(|l| match levels.iter().position(|x| x == l) {
+            Some(i) => i,
+            None => {
+                levels.push(l.clone());
+                levels.len() - 1
+            }
+        })
+        .collect();
+    (levels, idx)
+}
+
+/// Etki (toplamı sıfır) kodlaması: k düzey için k − 1 sütun; son düzey −1.
+fn effect_columns(idx: &[usize], k: usize) -> Vec<Vec<f64>> {
+    (0..k - 1)
+        .map(|j| {
+            idx.iter()
+                .map(|&i| {
+                    if i == j {
+                        1.0
+                    } else if i == k - 1 {
+                        -1.0
+                    } else {
+                        0.0
+                    }
+                })
+                .collect()
+        })
+        .collect()
+}
+
+fn residual_ss(y: &[f64], cols: &[&Vec<f64>]) -> StatResult<regression::RegressionResult> {
+    regression::fit(&LinearModel {
+        y,
+        predictors: cols.iter().map(|c| c.as_slice()).collect(),
+        intercept: true,
+    })
+}
+
+/// İki yönlü (çaprazlı, sabit etkili) ANOVA.
+///
+/// Model etki kodlamasıyla regresyon olarak kurulur; her terimin KT'si, o
+/// terim çıkarıldığında artan hata KT'sidir (düzeltilmiş, tip III KT). Dengeli
+/// veride bu sıralı KT ile aynıdır. Etkileşimli modelde her hücrede en az bir
+/// gözlem gerekir.
+pub fn two_way(
+    y: &[f64],
+    a: &[String],
+    b: &[String],
+    interaction: bool,
+) -> StatResult<TwoWayResult> {
+    let n = y.len();
+    if a.len() != n {
+        return Err(StatError::LengthMismatch {
+            expected: n,
+            got: a.len(),
+        });
+    }
+    if b.len() != n {
+        return Err(StatError::LengthMismatch {
+            expected: n,
+            got: b.len(),
+        });
+    }
+    let (la, ia) = level_index(a);
+    let (lb, ib) = level_index(b);
+    let (ka, kb) = (la.len(), lb.len());
+    if ka < 2 || kb < 2 {
+        return Err(StatError::NotEnoughData {
+            needed: 2,
+            got: ka.min(kb),
+        });
+    }
+    // Hücre sayıları ve ortalamaları
+    let mut counts = vec![0usize; ka * kb];
+    let mut sums = vec![NeumaierSum::default(); ka * kb];
+    for i in 0..n {
+        counts[ia[i] * kb + ib[i]] += 1;
+        sums[ia[i] * kb + ib[i]].add(y[i]);
+    }
+    if interaction && counts.contains(&0) {
+        return Err(StatError::InvalidArgument {
+            name: "interaction: empty cell".into(),
+        });
+    }
+    let p = 1 + (ka - 1) + (kb - 1) + if interaction { (ka - 1) * (kb - 1) } else { 0 };
+    if n <= p {
+        return Err(StatError::NotEnoughData {
+            needed: p + 1,
+            got: n,
+        });
+    }
+
+    let ca = effect_columns(&ia, ka);
+    let cb = effect_columns(&ib, kb);
+    let cab: Vec<Vec<f64>> = if interaction {
+        ca.iter()
+            .flat_map(|x| {
+                cb.iter()
+                    .map(move |z| x.iter().zip(z).map(|(u, v)| u * v).collect())
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let all: Vec<&Vec<f64>> = ca.iter().chain(&cb).chain(&cab).collect();
+    let full = residual_ss(y, &all)?;
+    let sse = full.residual.ss;
+    let df_err = full.residual.df;
+    let without = |skip: &[Vec<f64>]| -> StatResult<f64> {
+        let cols: Vec<&Vec<f64>> = all
+            .iter()
+            .copied()
+            .filter(|c| !skip.iter().any(|s| std::ptr::eq(s, *c)))
+            .collect();
+        Ok((residual_ss(y, &cols)?.residual.ss - sse).max(0.0))
+    };
+    let mse = sse / df_err;
+    let mut table = Vec::new();
+    let mut push = |source: Source, df: usize, ss: f64| -> StatResult<()> {
+        let mut r = row(source, df as f64, ss);
+        f_test(&mut r, mse, df_err)?;
+        table.push(r);
+        Ok(())
+    };
+    push(Source::FactorA, ka - 1, without(&ca)?)?;
+    push(Source::FactorB, kb - 1, without(&cb)?)?;
+    if interaction {
+        push(Source::Interaction, (ka - 1) * (kb - 1), without(&cab)?)?;
+    }
+    table.push(row(Source::Error, df_err, sse));
+    let mean = sum(y.iter().copied()) / n as f64;
+    let sst = sum(y.iter().map(|v| (v - mean).powi(2)));
+    table.push(row(Source::Total, (n - 1) as f64, sst));
+
+    let level_means = |levels: &[String], idx: &[usize]| -> Vec<LevelMean> {
+        levels
+            .iter()
+            .enumerate()
+            .map(|(j, l)| {
+                let v: Vec<f64> = idx
+                    .iter()
+                    .zip(y)
+                    .filter(|(i, _)| **i == j)
+                    .map(|(_, v)| *v)
+                    .collect();
+                LevelMean {
+                    level: l.clone(),
+                    n: v.len(),
+                    mean: sum(v.iter().copied()) / v.len() as f64,
+                }
+            })
+            .collect()
+    };
+    let cells = (0..ka)
+        .flat_map(|i| (0..kb).map(move |j| (i, j)))
+        .map(|(i, j)| {
+            let c = counts[i * kb + j];
+            CellStats {
+                a: la[i].clone(),
+                b: lb[j].clone(),
+                n: c,
+                mean: (c > 0).then(|| sums[i * kb + j].value() / c as f64),
+            }
+        })
+        .collect();
+    let balanced = counts.iter().all(|&c| c == counts[0]);
+    let diagnostics = full.diagnostics.map(|mut d| {
+        d.vif.clear();
+        d
+    });
+    Ok(TwoWayResult {
+        n,
+        interaction,
+        balanced,
+        table,
+        std_dev: mse.sqrt(),
+        r_squared: full.r_squared,
+        adj_r_squared: full.adj_r_squared,
+        levels_a: level_means(&la, &ia),
+        levels_b: level_means(&lb, &ib),
+        cells,
+        fitted: full.fitted,
+        residuals: full.residuals,
+        diagnostics,
     })
 }
 
@@ -440,6 +680,171 @@ mod tests {
 
     fn close(a: f64, b: f64, rel: f64) {
         assert!(((a - b) / b).abs() < rel, "{a} != {b}");
+    }
+
+    /// Montgomery, "Design and Analysis of Experiments", Örnek 5.1 (pil ömrü:
+    /// malzeme × sıcaklık, 3 × 3, 4 tekrar). Tablo değerleri statsmodels
+    /// 0.15 `anova_lm(ols("y ~ C(a, Sum) * C(b, Sum)"), typ=3)` ile.
+    fn battery() -> (Vec<f64>, Vec<String>, Vec<String>) {
+        let d = [
+            [
+                [130.0, 155.0, 74.0, 180.0],
+                [34.0, 40.0, 80.0, 75.0],
+                [20.0, 70.0, 82.0, 58.0],
+            ],
+            [
+                [150.0, 188.0, 159.0, 126.0],
+                [136.0, 122.0, 106.0, 115.0],
+                [25.0, 70.0, 58.0, 45.0],
+            ],
+            [
+                [138.0, 110.0, 168.0, 160.0],
+                [174.0, 120.0, 150.0, 139.0],
+                [96.0, 104.0, 82.0, 60.0],
+            ],
+        ];
+        let (mut y, mut a, mut b) = (vec![], vec![], vec![]);
+        for (m, temps) in d.iter().enumerate() {
+            for (t, vals) in ["T15", "T70", "T125"].iter().zip(temps) {
+                for v in vals {
+                    y.push(*v);
+                    a.push(format!("M{}", m + 1));
+                    b.push(t.to_string());
+                }
+            }
+        }
+        (y, a, b)
+    }
+
+    fn check_rows(r: &TwoWayResult, expected: &[(f64, f64, f64, f64)]) {
+        for (row, (df, ss, f, p)) in r.table.iter().zip(expected) {
+            assert_eq!(row.df, *df);
+            close(row.ss, *ss, 1e-10);
+            close(row.f.unwrap(), *f, 1e-10);
+            close(row.p_value.unwrap(), *p, 1e-8);
+        }
+    }
+
+    #[test]
+    fn two_way_balanced_montgomery() {
+        let (y, a, b) = battery();
+        let r = two_way(&y, &a, &b, true).unwrap();
+        assert!(r.balanced);
+        check_rows(
+            &r,
+            &[
+                (
+                    2.0,
+                    10683.722222222246,
+                    7.911372269380049,
+                    0.0019760825909075023,
+                ),
+                (
+                    2.0,
+                    39118.72222222222,
+                    28.96769194904214,
+                    1.9085958974331995e-07,
+                ),
+                (
+                    4.0,
+                    9613.777777777826,
+                    3.559535400353816,
+                    0.01861116818894112,
+                ),
+            ],
+        );
+        assert_eq!(r.table[3].source, Source::Error);
+        close(r.table[3].ss, 18230.75, 1e-10);
+        close(r.std_dev, 25.98486026444943, 1e-12);
+        close(r.r_squared, 0.7652097760125869, 1e-12);
+        close(r.adj_r_squared, 0.6956423022385385, 1e-12);
+        // Hücre ortalaması (Montgomery Tablo 5.4): M1, 15 °F → 134,75
+        assert_eq!(r.cells[0].mean, Some(134.75));
+        assert_eq!(r.levels_a[0].n, 12);
+    }
+
+    /// Dengesiz veri: Örnek 5.1'den 0, 5, 6 ve 30. gözlemler atıldı.
+    /// Düzeltilmiş (tip III) KT, statsmodels `typ=3` ve Sum kodlamasıyla.
+    #[test]
+    fn two_way_unbalanced_type3() {
+        let (y, a, b) = battery();
+        fn keep<T: Clone>(v: &[T]) -> Vec<T> {
+            v.iter()
+                .enumerate()
+                .filter(|(i, _)| ![0, 5, 6, 30].contains(i))
+                .map(|(_, x)| x.clone())
+                .collect()
+        }
+        let (y, a, b) = (keep(&y), keep(&a), keep(&b));
+        let r = two_way(&y, &a, &b, true).unwrap();
+        assert!(!r.balanced);
+        check_rows(
+            &r,
+            &[
+                (
+                    2.0,
+                    8244.429277942618,
+                    5.465762410673155,
+                    0.011426975192438961,
+                ),
+                (
+                    2.0,
+                    37550.8573194857,
+                    24.89487840892901,
+                    1.76222771399402e-06,
+                ),
+                (
+                    4.0,
+                    7501.785049019569,
+                    2.4867078939946494,
+                    0.07169791189585681,
+                ),
+            ],
+        );
+        close(r.std_dev, 27.46249088843001, 1e-12);
+
+        let r = two_way(&y, &a, &b, false).unwrap();
+        assert_eq!(r.table.len(), 4);
+        check_rows(
+            &r,
+            &[
+                (
+                    2.0,
+                    6003.406870172528,
+                    3.261655128176134,
+                    0.053855208812683374,
+                ),
+                (
+                    2.0,
+                    37371.073536839,
+                    20.303730245652226,
+                    4.154161774869849e-06,
+                ),
+            ],
+        );
+        close(r.table[2].ss, 24848.118382352943, 1e-10);
+        close(r.adj_r_squared, 0.5930746357899841, 1e-12);
+    }
+
+    #[test]
+    fn two_way_rejects_empty_cell_and_exact_fit() {
+        let y = [1.0, 2.0, 3.0, 4.0, 5.0];
+        let a: Vec<String> = ["x", "x", "y", "y", "y"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        let b2: Vec<String> = ["p", "p", "p", "p", "q"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        // (x, q) hücresi boş
+        assert!(two_way(&y, &a, &b2, true).is_err());
+        // Tekrarsız 2×2 etkileşimli: hata SD 0
+        let y4 = [1.0, 2.0, 3.0, 5.0];
+        let a4: Vec<String> = ["x", "x", "y", "y"].iter().map(|s| s.to_string()).collect();
+        let b4: Vec<String> = ["p", "q", "p", "q"].iter().map(|s| s.to_string()).collect();
+        assert!(two_way(&y4, &a4, &b4, true).is_err());
+        assert!(two_way(&y4, &a4, &b4, false).is_ok());
     }
 
     #[test]

@@ -4,7 +4,7 @@ import { useI18n } from "../i18n";
 import { parseCell } from "../lib/numbers";
 import { VariablePicker } from "./VariablePicker";
 
-export type FactorKind = "one_way_anova" | "gage_rr";
+export type FactorKind = "one_way_anova" | "two_way_anova" | "gage_rr";
 
 interface Props {
   kind: FactorKind;
@@ -21,6 +21,8 @@ export function FactorDialog({ kind, worksheet, onRun, onClose }: Props) {
   const response = picked[0] ?? "";
   const others = worksheet.columns.filter((c) => c.id !== response);
   const [factor, setFactor] = useState("");
+  const [factorB, setFactorB] = useState("");
+  const [interaction, setInteraction] = useState(true);
   const [part, setPart] = useState("");
   const [operator, setOperator] = useState("");
   const [tolerance, setTolerance] = useState("");
@@ -31,11 +33,17 @@ export function FactorDialog({ kind, worksheet, onRun, onClose }: Props) {
   const tolOk = tol === null || (typeof tol === "number" && tol > 0);
   const canRun =
     response !== "" &&
-    (kind === "one_way_anova" ? factor !== "" : part !== "" && operator !== "" && part !== operator && tolOk);
+    (kind === "one_way_anova"
+      ? factor !== ""
+      : kind === "two_way_anova"
+        ? factor !== "" && factorB !== "" && factor !== factorB
+        : part !== "" && operator !== "" && part !== operator && tolOk);
 
   const run = () => {
     if (kind === "one_way_anova") {
       onRun({ kind, worksheet: worksheet.id, response, factor });
+    } else if (kind === "two_way_anova") {
+      onRun({ kind, worksheet: worksheet.id, response, factor_a: factor, factor_b: factorB, interaction });
     } else {
       onRun({
         kind,
@@ -69,7 +77,7 @@ export function FactorDialog({ kind, worksheet, onRun, onClose }: Props) {
   return (
     <div className="dialog-backdrop" role="dialog" aria-modal="true">
       <div className="dialog">
-        <h2>{kind === "one_way_anova" ? t("anova.title") : t("gage.title")}</h2>
+        <h2>{kind === "one_way_anova" ? t("anova.title") : kind === "two_way_anova" ? t("anova2.title") : t("gage.title")}</h2>
         {numeric.length === 0 ? (
           <p>{t("dialog.noNumeric")}</p>
         ) : (
@@ -78,11 +86,22 @@ export function FactorDialog({ kind, worksheet, onRun, onClose }: Props) {
               columns={numeric}
               selected={picked}
               onChange={setPicked}
-              label={kind === "one_way_anova" ? t("dialog.response") : t("gage.measurement")}
+              label={kind === "gage_rr" ? t("gage.measurement") : t("dialog.response")}
               single
             />
             {kind === "one_way_anova" ? (
               <div className="field-row">{select(factor, setFactor, t("anova.factor"))}</div>
+            ) : kind === "two_way_anova" ? (
+              <>
+                <div className="field-row">
+                  {select(factor, setFactor, t("anova2.factorA"))}
+                  {select(factorB, setFactorB, t("anova2.factorB"))}
+                </div>
+                <label className="check">
+                  <input type="checkbox" checked={interaction} onChange={(e) => setInteraction(e.target.checked)} />
+                  {t("anova2.includeInteraction")}
+                </label>
+              </>
             ) : (
               <>
                 <div className="field-row">
@@ -109,7 +128,11 @@ export function FactorDialog({ kind, worksheet, onRun, onClose }: Props) {
               </>
             )}
             <p className="muted hint reserve">
-              {kind === "gage_rr" && part !== "" && part === operator ? t("gage.sameColumn") : " "}
+              {kind === "gage_rr" && part !== "" && part === operator
+                ? t("gage.sameColumn")
+                : kind === "two_way_anova" && factor !== "" && factor === factorB
+                  ? t("anova2.sameColumn")
+                  : " "}
             </p>
           </>
         )}

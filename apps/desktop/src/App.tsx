@@ -46,6 +46,8 @@ function specTitle(spec: AnalysisSpec): MessageKey {
       return `hyp.type.${spec.test.type}` as MessageKey;
     case "one_way_anova":
       return "anova.title";
+    case "two_way_anova":
+      return "anova2.title";
     case "attribute_chart":
       return "attr.title";
     case "histogram":
@@ -309,6 +311,7 @@ export default function App() {
                 { label: t("menu.probability"), onSelect: () => setDialog("probability_plot") },
                 { label: t("menu.regression"), onSelect: () => setDialog("regression") },
                 { label: t("menu.anova"), onSelect: () => setFactorDialog("one_way_anova") },
+                { label: t("menu.anova2"), onSelect: () => setFactorDialog("two_way_anova") },
               ]}
             />
             <MenuButton

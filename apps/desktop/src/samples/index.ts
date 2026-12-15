@@ -234,6 +234,43 @@ export const SAMPLES: SampleDataset[] = [
       return { name: "Pürüzlülük", columns: [{ name: "Ra (µm)", values: ra }] };
     },
   },
+  {
+    id: "welding",
+    title: { tr: "Punta kaynağı dayanımı: elektrot × akım", en: "Spot weld strength: electrode × current" },
+    note: {
+      tr: "İki yönlü ANOVA: Yanıt = Çekme dayanımı (kN), Faktör A = Elektrot, Faktör B = Akım, etkileşim açık. 3 × 3 hücre, her hücrede 4 tekrar. E3 elektrotta yüksek akımın etkisi ters döner (etkileşim).",
+      en: "Two-way ANOVA: Response = Tensile strength (kN), Factor A = Electrode, Factor B = Current, interaction on. 3 × 3 cells with 4 replicates. With electrode E3 the effect of high current reverses (interaction).",
+    },
+    build: () => {
+      const z = normalGenerator(4242);
+      const electrodes = ["E1", "E2", "E3"];
+      const currents = ["Düşük", "Orta", "Yüksek"];
+      // Hücre ortalamaları (kN): E3'te yüksek akım dayanımı düşürür.
+      const mu = [
+        [7.2, 7.9, 8.6],
+        [7.6, 8.3, 9.0],
+        [7.9, 8.4, 7.7],
+      ];
+      const el: string[] = [];
+      const cur: string[] = [];
+      const y: number[] = [];
+      for (let rep = 0; rep < 4; rep++)
+        for (let i = 0; i < 3; i++)
+          for (let j = 0; j < 3; j++) {
+            el.push(electrodes[i]);
+            cur.push(currents[j]);
+            y.push(round(z(mu[i][j], 0.35), 2));
+          }
+      return {
+        name: "Punta kaynağı",
+        columns: [
+          { name: "Elektrot", values: el },
+          { name: "Akım", values: cur },
+          { name: "Çekme dayanımı (kN)", values: y },
+        ],
+      };
+    },
+  },
 ];
 
 /** Örnek veri setini çalışma sayfasına dönüştürür. Sayılar yerel ayara göre yazılır. */

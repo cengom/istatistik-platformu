@@ -7,7 +7,7 @@ import { HistogramView } from "./HistogramView";
 import { ResidualPlots } from "./ResidualPlots";
 import { ParetoView, ProbabilityView } from "./GraphViews";
 import { HypothesisView, hypothesisTitle } from "./HypothesisView";
-import { GageView, OneWayView } from "./AnovaView";
+import { GageView, OneWayView, TwoWayView } from "./AnovaView";
 import { FactorialView } from "./DoeView";
 import { ContingencyView, GoodnessOfFitView, ProportionView, proportionTitle } from "./CategoricalView";
 import { type MessageKey, useI18n } from "../i18n";
@@ -37,6 +37,7 @@ function observations(r: AnalysisRecord): number | null {
     case "control_chart":
       return r.output.result.location.points.reduce((a, p) => a + p.size, 0);
     case "one_way_anova":
+    case "two_way_anova":
       return r.output.result.n;
     case "histogram":
       return r.output.result.n;
@@ -74,6 +75,7 @@ const TITLES: Record<AnalysisRecord["output"]["kind"], MessageKey> = {
   capability: "cap.title",
   hypothesis_test: "hyp.title",
   one_way_anova: "anova.title",
+  two_way_anova: "anova2.title",
   attribute_chart: "attr.title",
   histogram: "hist.title",
   gage_rr: "gage.title",
@@ -293,7 +295,7 @@ function RegressionView({
           <p className="muted">{t("reg.unusualNote")}</p>
         </>
       )}
-      {d && <ResidualPlots result={result} copyButton={copyButton} />}
+      {d && <ResidualPlots fitted={result.fitted} diagnostics={d} copyButton={copyButton} />}
     </>
   );
 }
@@ -390,6 +392,14 @@ function Entry({ e, stale, onRerun }: { e: OutputEntry; stale: boolean; onRerun:
       )}
       {r.output.kind === "one_way_anova" && r.spec.kind === "one_way_anova" && (
         <OneWayView result={r.output.result} factorName={e.names[r.spec.factor] ?? r.spec.factor} />
+      )}
+      {r.output.kind === "two_way_anova" && r.spec.kind === "two_way_anova" && (
+        <TwoWayView
+          result={r.output.result}
+          nameA={e.names[r.spec.factor_a] ?? r.spec.factor_a}
+          nameB={e.names[r.spec.factor_b] ?? r.spec.factor_b}
+          copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />}
+        />
       )}
       {r.output.kind === "gage_rr" && <GageView result={r.output.result} />}
       {r.output.kind === "hypothesis_test" && r.spec.kind === "hypothesis_test" && (
