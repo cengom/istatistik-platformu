@@ -216,17 +216,21 @@ pub struct CellStats {
     pub mean: Option<f64>,
 }
 
-/// Bir faktör düzeyinin ham (veri) ortalaması.
+/// Bir faktör düzeyinin ham (veri) ortalaması ve modelden uydurulan ortalaması.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct LevelMean {
     pub level: String,
     pub n: usize,
     pub mean: f64,
+    /// Uydurulan (en küçük kareler) ortalama: diğer faktörün düzeyleri eşit
+    /// ağırlıklı. Dengeli veride ham ortalamaya eşittir.
+    pub fitted_mean: f64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TwoWayResult {
     pub n: usize,
+    pub confidence: f64,
     pub interaction: bool,
     /// Her hücrede aynı sayıda gözlem var mı? Değilse KT'ler düzeltilmiş (tip III).
     pub balanced: bool,
@@ -239,6 +243,10 @@ pub struct TwoWayResult {
     pub levels_b: Vec<LevelMean>,
     /// A düzeyi dış, B düzeyi iç döngü olacak biçimde tüm hücreler.
     pub cells: Vec<CellStats>,
+    /// A düzeylerinin uydurulan ortalamaları için Tukey karşılaştırmaları.
+    pub tukey_a: Vec<PairComparison>,
+    /// B düzeylerinin uydurulan ortalamaları için Tukey karşılaştırmaları.
+    pub tukey_b: Vec<PairComparison>,
     pub fitted: Vec<f64>,
     pub residuals: Vec<f64>,
     /// Artık tanıları (VIF bu modelde anlamsız olduğu için boş bırakılır).
@@ -299,7 +307,13 @@ pub fn two_way(
     a: &[String],
     b: &[String],
     interaction: bool,
+    confidence: f64,
 ) -> StatResult<TwoWayResult> {
+    if !(confidence > 0.0 && confidence < 1.0) {
+        return Err(StatError::InvalidArgument {
+            name: "confidence".into(),
+        });
+    }
     let n = y.len();
     if a.len() != n {
         return Err(StatError::LengthMismatch {
@@ -384,7 +398,70 @@ pub fn two_way(
     let sst = sum(y.iter().map(|v| (v - mean).powi(2)));
     table.push(row(Source::Total, (n - 1) as f64, sst));
 
-    let level_means = |levels: &[String], idx: &[usize]| -> Vec<LevelMean> {
+    // Uydurulan düzey ortalamaları: b₀ + αᵢ; etki kodlamasında son düzey −Σα.
+    let coef: Vec<f64> = full.coefficients.iter().map(|c| c.estimate).collect();
+    let n_slopes = all.len();
+    // `offset`: faktörün ilk sütununun eğimler içindeki yeri; `k`: düzey sayısı.
+    let effect_vector = |offset: usize, k: usize, level: usize| -> Vec<f64> {
+        let mut c = vec![0.0; n_slopes];
+        for j in 0..k - 1 {
+            c[offset + j] = if level == k - 1 {
+                -1.0
+            } else if level == j {
+                1.0
+            } else {
+                0.0
+            };
+        }
+        c
+    };
+    let fitted_mean = |offset: usize, k: usize, level: usize| -> f64 {
+        coef[0]
+            + effect_vector(offset, k, level)
+                .iter()
+                .zip(&coef[1..])
+                .map(|(c, b)| c * b)
+                .sum::<f64>()
+    };
+    let cols: Vec<&[f64]> = all.iter().map(|c| c.as_slice()).collect();
+    let tukey = |offset: usize, levels: &[String]| -> StatResult<Vec<PairComparison>> {
+        let k = levels.len();
+        let mut pairs = Vec::new();
+        let mut contrasts = Vec::new();
+        for i in 0..k {
+            for j in i + 1..k {
+                let (ci, cj) = (effect_vector(offset, k, i), effect_vector(offset, k, j));
+                contrasts.push(ci.iter().zip(&cj).map(|(x, z)| x - z).collect::<Vec<f64>>());
+                pairs.push((i, j));
+            }
+        }
+        let var = regression::slope_contrast_variances(&cols, &contrasts)?;
+        let dist = studentized_range::StudentizedRange::new(k as f64, df_err)?;
+        let q_crit = dist.quantile(confidence)?;
+        Ok(pairs
+            .into_iter()
+            .zip(var)
+            .map(|((i, j), v)| {
+                let d = fitted_mean(offset, k, i) - fitted_mean(offset, k, j);
+                // Studentized range ölçeği: SH(d)/√2
+                let se = (mse * v / 2.0).sqrt();
+                let q = d.abs() / se;
+                PairComparison {
+                    a: levels[i].clone(),
+                    b: levels[j].clone(),
+                    difference: d,
+                    ci_lower: d - q_crit * se,
+                    ci_upper: d + q_crit * se,
+                    q,
+                    p_value: dist.sf(q),
+                }
+            })
+            .collect())
+    };
+    let tukey_a = tukey(0, &la)?;
+    let tukey_b = tukey(ka - 1, &lb)?;
+
+    let level_means = |levels: &[String], idx: &[usize], offset: usize| -> Vec<LevelMean> {
         levels
             .iter()
             .enumerate()
@@ -399,6 +476,7 @@ pub fn two_way(
                     level: l.clone(),
                     n: v.len(),
                     mean: sum(v.iter().copied()) / v.len() as f64,
+                    fitted_mean: fitted_mean(offset, levels.len(), j),
                 }
             })
             .collect()
@@ -422,15 +500,18 @@ pub fn two_way(
     });
     Ok(TwoWayResult {
         n,
+        confidence,
         interaction,
         balanced,
         table,
         std_dev: mse.sqrt(),
         r_squared: full.r_squared,
         adj_r_squared: full.adj_r_squared,
-        levels_a: level_means(&la, &ia),
-        levels_b: level_means(&lb, &ib),
+        levels_a: level_means(&la, &ia, 0),
+        levels_b: level_means(&lb, &ib, ka - 1),
         cells,
+        tukey_a,
+        tukey_b,
         fitted: full.fitted,
         residuals: full.residuals,
         diagnostics,
@@ -728,7 +809,7 @@ mod tests {
     #[test]
     fn two_way_balanced_montgomery() {
         let (y, a, b) = battery();
-        let r = two_way(&y, &a, &b, true).unwrap();
+        let r = two_way(&y, &a, &b, true, 0.95).unwrap();
         assert!(r.balanced);
         check_rows(
             &r,
@@ -763,6 +844,108 @@ mod tests {
         assert_eq!(r.levels_a[0].n, 12);
     }
 
+    /// Tukey karşılaştırmaları uydurulan (en küçük kareler) ortalamalar üzerinde.
+    /// Referans: statsmodels 0.15 OLS (Sum kodlaması) `t_test` ile fark ve
+    /// standart hatası; q ve p SciPy 1.18 `studentized_range` ile.
+    #[test]
+    fn two_way_tukey_on_fitted_means() {
+        let check = |t: &PairComparison, d: f64, lo: f64, hi: f64, p: f64| {
+            close(t.difference, d, 1e-11);
+            close(t.ci_lower, lo, 1e-8);
+            close(t.ci_upper, hi, 1e-8);
+            close(t.p_value, p, 1e-5);
+        };
+        let (y, a, b) = battery();
+        let r = two_way(&y, &a, &b, true, 0.95).unwrap();
+        close(r.levels_a[0].fitted_mean, 83.1666666666666, 1e-12);
+        check(
+            &r.tukey_a[0],
+            -25.166666666666792,
+            -51.46901081408275,
+            1.1356774807491625,
+            0.06275713042086595,
+        );
+        check(
+            &r.tukey_a[1],
+            -41.91666666666671,
+            -68.21901081408267,
+            -15.614322519250752,
+            0.001416166241718475,
+        );
+        check(
+            &r.tukey_a[2],
+            -16.749999999999915,
+            -43.052344147415845,
+            9.552344147416015,
+            0.2717815202099544,
+        );
+        // B sırası veride görüldüğü gibi: T15, T70, T125
+        check(
+            &r.tukey_b[0],
+            37.24999999999995,
+            10.947655852583992,
+            63.55234414741591,
+            0.004378781648629704,
+        );
+        check(
+            &r.tukey_b[1],
+            80.66666666666663,
+            54.36432251925068,
+            106.96901081408258,
+            1.0405127726098584e-07,
+        );
+
+        fn keep<T: Clone>(v: &[T]) -> Vec<T> {
+            v.iter()
+                .enumerate()
+                .filter(|(i, _)| ![0, 5, 6, 30].contains(i))
+                .map(|(_, x)| x.clone())
+                .collect()
+        }
+        let (y, a, b) = (keep(&y), keep(&a), keep(&b));
+        let r = two_way(&y, &a, &b, true, 0.95).unwrap();
+        close(r.levels_a[0].fitted_mean, 82.77777777777779, 1e-12);
+        close(r.levels_b[1].fitted_mean, 106.19444444444453, 1e-12);
+        check(
+            &r.tukey_a[0],
+            -25.555555555555515,
+            -56.59629473093496,
+            5.485183619823932,
+            0.12026429285281859,
+        );
+        check(
+            &r.tukey_a[1],
+            -41.833333333333314,
+            -73.57170431514517,
+            -10.094962351521463,
+            0.00844096419667828,
+        );
+        check(
+            &r.tukey_b[2],
+            42.02777777777793,
+            10.987038602398467,
+            73.06851695315738,
+            0.006830016271167416,
+        );
+
+        let r = two_way(&y, &a, &b, false, 0.95).unwrap();
+        close(r.levels_a[0].fitted_mean, 88.3395833333332, 1e-12);
+        check(
+            &r.tukey_a[1],
+            -34.89558823529478,
+            -68.77997684458141,
+            -1.0111996260081497,
+            0.042587215768551734,
+        );
+        check(
+            &r.tukey_b[0],
+            33.29558823529375,
+            -0.5888003739927683,
+            67.17997684458027,
+            0.05482769877086835,
+        );
+    }
+
     /// Dengesiz veri: Örnek 5.1'den 0, 5, 6 ve 30. gözlemler atıldı.
     /// Düzeltilmiş (tip III) KT, statsmodels `typ=3` ve Sum kodlamasıyla.
     #[test]
@@ -776,7 +959,7 @@ mod tests {
                 .collect()
         }
         let (y, a, b) = (keep(&y), keep(&a), keep(&b));
-        let r = two_way(&y, &a, &b, true).unwrap();
+        let r = two_way(&y, &a, &b, true, 0.95).unwrap();
         assert!(!r.balanced);
         check_rows(
             &r,
@@ -803,7 +986,7 @@ mod tests {
         );
         close(r.std_dev, 27.46249088843001, 1e-12);
 
-        let r = two_way(&y, &a, &b, false).unwrap();
+        let r = two_way(&y, &a, &b, false, 0.95).unwrap();
         assert_eq!(r.table.len(), 4);
         check_rows(
             &r,
@@ -838,13 +1021,13 @@ mod tests {
             .map(|s| s.to_string())
             .collect();
         // (x, q) hücresi boş
-        assert!(two_way(&y, &a, &b2, true).is_err());
+        assert!(two_way(&y, &a, &b2, true, 0.95).is_err());
         // Tekrarsız 2×2 etkileşimli: hata SD 0
         let y4 = [1.0, 2.0, 3.0, 5.0];
         let a4: Vec<String> = ["x", "x", "y", "y"].iter().map(|s| s.to_string()).collect();
         let b4: Vec<String> = ["p", "q", "p", "q"].iter().map(|s| s.to_string()).collect();
-        assert!(two_way(&y4, &a4, &b4, true).is_err());
-        assert!(two_way(&y4, &a4, &b4, false).is_ok());
+        assert!(two_way(&y4, &a4, &b4, true, 0.95).is_err());
+        assert!(two_way(&y4, &a4, &b4, false, 0.95).is_ok());
     }
 
     #[test]

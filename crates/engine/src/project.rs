@@ -209,6 +209,8 @@ pub enum AnalysisSpec {
         factor_b: ColumnId,
         #[serde(default = "default_true")]
         interaction: bool,
+        #[serde(default = "default_confidence")]
+        confidence: f64,
     },
     /// Öznitelik uyuşma analizi (uzun biçim: parça, değerlendirici, karar).
     AttributeAgreement {
@@ -685,6 +687,7 @@ impl AnalysisSpec {
                 factor_a,
                 factor_b,
                 interaction,
+                confidence,
             } => {
                 let ws = project.worksheet(worksheet)?;
                 let v = ws.column(response)?.as_numeric()?;
@@ -699,7 +702,7 @@ impl AnalysisSpec {
                     }
                 }
                 Ok(AnalysisOutput::TwoWayAnova {
-                    result: Box::new(anova::two_way(&y, &a, &b, *interaction)?),
+                    result: Box::new(anova::two_way(&y, &a, &b, *interaction, *confidence)?),
                 })
             }
             AnalysisSpec::AttributeAgreement {

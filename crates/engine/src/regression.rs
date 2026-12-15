@@ -358,6 +358,51 @@ fn dot2(terms: &[(f64, f64)]) -> f64 {
 }
 
 /// Doğrusal regresyon modelini uydurur.
+/// Sabitli modelde eğim katsayılarının doğrusal birleşimleri için ölçeksiz
+/// varyans `cᵀ(XcᵀXc)⁻¹c` (Xc: merkezlenmiş tahminciler). Hata varyansıyla
+/// (s²) çarpılınca `Var(cᵀb)` olur. Her `c`, tahminci sayısı uzunluğundadır.
+pub fn slope_contrast_variances(
+    predictors: &[&[f64]],
+    contrasts: &[Vec<f64>],
+) -> StatResult<Vec<f64>> {
+    let k = predictors.len();
+    let n = predictors.first().map_or(0, |x| x.len());
+    if k == 0 || n <= k {
+        return Err(StatError::NotEnoughData {
+            needed: k + 2,
+            got: n,
+        });
+    }
+    let mut work: Vec<Vec<f64>> = vec![vec![1.0; n]];
+    for x in predictors {
+        let m = descriptive::mean(x)?;
+        work.push(x.iter().map(|v| v - m).collect());
+    }
+    let rinv = Qr::new(&work)?.r_inverse();
+    contrasts
+        .iter()
+        .map(|c| {
+            if c.len() != k {
+                return Err(StatError::LengthMismatch {
+                    expected: k,
+                    got: c.len(),
+                });
+            }
+            let mut quad = NeumaierSum::new();
+            for i in 0..k {
+                // (R₂₂⁻ᵀ c)_i = Σ_j rinv[1+j][1+i] c_j
+                let mut t = NeumaierSum::new();
+                for (j, cj) in c.iter().enumerate() {
+                    t.add(rinv[1 + j][1 + i] * cj);
+                }
+                let v = t.value();
+                quad.add(v * v);
+            }
+            Ok(quad.value())
+        })
+        .collect()
+}
+
 pub fn fit(model: &LinearModel<'_>) -> StatResult<RegressionResult> {
     let n = model.y.len();
     for x in &model.predictors {
