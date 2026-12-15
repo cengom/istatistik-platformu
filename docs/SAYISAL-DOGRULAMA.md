@@ -140,6 +140,9 @@ eklenecek.
 - **Parametrik olmayan testler:** SciPy `mannwhitneyu` (varsayılan yöntem
   seçimi), `wilcoxon` (kesin; bağlı veride `method="asymptotic"`), `kruskal`;
   Hodges-Lehmann tahminleri NumPy medyanıyla.
+- **Güç ve örneklem büyüklüğü:** merkezi olmayan t cdf'i SciPy `nct.cdf` ile
+  (mutlak hata < 1e-9); güç statsmodels `TTestPower` ve `TTestIndPower`
+  `power` ile; saptanabilir fark güç denkleminin SciPy `brentq` ile kökü.
 - **Planlanan:** R ve SciPy ile rastgele üretilmiş binlerce veri setinde
   karşılaştırma; Montgomery ve AIAG el kitaplarındaki çözümlü örnekler
   (SPC, yeterlilik, MSA).
@@ -181,6 +184,7 @@ Birden çok tanımı olan istatistiklerde seçilen tanım burada kayıtlıdır.
 | Mann-Whitney | U = birinci örneklemin sıra toplamı − n₁(n₁+1)/2. Bağ yok ve min(n₁, n₂) ≤ 8 ise kesin dağılım; değilse bağ düzeltmeli varyans ve 0,5 süreklilik düzeltmeli z (SciPy varsayılanı). Konum: tüm xᵢ − yⱼ farklarının medyanı (Hodges-Lehmann) |
 | Wilcoxon işaretli sıra | Sıfır farklar atılır. W⁺ = pozitif farkların sıra toplamı. n ≤ 50 ve \|d\|'de bağ yoksa kesin dağılım; değilse bağ düzeltmeli z, süreklilik düzeltmesi yok. İki yönlü kesin p = min(1, 2·min(P(W ≤ w), P(W ≥ w))). Konum: Walsh ortalamalarının medyanı |
 | Kruskal-Wallis | H bağ düzeltmeli (1 − Σ(t³ − t)/(N³ − N) ile bölünür), ki-kare (k − 1). Grup z = (R̄ᵢ − (N+1)/2)/√((N+1)(N/nᵢ − 1)/12) |
+| Güç (t testleri) | Merkezi olmayan t (AS 243). Tek örneklem/eşleştirilmiş: sd n−1, δ = d/σ·√n; iki örneklem (eşit n, eşit varyans): sd 2n−2, δ = d/σ·√(n/2). Çift yönlü güç iki kuyruğun toplamıdır. Örneklem büyüklüğü hedef güce ulaşan en küçük tam sayı (iki örneklemde grup başına); saptanabilir fark güç denkleminin ikiye bölme ile kökü, H₁ "küçük" ise negatif |
 | Öznitelik uyuşma | Uyuşan parça: kendi içinde tüm denemeler aynı; standarda karşı tüm denemeler standarda eşit; değerlendiriciler arası tüm değerlendirici ve denemeler aynı. Yüzde için Clopper-Pearson kesin aralığı. Kappa: Fleiss (1971); SH sıfır hipotezi altında Fleiss, Nee ve Landis (1979); p tek yönlü (H₁: κ > 0). Standarda karşı kappa: her (parça, deneme) birimi için iki "değerlendirici" (karar ve standart) alınarak Fleiss kappa'sı; tümü standarda karşı aynı birimler tüm değerlendiricilerden birleştirilerek |
 | Cp, Pp güven aralığı | Ĉ·√(χ²_{α/2,ν}/ν) … Ĉ·√(χ²_{1−α/2,ν}/ν), %95. ν: genel σ için n − 1; alt grup içi σ birleştirilmiş std sapmaysa Σ(nᵢ − 1), MR̄ ile n − 1 (yaklaşık) |
 | Cpk, Ppk güven aralığı | Bissell yaklaşımı Ĉ ± z_{1−α/2}·√(1/(9n) + Ĉ²/(2ν)), ν yukarıdaki gibi (Montgomery, *Introduction to Statistical Quality Control*) |

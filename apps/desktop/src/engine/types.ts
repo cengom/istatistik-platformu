@@ -136,6 +136,7 @@ export type AnalysisSpec =
   | { kind: "one_way_anova"; worksheet: string; response: string; factor: string; confidence?: number }
   | { kind: "equal_variances"; worksheet: string; response: string; factor: string; confidence?: number }
   | { kind: "nonparametric"; worksheet: string; test: NonparametricSpec; alternative?: Alternative }
+  | { kind: "power_sample_size"; test: PowerTest; sigma: number; alpha?: number; alternative?: Alternative; solve: PowerSolve }
   | {
       kind: "attribute_agreement";
       worksheet: string;
@@ -529,6 +530,7 @@ export type AnalysisOutput =
   | { kind: "one_way_anova"; result: OneWayResult }
   | { kind: "equal_variances"; result: EqualVariancesResult }
   | { kind: "nonparametric"; result: NonparametricResult }
+  | { kind: "power_sample_size"; result: PowerResult }
   | { kind: "two_way_anova"; result: TwoWayResult }
   | { kind: "attribute_agreement"; result: AttributeAgreementResult }
   | { kind: "attribute_chart"; result: AttributeChartResult }
@@ -642,6 +644,29 @@ export interface AttributeAgreementResult {
   appraisers: AppraiserAssessment[];
   between: Assessment;
   all_vs_standard: Assessment | null;
+}
+
+export type PowerTest = "one_sample_t" | "paired_t" | "two_sample_t";
+
+export type PowerSolve =
+  | { solve_for: "power"; sample_sizes: number[]; differences: number[] }
+  | { solve_for: "sample_size"; differences: number[]; powers: number[] }
+  | { solve_for: "difference"; sample_sizes: number[]; powers: number[] };
+
+export interface PowerRow {
+  sample_size: number;
+  difference: number;
+  target_power: number | null;
+  power: number;
+}
+
+export interface PowerResult {
+  test: PowerTest;
+  alternative: Alternative;
+  alpha: number;
+  sigma: number;
+  rows: PowerRow[];
+  curves: { sample_size: number; points: [number, number][] }[];
 }
 
 export type NonparametricSpec =
