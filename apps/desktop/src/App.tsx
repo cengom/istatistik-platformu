@@ -53,6 +53,8 @@ function specTitle(spec: AnalysisSpec): MessageKey {
       return "anova.title";
     case "two_way_anova":
       return "anova2.title";
+    case "equal_variances":
+      return "eqvar.title";
     case "attribute_chart":
       return "attr.title";
     case "histogram":
@@ -322,6 +324,7 @@ export default function App() {
                 { label: t("menu.regression"), onSelect: () => setDialog("regression") },
                 { label: t("menu.anova"), onSelect: () => setFactorDialog("one_way_anova") },
                 { label: t("menu.anova2"), onSelect: () => setFactorDialog("two_way_anova") },
+                { label: t("menu.eqvar"), onSelect: () => setFactorDialog("equal_variances") },
               ]}
             />
             <MenuButton

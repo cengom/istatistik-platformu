@@ -6,7 +6,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::descriptive;
-use crate::distributions::{fisher_f, studentized_range, students_t};
+use crate::distributions::{chi_squared, fisher_f, studentized_range, students_t};
 use crate::error::{StatError, StatResult};
 use crate::numeric::{NeumaierSum, sum};
 use crate::regression::{self, Diagnostics, LinearModel};
@@ -518,6 +518,149 @@ pub fn two_way(
     })
 }
 
+// ------------------------------------------------------- eşit varyans testi
+
+/// Bir grubun standart sapması ve Bonferroni düzeltmeli güven aralığı.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SigmaInterval {
+    pub level: String,
+    pub n: usize,
+    pub std_dev: f64,
+    pub ci_lower: f64,
+    pub ci_upper: f64,
+}
+
+/// Bir test istatistiği ve p değeri.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct VarianceTest {
+    pub statistic: f64,
+    pub df1: f64,
+    /// Ki-kare testlerinde `None`.
+    pub df2: Option<f64>,
+    pub p_value: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct EqualVariancesResult {
+    pub n: usize,
+    /// Aralıkların aile güven düzeyi (her aralık 1 − α/k ile).
+    pub confidence: f64,
+    pub groups: Vec<SigmaInterval>,
+    /// Bartlett testi: normallik varsayar.
+    pub bartlett: VarianceTest,
+    /// Levene testi, medyandan sapmalarla (Brown-Forsythe): normallik varsaymaz.
+    pub levene: VarianceTest,
+}
+
+/// k grubun varyanslarının eşitliği: Bartlett ve Levene (medyan merkezli)
+/// testleri; her grubun σ'sı için Bonferroni güven aralığı. Her grupta en az
+/// iki gözlem gerekir.
+pub fn equal_variances(
+    groups: &[(String, Vec<f64>)],
+    confidence: f64,
+) -> StatResult<EqualVariancesResult> {
+    if !(confidence > 0.0 && confidence < 1.0) {
+        return Err(StatError::InvalidArgument {
+            name: "confidence".into(),
+        });
+    }
+    let groups: Vec<&(String, Vec<f64>)> = groups.iter().filter(|g| !g.1.is_empty()).collect();
+    let k = groups.len();
+    if k < 2 {
+        return Err(StatError::NotEnoughData { needed: 2, got: k });
+    }
+    if let Some(g) = groups.iter().find(|g| g.1.len() < 2) {
+        return Err(StatError::NotEnoughData {
+            needed: 2,
+            got: g.1.len(),
+        });
+    }
+    let n: usize = groups.iter().map(|g| g.1.len()).sum();
+    let (nf, kf) = (n as f64, k as f64);
+    let vars: Vec<f64> = groups
+        .iter()
+        .map(|g| descriptive::variance(&g.1))
+        .collect::<StatResult<_>>()?;
+    if vars.iter().any(|v| *v <= 0.0) {
+        return Err(StatError::InvalidArgument {
+            name: "zero variance in a group".into(),
+        });
+    }
+
+    // Bartlett
+    let dfs: Vec<f64> = groups.iter().map(|g| g.1.len() as f64 - 1.0).collect();
+    let sp2 = sum(dfs.iter().zip(&vars).map(|(d, v)| d * v)) / (nf - kf);
+    let num = (nf - kf) * sp2.ln() - sum(dfs.iter().zip(&vars).map(|(d, v)| d * v.ln()));
+    let c = 1.0 + (sum(dfs.iter().map(|d| 1.0 / d)) - 1.0 / (nf - kf)) / (3.0 * (kf - 1.0));
+    let b = num / c;
+    let bartlett = VarianceTest {
+        statistic: b,
+        df1: kf - 1.0,
+        df2: None,
+        p_value: chi_squared::sf(b, kf - 1.0)?,
+    };
+
+    // Levene (Brown-Forsythe): zᵢⱼ = |xᵢⱼ − medyanᵢ|, z'ler üzerinde tek yönlü ANOVA F'si
+    let z: Vec<Vec<f64>> = groups
+        .iter()
+        .map(|g| {
+            let mut s = g.1.clone();
+            s.sort_by(f64::total_cmp);
+            let m = s.len();
+            let med = if m % 2 == 1 {
+                s[m / 2]
+            } else {
+                0.5 * (s[m / 2 - 1] + s[m / 2])
+            };
+            g.1.iter().map(|v| (v - med).abs()).collect()
+        })
+        .collect();
+    let zbar_i: Vec<f64> = z
+        .iter()
+        .map(|zi| sum(zi.iter().copied()) / zi.len() as f64)
+        .collect();
+    let zbar = sum(z.iter().flatten().copied()) / nf;
+    let between = sum(z
+        .iter()
+        .zip(&zbar_i)
+        .map(|(zi, m)| zi.len() as f64 * (m - zbar) * (m - zbar)));
+    let within = sum(z
+        .iter()
+        .zip(&zbar_i)
+        .flat_map(|(zi, m)| zi.iter().map(move |v| (v - m) * (v - m))));
+    let w = (nf - kf) / (kf - 1.0) * between / within;
+    let levene = VarianceTest {
+        statistic: w,
+        df1: kf - 1.0,
+        df2: Some(nf - kf),
+        p_value: fisher_f::sf(w, kf - 1.0, nf - kf)?,
+    };
+
+    // Bonferroni σ aralıkları
+    let alpha = (1.0 - confidence) / kf;
+    let intervals = groups
+        .iter()
+        .zip(&vars)
+        .map(|(g, v)| {
+            let d = g.1.len() as f64 - 1.0;
+            Ok(SigmaInterval {
+                level: g.0.clone(),
+                n: g.1.len(),
+                std_dev: v.sqrt(),
+                ci_lower: (d * v / chi_squared::quantile(1.0 - alpha / 2.0, d)?).sqrt(),
+                ci_upper: (d * v / chi_squared::quantile(alpha / 2.0, d)?).sqrt(),
+            })
+        })
+        .collect::<StatResult<Vec<_>>>()?;
+    Ok(EqualVariancesResult {
+        n,
+        confidence,
+        groups: intervals,
+        bartlett,
+        levene,
+    })
+}
+
 // ---------------------------------------------------------------- Gage R&R
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -842,6 +985,48 @@ mod tests {
         // Hücre ortalaması (Montgomery Tablo 5.4): M1, 15 °F → 134,75
         assert_eq!(r.cells[0].mean, Some(134.75));
         assert_eq!(r.levels_a[0].n, 12);
+    }
+
+    /// Referans: SciPy 1.18 `bartlett`, `levene(center="median")`; σ aralıkları
+    /// `chi2.ppf` ile Bonferroni (α/k) düzeltmeli.
+    #[test]
+    fn equal_variances_matches_scipy() {
+        let g = vec![
+            (
+                "A".to_string(),
+                vec![18.2, 18.5, 18.1, 18.4, 18.3, 18.6, 18.2],
+            ),
+            ("B".to_string(), vec![18.0, 18.9, 18.4, 17.8, 18.7, 18.3]),
+            (
+                "C".to_string(),
+                vec![18.3, 18.4, 18.3, 18.5, 18.4, 18.2, 18.35, 18.45],
+            ),
+        ];
+        let r = equal_variances(&g, 0.95).unwrap();
+        close(r.bartlett.statistic, 11.34501186631242, 1e-12);
+        close(r.bartlett.p_value, 0.0034392359729338426, 1e-10);
+        close(r.levene.statistic, 5.615273775216114, 1e-12);
+        close(r.levene.p_value, 0.01273268484424906, 1e-10);
+        assert_eq!((r.levene.df1, r.levene.df2), (2.0, Some(18.0)));
+        let expected = [
+            (
+                0.17994708216848757,
+                0.10605885610919973,
+                0.48826271137737903,
+            ),
+            (0.4135214625627059, 0.2346616376101325, 1.2918987537950786),
+            (0.09543135154205253, 0.0579951996272982, 0.23372332594011344),
+        ];
+        for (gi, (s, lo, hi)) in r.groups.iter().zip(expected) {
+            close(gi.std_dev, s, 1e-13);
+            close(gi.ci_lower, lo, 1e-10);
+            close(gi.ci_upper, hi, 1e-10);
+        }
+        let bad = vec![
+            ("A".to_string(), vec![1.0, 2.0]),
+            ("B".to_string(), vec![3.0]),
+        ];
+        assert!(equal_variances(&bad, 0.95).is_err());
     }
 
     /// Tukey karşılaştırmaları uydurulan (en küçük kareler) ortalamalar üzerinde.

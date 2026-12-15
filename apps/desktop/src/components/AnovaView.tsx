@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import type {
+  EqualVariancesResult,
   GageComponent,
   GageResult,
   LevelMean,
@@ -512,6 +513,122 @@ export function TwoWayView({
       <p className="conclusion">
         {significant.length > 0 ? t("anova2.significant", { terms: significant.join(", ") }) : t("anova2.noneSignificant")}
       </p>
+    </>
+  );
+}
+
+/** Eşit varyans testi: grup σ aralıkları (Bonferroni), Bartlett ve Levene. */
+export function EqualVariancesView({
+  result: r,
+  factorName,
+  copyButton,
+}: {
+  result: EqualVariancesResult;
+  factorName: string;
+  copyButton?: CopyFactory;
+}) {
+  const { t, locale } = useI18n();
+  const ref = useRef<SVGSVGElement>(null);
+  const f = (v: number) => formatNumber(v, locale, 4);
+  const level = formatNumber(r.confidence * 100, locale, 3);
+  const k = r.groups.length;
+  const W = 620;
+  const rowH = 26;
+  const P = { l: 110, r: 30, t: 14, b: 34 };
+  const H = P.t + k * rowH + P.b;
+  const hi = Math.max(...r.groups.map((g) => g.ci_upper));
+  const x = (v: number) => P.l + (v / (hi * 1.05)) * (W - P.l - P.r);
+  const lev = r.levene.p_value;
+  return (
+    <>
+      <p className="equation">{t("eqvar.hypotheses")}</p>
+      <table className="result">
+        <thead>
+          <tr>
+            <th>{t("eqvar.test")}</th>
+            <th>{t("eqvar.statistic")}</th>
+            <th>{t("reg.df")}</th>
+            <th>{t("hyp.p")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {(
+            [
+              [t("eqvar.levene"), r.levene],
+              [t("eqvar.bartlett"), r.bartlett],
+            ] as const
+          ).map(([name, v]) => (
+            <tr key={name}>
+              <th>{name}</th>
+              <td>{f(v.statistic)}</td>
+              <td>{v.df2 === null ? v.df1 : `${v.df1}; ${v.df2}`}</td>
+              <td className={v.p_value < 0.05 ? "signal" : ""}>{formatP(v.p_value, locale)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="muted hint">{t("eqvar.note")}</p>
+      <h4>{t("eqvar.intervals", { level })}</h4>
+      <table className="result">
+        <thead>
+          <tr>
+            <th>{factorName}</th>
+            <th>N</th>
+            <th>{t("desc.stdev")}</th>
+            <th>{t("hyp.ci", { level })}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {r.groups.map((g) => (
+            <tr key={g.level}>
+              <th>{g.level}</th>
+              <td>{g.n}</td>
+              <td>{f(g.std_dev)}</td>
+              <td>
+                ({f(g.ci_lower)}; {f(g.ci_upper)})
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <figure className="chart">
+        <figcaption>
+          {t("eqvar.chart")}
+          {copyButton && copyButton(() => ref.current!)}
+        </figcaption>
+        <svg ref={ref} xmlns="http://www.w3.org/2000/svg" width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t("eqvar.chart")}>
+          <rect width={W} height={H} fill="#ffffff" />
+          <line x1={P.l} x2={W - P.r} y1={H - P.b} y2={H - P.b} stroke="#d8d4cc" />
+          {[0, 0.25, 0.5, 0.75, 1].map((q) => (
+            <text key={q} x={x(q * hi)} y={H - P.b + 14} fontSize={9.5} fill="#6b7280" fontFamily={FONT} textAnchor="middle">
+              {formatNumber(q * hi, locale, 3)}
+            </text>
+          ))}
+          {r.groups.map((g, i) => {
+            const y = P.t + i * rowH + rowH / 2;
+            return (
+              <g key={g.level}>
+                <text x={P.l - 8} y={y + 4} fontSize={10.5} fill="#1f2a44" fontFamily={FONT} textAnchor="end">
+                  {g.level}
+                </text>
+                <line x1={x(g.ci_lower)} x2={x(g.ci_upper)} y1={y} y2={y} stroke={SERIES[0]} strokeWidth={1.6} />
+                {[g.ci_lower, g.ci_upper].map((v, j) => (
+                  <line key={j} x1={x(v)} x2={x(v)} y1={y - 5} y2={y + 5} stroke={SERIES[0]} strokeWidth={1.6} />
+                ))}
+                <circle cx={x(g.std_dev)} cy={y} r={3.6} fill={SERIES[0]}>
+                  <title>
+                    {g.level}: {f(g.std_dev)}
+                  </title>
+                </circle>
+              </g>
+            );
+          })}
+          <text x={(P.l + W - P.r) / 2} y={H - 6} fontSize={10} fill="#6b7280" fontFamily={FONT} textAnchor="middle">
+            {t("eqvar.axis")}
+          </text>
+        </svg>
+      </figure>
+      <p className="conclusion">{lev < 0.05 ? t("eqvar.differ") : t("eqvar.equal")}</p>
     </>
   );
 }
