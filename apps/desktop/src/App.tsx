@@ -6,6 +6,7 @@ import { AgreementDialog } from "./components/AgreementDialog";
 import { LinearityDialog } from "./components/LinearityDialog";
 import { CorrelationDialog } from "./components/CorrelationDialog";
 import { BoxPlotDialog } from "./components/BoxPlotDialog";
+import { FittedLineDialog } from "./components/FittedLineDialog";
 import { LogisticDialog } from "./components/LogisticDialog";
 import { Type1Dialog } from "./components/Type1Dialog";
 import { PowerDialog } from "./components/PowerDialog";
@@ -46,6 +47,8 @@ function specTitle(spec: AnalysisSpec): MessageKey {
       return "desc.title";
     case "box_plot":
       return "box.title";
+    case "fitted_line":
+      return "fit.title";
     case "correlation":
       return spec.method === "spearman" ? "corr.titleSpearman" : "corr.titlePearson";
     case "regression":
@@ -122,6 +125,7 @@ export default function App() {
   const [linOpen, setLinOpen] = useState(false);
   const [corrOpen, setCorrOpen] = useState(false);
   const [boxOpen, setBoxOpen] = useState(false);
+  const [fitOpen, setFitOpen] = useState(false);
   const [logitOpen, setLogitOpen] = useState(false);
   const [type1Open, setType1Open] = useState(false);
   const [npKind, setNpKind] = useState<NonparametricKind | null>(null);
@@ -229,6 +233,7 @@ export default function App() {
     setLinOpen(false);
     setCorrOpen(false);
     setBoxOpen(false);
+    setFitOpen(false);
     setLogitOpen(false);
     setType1Open(false);
     setNpKind(null);
@@ -365,6 +370,7 @@ export default function App() {
                 { label: t("menu.distid"), onSelect: () => setDialog("distribution_identification") },
                 { label: t("menu.correlation"), onSelect: () => setCorrOpen(true) },
                 { label: t("menu.regression"), onSelect: () => setDialog("regression") },
+                { label: t("menu.fittedLine"), onSelect: () => setFitOpen(true) },
                 { label: t("menu.logistic"), onSelect: () => setLogitOpen(true) },
                 { label: t("menu.anova"), onSelect: () => setFactorDialog("one_way_anova") },
                 { label: t("menu.anova2"), onSelect: () => setFactorDialog("two_way_anova") },
@@ -511,6 +517,7 @@ export default function App() {
         {paretoOpen && <ParetoDialog worksheet={worksheet} onRun={run} onClose={() => setParetoOpen(false)} />}
         {agreeOpen && <AgreementDialog worksheet={worksheet} onRun={run} onClose={() => setAgreeOpen(false)} />}
         {linOpen && <LinearityDialog worksheet={worksheet} onRun={run} onClose={() => setLinOpen(false)} />}
+        {fitOpen && <FittedLineDialog worksheet={worksheet} onRun={run} onClose={() => setFitOpen(false)} />}
         {boxOpen && <BoxPlotDialog worksheet={worksheet} onRun={run} onClose={() => setBoxOpen(false)} />}
         {corrOpen && <CorrelationDialog worksheet={worksheet} onRun={run} onClose={() => setCorrOpen(false)} />}
         {logitOpen && <LogisticDialog worksheet={worksheet} onRun={run} onClose={() => setLogitOpen(false)} />}

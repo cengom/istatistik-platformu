@@ -185,7 +185,7 @@ impl Qr {
     }
 
     /// `Rᵀ h = g` alt üçgen sistemi.
-    fn forward_substitute_rt(&self, g: &[f64]) -> Vec<f64> {
+    pub(crate) fn forward_substitute_rt(&self, g: &[f64]) -> Vec<f64> {
         let p = self.p;
         let mut h = vec![0.0; p];
         for i in 0..p {

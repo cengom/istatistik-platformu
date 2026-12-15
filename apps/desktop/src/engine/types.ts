@@ -99,6 +99,7 @@ export type AnalysisSpec =
   | { kind: "descriptive"; worksheet: string; columns: string[] }
   | { kind: "correlation"; worksheet: string; columns: string[]; method?: CorrelationMethod; confidence?: number }
   | { kind: "box_plot"; worksheet: string; columns: string[]; group?: string | null }
+  | { kind: "fitted_line"; worksheet: string; response: string; predictor: string; order?: number; confidence?: number }
   | {
       kind: "regression";
       worksheet: string;
@@ -583,6 +584,7 @@ export type AnalysisOutput =
   | { kind: "regression"; result: RegressionResult }
   | { kind: "correlation"; result: CorrelationResult }
   | { kind: "box_plot"; result: { boxes: BoxStats[] } }
+  | { kind: "fitted_line"; result: FittedLineResult }
   | { kind: "logistic_regression"; result: LogisticResult; event: string; reference: string }
   | { kind: "control_chart"; result: ControlChartResult }
   | { kind: "capability"; result: CapabilityResult }
@@ -1013,6 +1015,32 @@ export interface BoxStats {
   lower_whisker: number;
   upper_whisker: number;
   outliers: number[];
+}
+
+// Kaynak: crates/engine/src/fitted_line.rs
+export interface BandPoint {
+  x: number;
+  fit: number;
+  ci_lower: number;
+  ci_upper: number;
+  pi_lower: number;
+  pi_upper: number;
+}
+
+export interface FittedLineResult {
+  order: number;
+  n: number;
+  confidence: number;
+  coefficients: number[];
+  s: number;
+  r_squared: number;
+  adj_r_squared: number;
+  f: number;
+  df_regression: number;
+  df_error: number;
+  p_value: number;
+  points: [number, number][];
+  band: BandPoint[];
 }
 
 // Kaynak: crates/engine/src/logistic.rs

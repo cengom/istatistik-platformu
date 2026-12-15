@@ -20,6 +20,7 @@ pub mod distfit;
 pub mod distributions;
 pub mod doe;
 pub mod error;
+pub mod fitted_line;
 pub mod gage_type1;
 pub mod graphs;
 pub mod hypothesis;
