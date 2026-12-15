@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import type { RegressionResult } from "../engine/types";
+import type { Diagnostics } from "../engine/types";
 import { useI18n } from "../i18n";
 import { formatNumber } from "../lib/numbers";
 import type { CopyFactory } from "./ControlChartView";
@@ -49,10 +49,17 @@ function scales(p: Panel, xs: number[], ys: number[]) {
  * Dörtlü artık grafiği: normal olasılık, uydurulan değere karşı, histogram,
  * gözlem sırasına karşı. Tüm panellerde standartlaştırılmış artık kullanılır.
  */
-export function ResidualPlots({ result: r, copyButton }: { result: RegressionResult; copyButton?: CopyFactory }) {
+export function ResidualPlots({
+  fitted,
+  diagnostics: d,
+  copyButton,
+}: {
+  fitted: number[];
+  diagnostics: Diagnostics | null | undefined;
+  copyButton?: CopyFactory;
+}) {
   const { t, locale } = useI18n();
   const ref = useRef<SVGSVGElement>(null);
-  const d = r.diagnostics;
   if (!d) return null;
   const W = 760;
   const H = 520;
@@ -118,10 +125,10 @@ export function ResidualPlots({ result: r, copyButton }: { result: RegressionRes
 
   // 1) Normal olasılık: x = standart artık, y = normal skor
   const s1 = scales(panels[0], sr, d.normal_scores);
-  const zl = Math.max(s1.yl, -3);
-  const zh = Math.min(s1.yh, 3);
+  const zl = Math.max(s1.yl, s1.xl, -3);
+  const zh = Math.min(s1.yh, s1.xh, 3);
   // 2) Uydurulana karşı
-  const s2 = scales(panels[1], r.fitted, sr);
+  const s2 = scales(panels[1], fitted, sr);
   // 4) Sıraya karşı
   const s4 = scales(panels[3], order, sr);
   // 3) Histogram
@@ -147,7 +154,7 @@ export function ResidualPlots({ result: r, copyButton }: { result: RegressionRes
 
         {frame(panels[1], t("reg.plot.fitted"), t("reg.fitted"), t("reg.stdResidual"), s2)}
         <line x1={panels[1].x0} x2={panels[1].x0 + pw} y1={s2.y(0)} y2={s2.y(0)} stroke="#9ca3af" strokeDasharray="3 3" />
-        {scatter(r.fitted, sr, s2)}
+        {scatter(fitted, sr, s2)}
 
         <g>
           <rect x={p3.x0} y={p3.y0} width={p3.w} height={p3.h} fill="none" stroke="#d8d4cc" />

@@ -1,19 +1,32 @@
-import type { GageComponent, GageResult, OneWayResult, Source, SourceRow } from "../engine/types";
+import { useRef } from "react";
+import type { GageComponent, GageResult, OneWayResult, Source, SourceRow, TwoWayResult } from "../engine/types";
 import { type MessageKey, useI18n } from "../i18n";
 import { formatNumber, formatP } from "../lib/numbers";
+import type { CopyFactory } from "./ControlChartView";
+import { ResidualPlots } from "./ResidualPlots";
 
 const SOURCE_LABEL: Record<Source, MessageKey> = {
   factor: "anova.source.factor",
   part: "gage.part",
   operator: "gage.operator",
   part_operator: "gage.partOperator",
+  factor_a: "anova.source.factor",
+  factor_b: "anova.source.factor",
+  interaction: "anova2.interaction",
   error: "reg.error",
   total: "reg.total",
 };
 
-export function SourceTable({ rows, factorName }: { rows: SourceRow[]; factorName?: string }) {
+export function SourceTable({ rows, factorName, names }: { rows: SourceRow[]; factorName?: string; names?: [string, string] }) {
   const { t, locale } = useI18n();
   const f = (v: number | null) => (v === null ? "" : formatNumber(v, locale));
+  const sourceLabel = (src: Source) => {
+    if (src === "factor" && factorName) return factorName;
+    if (names && src === "factor_a") return names[0];
+    if (names && src === "factor_b") return names[1];
+    if (names && src === "interaction") return `${names[0]} × ${names[1]}`;
+    return t(SOURCE_LABEL[src]);
+  };
   return (
     <table className="result">
       <thead>
@@ -29,7 +42,7 @@ export function SourceTable({ rows, factorName }: { rows: SourceRow[]; factorNam
       <tbody>
         {rows.map((r) => (
           <tr key={r.source}>
-            <th>{r.source === "factor" && factorName ? factorName : t(SOURCE_LABEL[r.source])}</th>
+            <th>{sourceLabel(r.source)}</th>
             <td>{r.df}</td>
             <td>{f(r.ss)}</td>
             <td>{r.source === "total" ? "" : f(r.ms)}</td>
@@ -211,6 +224,195 @@ export function GageView({ result: r }: { result: GageResult }) {
       </p>
       <p className="conclusion">
         {t(verdict, { pct: formatNumber(basis, locale, 3), basis: t(hasTol ? "gage.basisTol" : "gage.basisSv") })}
+      </p>
+    </>
+  );
+}
+
+const FONT = "-apple-system, Segoe UI, sans-serif";
+const SERIES = ["#1f4e8c", "#b42318", "#2f7d4a", "#a15c00", "#6b3fa0", "#0f766e", "#9d174d", "#4b5563"];
+const DASH = ["", "6 3", "2 3", "8 3 2 3"];
+
+/** Etkileşim grafiği: x ekseninde A düzeyleri, her B düzeyi için bir çizgi (hücre ortalamaları). */
+function TwoWayInteractionPlot({
+  r,
+  nameA,
+  nameB,
+  copyButton,
+}: {
+  r: TwoWayResult;
+  nameA: string;
+  nameB: string;
+  copyButton?: CopyFactory;
+}) {
+  const { t, locale } = useI18n();
+  const ref = useRef<SVGSVGElement>(null);
+  const la = r.levels_a.map((l) => l.level);
+  const lb = r.levels_b.map((l) => l.level);
+  const means = r.cells.map((c) => c.mean).filter((m): m is number => m !== null);
+  if (means.length === 0) return null;
+  const lo = Math.min(...means);
+  const hi = Math.max(...means);
+  const pad = (hi - lo) * 0.1 || 1;
+  const W = 620;
+  const legendRows = Math.ceil(lb.length / 4);
+  const H = 300 + legendRows * 16;
+  const P = { l: 70, r: 20, t: 16, b: 60 + legendRows * 16 };
+  const x = (i: number) => (la.length === 1 ? P.l + (W - P.l - P.r) / 2 : P.l + 20 + (i / (la.length - 1)) * (W - P.l - P.r - 40));
+  const y = (v: number) => P.t + ((hi + pad - v) / (hi - lo + 2 * pad)) * (H - P.t - P.b);
+  const mean = (a: string, b: string) => r.cells.find((c) => c.a === a && c.b === b)?.mean ?? null;
+  const ticks = [lo, (lo + hi) / 2, hi];
+  return (
+    <figure className="chart">
+      <figcaption>
+        {t("anova2.interactionPlot")}
+        {copyButton && copyButton(() => ref.current!)}
+      </figcaption>
+      <svg ref={ref} xmlns="http://www.w3.org/2000/svg" width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t("anova2.interactionPlot")}>
+        <rect width={W} height={H} fill="#ffffff" />
+        <rect x={P.l} y={P.t} width={W - P.l - P.r} height={H - P.t - P.b} fill="none" stroke="#d8d4cc" />
+        {ticks.map((v, i) => (
+          <text key={i} x={P.l - 5} y={y(v) + 3} fontSize={9.5} fill="#6b7280" fontFamily={FONT} textAnchor="end">
+            {formatNumber(v, locale, 4)}
+          </text>
+        ))}
+        <text
+          x={16}
+          y={(P.t + H - P.b) / 2}
+          fontSize={10}
+          fill="#6b7280"
+          fontFamily={FONT}
+          textAnchor="middle"
+          transform={`rotate(-90 16 ${(P.t + H - P.b) / 2})`}
+        >
+          {t("anova2.meanAxis")}
+        </text>
+        {la.map((a, i) => (
+          <text key={a} x={x(i)} y={H - P.b + 14} fontSize={9.5} fill="#6b7280" fontFamily={FONT} textAnchor="middle">
+            {a}
+          </text>
+        ))}
+        <text x={(P.l + W - P.r) / 2} y={H - P.b + 30} fontSize={10} fill="#6b7280" fontFamily={FONT} textAnchor="middle">
+          {nameA}
+        </text>
+        {lb.map((b, j) => {
+          const color = SERIES[j % SERIES.length];
+          const pts = la.map((a, i) => [x(i), mean(a, b)] as const).filter((p): p is readonly [number, number] => p[1] !== null);
+          return (
+            <g key={b}>
+              <polyline
+                points={pts.map(([px, v]) => `${px},${y(v)}`).join(" ")}
+                fill="none"
+                stroke={color}
+                strokeWidth={1.6}
+                strokeDasharray={DASH[j % DASH.length]}
+              />
+              {pts.map(([px, v], i) => (
+                <circle key={i} cx={px} cy={y(v)} r={3} fill={color}>
+                  <title>
+                    {b}: {formatNumber(v, locale, 5)}
+                  </title>
+                </circle>
+              ))}
+              <g transform={`translate(${P.l + (j % 4) * 130}, ${H - P.b + 46 + Math.floor(j / 4) * 16})`}>
+                <line x1={0} x2={22} y1={-3} y2={-3} stroke={color} strokeWidth={1.6} strokeDasharray={DASH[j % DASH.length]} />
+                <text x={28} y={0} fontSize={9.5} fill="#1f2a44" fontFamily={FONT}>
+                  {nameB}: {b}
+                </text>
+              </g>
+            </g>
+          );
+        })}
+      </svg>
+    </figure>
+  );
+}
+
+export function TwoWayView({
+  result: r,
+  nameA,
+  nameB,
+  copyButton,
+}: {
+  result: TwoWayResult;
+  nameA: string;
+  nameB: string;
+  copyButton?: CopyFactory;
+}) {
+  const { t, locale } = useI18n();
+  const f = (v: number | null) => formatNumber(v, locale);
+  const lb = r.levels_b;
+  const significant = r.table
+    .filter((row) => row.p_value !== null && row.p_value < 0.05)
+    .map((row) =>
+      row.source === "factor_a" ? nameA : row.source === "factor_b" ? nameB : `${nameA} × ${nameB}`,
+    );
+  const interactionRow = r.table.find((row) => row.source === "interaction");
+  return (
+    <>
+      <SourceTable rows={r.table} names={[nameA, nameB]} />
+      <p className="muted hint">{r.balanced ? t("anova2.balanced") : t("anova2.adjusted")}</p>
+      <h4>{t("reg.summary")}</h4>
+      <table className="result">
+        <thead>
+          <tr>
+            <th>S</th>
+            <th>{t("reg.r2")}</th>
+            <th>{t("reg.adjR2")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>{f(r.std_dev)}</td>
+            <td>{formatNumber(r.r_squared * 100, locale, 4)}%</td>
+            <td>{formatNumber(r.adj_r_squared * 100, locale, 4)}%</td>
+          </tr>
+        </tbody>
+      </table>
+      <h4>{t("anova2.cellMeans")}</h4>
+      <table className="result">
+        <thead>
+          <tr>
+            <th>
+              {nameA} \ {nameB}
+            </th>
+            {lb.map((b) => (
+              <th key={b.level}>{b.level}</th>
+            ))}
+            <th>{t("anova2.rowMean")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {r.levels_a.map((a) => (
+            <tr key={a.level}>
+              <th>{a.level}</th>
+              {lb.map((b) => {
+                const c = r.cells.find((x) => x.a === a.level && x.b === b.level);
+                return (
+                  <td key={b.level} title={`N = ${c?.n ?? 0}`}>
+                    {c?.mean == null ? "—" : f(c.mean)}
+                  </td>
+                );
+              })}
+              <td>{f(a.mean)}</td>
+            </tr>
+          ))}
+          <tr>
+            <th>{t("anova2.colMean")}</th>
+            {lb.map((b) => (
+              <td key={b.level}>{f(b.mean)}</td>
+            ))}
+            <td />
+          </tr>
+        </tbody>
+      </table>
+      <TwoWayInteractionPlot r={r} nameA={nameA} nameB={nameB} copyButton={copyButton} />
+      {interactionRow && interactionRow.p_value !== null && interactionRow.p_value < 0.05 && (
+        <p className="muted hint">{t("anova2.interactionNote")}</p>
+      )}
+      <ResidualPlots fitted={r.fitted} diagnostics={r.diagnostics} copyButton={copyButton} />
+      <p className="conclusion">
+        {significant.length > 0 ? t("anova2.significant", { terms: significant.join(", ") }) : t("anova2.noneSignificant")}
       </p>
     </>
   );

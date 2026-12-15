@@ -200,6 +200,15 @@ pub enum AnalysisSpec {
         #[serde(default = "default_confidence")]
         confidence: f64,
     },
+    /// İki yönlü ANOVA (çaprazlı, sabit etkili); etkileşim isteğe bağlı.
+    TwoWayAnova {
+        worksheet: WorksheetId,
+        response: ColumnId,
+        factor_a: ColumnId,
+        factor_b: ColumnId,
+        #[serde(default = "default_true")]
+        interaction: bool,
+    },
     /// Çaprazlı Gage R&R (ANOVA yöntemi).
     GageRr {
         worksheet: WorksheetId,
@@ -399,6 +408,7 @@ pub enum AnalysisOutput {
     Capability { result: Box<CapabilityResult> },
     HypothesisTest { result: TestResult },
     OneWayAnova { result: OneWayResult },
+    TwoWayAnova { result: Box<anova::TwoWayResult> },
     AttributeChart { result: AttributeChartResult },
     Histogram { result: Histogram },
     Pareto { result: ParetoResult },
@@ -620,6 +630,29 @@ impl AnalysisSpec {
                 }
                 Ok(AnalysisOutput::OneWayAnova {
                     result: anova::one_way(&groups, *confidence)?,
+                })
+            }
+            AnalysisSpec::TwoWayAnova {
+                worksheet,
+                response,
+                factor_a,
+                factor_b,
+                interaction,
+            } => {
+                let ws = project.worksheet(worksheet)?;
+                let v = ws.column(response)?.as_numeric()?;
+                let la = labels(ws, factor_a)?;
+                let lb = labels(ws, factor_b)?;
+                let (mut y, mut a, mut b) = (Vec::new(), Vec::new(), Vec::new());
+                for ((v, x), z) in v.iter().zip(la).zip(lb) {
+                    if let (Some(v), Some(x), Some(z)) = (*v, x, z) {
+                        y.push(v);
+                        a.push(x);
+                        b.push(z);
+                    }
+                }
+                Ok(AnalysisOutput::TwoWayAnova {
+                    result: Box::new(anova::two_way(&y, &a, &b, *interaction)?),
                 })
             }
             AnalysisSpec::GageRr {
@@ -995,6 +1028,14 @@ mod tests {
     use super::*;
     use crate::data::Column;
 
+    fn ws_text(p: &mut Project, id: &str, values: [&str; 5]) {
+        p.worksheets[0].columns.push(Column::text(
+            id,
+            id,
+            values.iter().map(|s| Some(s.to_string())).collect(),
+        ));
+    }
+
     fn sample_project() -> Project {
         let mut p = Project::new("Deneme", "2026-12-10T20:00:00Z");
         let mut ws = Worksheet::new("ws1", "Sayfa 1");
@@ -1082,6 +1123,24 @@ mod tests {
         };
         assert_eq!(result.groups.len(), 2);
         assert_eq!(result.groups[1].level, "b");
+
+        // İki yönlü: y'deki eksik satır atılır; etkileşimsiz model 4 gözlemle.
+        ws_text(&mut p, "h", ["p", "q", "p", "q", "p"]);
+        let spec: AnalysisSpec = serde_json::from_str(
+            r#"{"kind":"two_way_anova","worksheet":"ws1","response":"y","factor_a":"g","factor_b":"h","interaction":false}"#,
+        )
+        .unwrap();
+        let AnalysisOutput::TwoWayAnova { result } = spec.run(&p).unwrap() else {
+            panic!("wrong output kind");
+        };
+        assert_eq!(result.n, 4);
+        assert!(!result.interaction);
+        // Varsayılan etkileşimli: tekrarsız 2×2'de hata SD 0 → hata.
+        let spec: AnalysisSpec = serde_json::from_str(
+            r#"{"kind":"two_way_anova","worksheet":"ws1","response":"y","factor_a":"g","factor_b":"h"}"#,
+        )
+        .unwrap();
+        assert!(spec.run(&p).is_err());
 
         // Dengesiz Gage verisi açık bir hatayla reddedilir.
         let spec: AnalysisSpec = serde_json::from_str(
