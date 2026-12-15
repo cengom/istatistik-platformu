@@ -13,6 +13,7 @@
 pub mod agreement;
 pub mod anova;
 pub mod categorical;
+pub mod correlation;
 pub mod data;
 pub mod descriptive;
 pub mod distfit;

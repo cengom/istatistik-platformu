@@ -97,6 +97,7 @@ export interface SpecLimits {
 
 export type AnalysisSpec =
   | { kind: "descriptive"; worksheet: string; columns: string[] }
+  | { kind: "correlation"; worksheet: string; columns: string[]; method?: CorrelationMethod; confidence?: number }
   | {
       kind: "regression";
       worksheet: string;
@@ -579,6 +580,7 @@ export type AnalysisOutput =
       columns: { column: string; name: string; summary: Summary }[];
     }
   | { kind: "regression"; result: RegressionResult }
+  | { kind: "correlation"; result: CorrelationResult }
   | { kind: "logistic_regression"; result: LogisticResult; event: string; reference: string }
   | { kind: "control_chart"; result: ControlChartResult }
   | { kind: "capability"; result: CapabilityResult }
@@ -974,6 +976,26 @@ export interface TimeWeightedResult {
   sigma_given: boolean;
   standardized: boolean;
   points: TimeWeightedPoint[];
+}
+
+// Kaynak: crates/engine/src/correlation.rs
+export type CorrelationMethod = "pearson" | "spearman";
+
+export interface CorrelationPair {
+  i: number;
+  j: number;
+  n: number;
+  r: number;
+  p_value: number | null;
+  lower: number | null;
+  upper: number | null;
+}
+
+export interface CorrelationResult {
+  method: CorrelationMethod;
+  confidence: number;
+  pairs: CorrelationPair[];
+  points: [number, number][] | null;
 }
 
 // Kaynak: crates/engine/src/logistic.rs
