@@ -87,6 +87,13 @@ eklenecek.
 - **Normal dağılım:** Φ ve Φ⁻¹ değerleri 50 basamak duyarlıkla (mpmath)
   hesaplanan referanslarla karşılaştırılır; Φ⁻¹(Φ(x)) dönüşü 1e-15'ten 0,5'e
   kadar test edilir.
+- **Ki-kare, t, F dağılımları:** cdf, sağ kuyruk ve ters fonksiyonlar SciPy 1.18
+  değerleriyle karşılaştırılır (LRE ≥ 12).
+- **Hipotez testleri:** t (tek, iki, eşleştirilmiş), Z, tek/iki varyans ve
+  Anderson-Darling sonuçları SciPy 1.18 ve statsmodels 0.14 ile; regresyon p
+  değerleri statsmodels OLS ile karşılaştırılır.
+- **Yeterlilik güven aralıkları:** Montgomery'nin çözümlü örnekleri (Cp ve
+  Cpk) ve SciPy ki-kare yüzdelikleri.
 - **Planlanan:** R ve SciPy ile rastgele üretilmiş binlerce veri setinde
   karşılaştırma; Montgomery ve AIAG el kitaplarındaki çözümlü örnekler
   (SPC, yeterlilik, MSA).
@@ -111,3 +118,12 @@ Birden çok tanımı olan istatistiklerde seçilen tanım burada kayıtlıdır.
 | Yeterlilikte genel σ | Tüm verinin örneklem std sapması (payda n − 1), c4 düzeltmesi yok |
 | Cpm | (ÜŞS − AŞS) / (6·√(Σ(x − T)² / (n − 1))) |
 | Özel neden testleri | Nelson (1984) varsayılanları: 1) 1 nokta > 3σ, 2) 9 nokta aynı tarafta, 3) 6 nokta sürekli artan/azalan, 4) 14 nokta sırayla aşağı-yukarı, 5) 3'ün 2'si aynı tarafta > 2σ, 6) 5'in 4'ü aynı tarafta > 1σ, 7) 15 nokta 1σ içinde, 8) 8 nokta 1σ dışında. Pencereyi tamamlayan son nokta işaretlenir; 5 ve 6'da son nokta da bölge dışında olmalıdır. Dağılım grafiklerinde (MR, R, S) yalnızca test 1 uygulanır. Eksik nokta pencereyi böler. |
+| İki örneklem t | Varsayılan Welch (varyanslar eşit kabul edilmez), serbestlik derecesi Welch–Satterthwaite; "varyansları eşit kabul et" seçilirse birleştirilmiş varyans, SD = n₁ + n₂ − 2 |
+| Eşleştirilmiş t | Fark = 1. sütun − 2. sütun; iki sütundan birinde eksik olan satır atılır |
+| Tek varyans testi | İstatistik (n−1)s²/σ₀², ki-kare (n−1); iki yönlü p = 2·min(sol, sağ kuyruk). Tahmin ve aralık σ ölçeğinde |
+| İki varyans testi | F = s₁²/s₂², SD (n₁−1, n₂−1); iki yönlü p = 2·min(sol, sağ kuyruk). Tahmin ve aralık σ₁²/σ₂² ölçeğinde |
+| Anderson-Darling | Ortalama ve std sapma (payda n − 1) veriden tahmin edilir. p değeri düzeltilmiş A* = A²(1 + 0,75/n + 2,25/n²) üzerinden D'Agostino ve Stephens (1986) parçalı formülüyle |
+| Tek yönlü güven aralığı | Alternatif hipotezle tutarlı: "büyük" seçilince yalnız alt sınır, "küçük" seçilince yalnız üst sınır |
+| Regresyon p değerleri | Katsayılar: iki yönlü t, SD = artık SD. Genel F: sağ kuyruk F(regresyon SD, artık SD) |
+| Cp, Pp güven aralığı | Ĉ·√(χ²_{α/2,ν}/ν) … Ĉ·√(χ²_{1−α/2,ν}/ν), %95. ν: genel σ için n − 1; alt grup içi σ birleştirilmiş std sapmaysa Σ(nᵢ − 1), MR̄ ile n − 1 (yaklaşık) |
+| Cpk, Ppk güven aralığı | Bissell yaklaşımı Ĉ ± z_{1−α/2}·√(1/(9n) + Ĉ²/(2ν)), ν yukarıdaki gibi (Montgomery, *Introduction to Statistical Quality Control*) |

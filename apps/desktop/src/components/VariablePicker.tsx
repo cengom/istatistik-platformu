@@ -10,13 +10,15 @@ interface Props {
   label: string;
   /** Yalnızca bir sütun seçilebilir. */
   single?: boolean;
+  /** En çok bu kadar sütun seçilebilir (seçim sırası korunur). */
+  max?: number;
 }
 
 /**
  * İki listeli değişken seçici: solda kullanılabilir sütunlar, sağda seçilenler.
  * Çift tıklama ya da ortadaki düğmelerle sütun taşınır.
  */
-export function VariablePicker({ columns, selected, onChange, label, single }: Props) {
+export function VariablePicker({ columns, selected, onChange, label, single, max }: Props) {
   const { t } = useI18n();
   const [focusLeft, setFocusLeft] = useState<string[]>([]);
   const [focusRight, setFocusRight] = useState<string[]>([]);
@@ -25,7 +27,8 @@ export function VariablePicker({ columns, selected, onChange, label, single }: P
 
   const add = (ids: string[]) => {
     if (ids.length === 0) return;
-    onChange(single ? [ids[0]] : [...selected, ...ids.filter((id) => !selected.includes(id))]);
+    const merged = [...selected, ...ids.filter((id) => !selected.includes(id))];
+    onChange(single ? [ids[0]] : max ? merged.slice(0, max) : merged);
     setFocusLeft([]);
   };
   const remove = (ids: string[]) => {
@@ -61,7 +64,7 @@ export function VariablePicker({ columns, selected, onChange, label, single }: P
         <button onClick={() => remove(focusRight)} disabled={focusRight.length === 0} aria-label={t("picker.remove")}>
           ‹ {t("picker.remove")}
         </button>
-        {!single && (
+        {!single && !max && (
           <button onClick={() => add(available.map((c) => c.id))} disabled={available.length === 0}>
             {t("picker.addAll")} »
           </button>

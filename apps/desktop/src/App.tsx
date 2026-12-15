@@ -1,13 +1,14 @@
 import { useMemo, useRef, useState } from "react";
 import { AnalysisDialog, type DialogKind } from "./components/AnalysisDialog";
+import { HYPOTHESIS_TYPES, HypothesisDialog } from "./components/HypothesisDialog";
 import { MenuButton } from "./components/MenuButton";
 import { OutputPane, type OutputEntry } from "./components/OutputPane";
 import { QualityDialog, type QualityKind } from "./components/QualityDialog";
 import { SAMPLES, sampleSheet } from "./samples";
 import { WorksheetGrid } from "./components/WorksheetGrid";
 import { putWorksheet, runAnalysis } from "./engine/api";
-import type { AnalysisSpec, CommandError } from "./engine/types";
-import { I18nContext, type Lang, localeOf, makeTranslator, type Translate } from "./i18n";
+import type { AnalysisSpec, CommandError, HypothesisType } from "./engine/types";
+import { I18nContext, type Lang, type MessageKey, localeOf, makeTranslator, type Translate } from "./i18n";
 import { emptySheet, newColumnId, toWorksheet, type SheetState } from "./sheet";
 import "./App.css";
 
@@ -29,6 +30,7 @@ export default function App() {
   const [sheet, setSheet] = useState<SheetState>(() => emptySheet(6, 40, t("sheet.columnDefault")));
   const [dialog, setDialog] = useState<DialogKind | null>(null);
   const [quality, setQuality] = useState<QualityKind | null>(null);
+  const [hypothesis, setHypothesis] = useState<HypothesisType | null>(null);
   const [entries, setEntries] = useState<OutputEntry[]>([]);
   const [note, setNote] = useState<string | null>(null);
   const worksheet = useMemo(() => toWorksheet(sheet), [sheet]);
@@ -37,6 +39,7 @@ export default function App() {
   const run = async (spec: AnalysisSpec) => {
     setDialog(null);
     setQuality(null);
+    setHypothesis(null);
     const names = Object.fromEntries(worksheet.columns.map((c) => [c.id, c.name]));
     try {
       await putWorksheet(worksheet);
@@ -109,6 +112,13 @@ export default function App() {
               ]}
             />
             <MenuButton
+              label={t("menu.basic")}
+              items={HYPOTHESIS_TYPES.map((h) => ({
+                label: `${t(`hyp.type.${h}` as MessageKey)}…`,
+                onSelect: () => setHypothesis(h),
+              }))}
+            />
+            <MenuButton
               label={t("menu.quality")}
               items={[
                 { label: t("menu.controlChart"), onSelect: () => setQuality("control_chart") },
@@ -169,6 +179,9 @@ export default function App() {
         </main>
         {quality && (
           <QualityDialog kind={quality} worksheet={worksheet} onRun={run} onClose={() => setQuality(null)} />
+        )}
+        {hypothesis && (
+          <HypothesisDialog initial={hypothesis} worksheet={worksheet} onRun={run} onClose={() => setHypothesis(null)} />
         )}
         {dialog && (
           <AnalysisDialog kind={dialog} worksheet={worksheet} onRun={run} onClose={() => setDialog(null)} />

@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 use crate::data::{ColumnId, Worksheet, WorksheetId};
 use crate::descriptive::{self, Summary};
 use crate::error::{StatError, StatResult};
+use crate::hypothesis::{self, Alternative, TestResult};
 use crate::regression::{self, LinearModel, RegressionResult};
 use crate::spc::capability::{self, CapabilityResult, SpecLimits};
 use crate::spc::charts::{self, KnownParameters, SeriesKind, Subgrouping};
@@ -104,10 +105,65 @@ pub enum AnalysisSpec {
         #[serde(default = "default_within_method")]
         within_method: SigmaMethod,
     },
+    HypothesisTest {
+        worksheet: WorksheetId,
+        test: HypothesisSpec,
+        #[serde(default)]
+        alternative: Alternative,
+        #[serde(default = "default_confidence")]
+        confidence: f64,
+    },
 }
 
 fn default_within_method() -> SigmaMethod {
     SigmaMethod::Pooled
+}
+
+fn default_confidence() -> f64 {
+    0.95
+}
+
+/// Hangi hipotez testinin hangi sütunlara uygulanacağı. İki örneklemli
+/// testlerde her örneklem ayrı bir sütundadır; eksik değerler atılır
+/// (eşleştirilmiş testte satır bazında).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum HypothesisSpec {
+    OneSampleT {
+        column: ColumnId,
+        mu0: f64,
+    },
+    OneSampleZ {
+        column: ColumnId,
+        mu0: f64,
+        sigma: f64,
+    },
+    TwoSampleT {
+        first: ColumnId,
+        second: ColumnId,
+        #[serde(default)]
+        diff0: f64,
+        #[serde(default)]
+        equal_variances: bool,
+    },
+    PairedT {
+        first: ColumnId,
+        second: ColumnId,
+        #[serde(default)]
+        diff0: f64,
+    },
+    OneVariance {
+        column: ColumnId,
+        sigma0: f64,
+    },
+    TwoVariances {
+        first: ColumnId,
+        second: ColumnId,
+    },
+    /// Anderson-Darling normallik testi.
+    Normality {
+        column: ColumnId,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -142,7 +198,8 @@ pub enum AnalysisOutput {
     Descriptive { columns: Vec<ColumnSummary> },
     Regression { result: RegressionResult },
     ControlChart { result: ControlChartResult },
-    Capability { result: CapabilityResult },
+    Capability { result: Box<CapabilityResult> },
+    HypothesisTest { result: TestResult },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -240,8 +297,69 @@ impl AnalysisSpec {
                 let ws = project.worksheet(worksheet)?;
                 let groups = subgroups(ws, column, subgroup)?;
                 Ok(AnalysisOutput::Capability {
-                    result: capability::normal_capability(&groups, *spec, *within_method)?,
+                    result: Box::new(capability::normal_capability(
+                        &groups,
+                        *spec,
+                        *within_method,
+                    )?),
                 })
+            }
+            AnalysisSpec::HypothesisTest {
+                worksheet,
+                test,
+                alternative,
+                confidence,
+            } => {
+                let ws = project.worksheet(worksheet)?;
+                let values = |id: &ColumnId| -> StatResult<Vec<f64>> {
+                    Ok(ws
+                        .column(id)?
+                        .as_numeric()?
+                        .iter()
+                        .flatten()
+                        .copied()
+                        .collect())
+                };
+                let (alt, conf) = (*alternative, *confidence);
+                let result = match test {
+                    HypothesisSpec::OneSampleT { column, mu0 } => {
+                        hypothesis::one_sample_t(&values(column)?, *mu0, alt, conf)?
+                    }
+                    HypothesisSpec::OneSampleZ { column, mu0, sigma } => {
+                        hypothesis::one_sample_z(&values(column)?, *mu0, *sigma, alt, conf)?
+                    }
+                    HypothesisSpec::TwoSampleT {
+                        first,
+                        second,
+                        diff0,
+                        equal_variances,
+                    } => hypothesis::two_sample_t(
+                        &values(first)?,
+                        &values(second)?,
+                        *diff0,
+                        *equal_variances,
+                        alt,
+                        conf,
+                    )?,
+                    HypothesisSpec::PairedT {
+                        first,
+                        second,
+                        diff0,
+                    } => {
+                        let rows = ws.complete_rows(&[first.clone(), second.clone()])?;
+                        hypothesis::paired_t(&rows[0], &rows[1], *diff0, alt, conf)?
+                    }
+                    HypothesisSpec::OneVariance { column, sigma0 } => {
+                        hypothesis::one_variance(&values(column)?, *sigma0, alt, conf)?
+                    }
+                    HypothesisSpec::TwoVariances { first, second } => {
+                        hypothesis::two_variances(&values(first)?, &values(second)?, alt, conf)?
+                    }
+                    HypothesisSpec::Normality { column } => {
+                        hypothesis::anderson_darling(&values(column)?)?
+                    }
+                };
+                Ok(AnalysisOutput::HypothesisTest { result })
             }
         }
     }
@@ -394,6 +512,26 @@ mod tests {
             panic!("wrong output kind");
         };
         assert_eq!(result.n, 4);
+    }
+
+    #[test]
+    fn hypothesis_spec_from_json_runs() {
+        // Arayüzün gönderdiği biçim; eşleştirilmiş testte eksik satır atılır.
+        let p = sample_project();
+        let json = r#"{"kind":"hypothesis_test","worksheet":"ws1",
+            "test":{"type":"paired_t","first":"x","second":"y","diff0":0},
+            "alternative":"two_sided","confidence":0.95}"#;
+        let spec: AnalysisSpec = serde_json::from_str(json).unwrap();
+        let AnalysisOutput::HypothesisTest { result } = spec.run(&p).unwrap() else {
+            panic!("wrong output kind");
+        };
+        assert_eq!(result.samples[2].n, 4);
+
+        // Varsayılanlar: alternatif iki yönlü, güven %95.
+        let json = r#"{"kind":"hypothesis_test","worksheet":"ws1",
+            "test":{"type":"normality","column":"x"}}"#;
+        let spec: AnalysisSpec = serde_json::from_str(json).unwrap();
+        assert!(spec.run(&p).is_ok());
     }
 
     #[test]
