@@ -5,9 +5,13 @@ on:
     branches: [main]
   pull_request:
 
+# Çalışmalar birbirini iptal etmez. Eskiden aynı dala gelen her yeni gönderim
+# önceki çalışmayı iptal ediyordu; en yavaş iş olan macOS masaüstü derlemesi
+# hep yarıda kalıyor ve GitHub bunu "run failed / Cancelled" e-postası olarak
+# bildiriyordu. Her commit kendi sonucunu alsın diye grup commit'e göre kurulur.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.head.sha || github.sha }}
+  cancel-in-progress: false
 
 jobs:
   engine:
@@ -48,6 +52,8 @@ jobs:
       matrix:
         os: [macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
+    # Takılan bir derleme saatlerce çalışmasın; normalde ~3 dk sürer.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
