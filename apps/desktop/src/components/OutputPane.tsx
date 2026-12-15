@@ -16,6 +16,7 @@ import { LinearityView } from "./LinearityView";
 import { CorrelationView } from "./CorrelationView";
 import { BoxPlotView } from "./BoxPlotView";
 import { FittedLineView } from "./FittedLineView";
+import { LogisticView } from "./LogisticView";
 import { Type1View } from "./Type1View";
 import { TimeWeightedView } from "./TimeWeightedView";
 import { EqualVariancesView, GageView, OneWayView, TwoWayView } from "./AnovaView";
@@ -42,6 +43,7 @@ function observations(r: AnalysisRecord): number | null {
       return ns.length > 0 && ns.every((n) => n === ns[0]) ? ns[0] : null;
     }
     case "regression":
+    case "logistic_regression":
       return r.output.result.n;
     case "fitted_line":
       return r.output.result.n;
@@ -112,6 +114,7 @@ const TITLES: Record<AnalysisRecord["output"]["kind"], MessageKey> = {
   correlation: "corr.title",
   box_plot: "box.title",
   fitted_line: "fit.title",
+  logistic_regression: "logit.title",
   control_chart: "chart.title",
   capability: "cap.title",
   distribution_capability: "cap.dist.title",
@@ -436,6 +439,16 @@ function Entry({ e, stale, onRerun }: { e: OutputEntry; stale: boolean; onRerun:
         <CorrelationView
           result={r.output.result}
           names={r.spec.columns.map((c) => e.names[c] ?? c)}
+          copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />}
+        />
+      )}
+      {r.output.kind === "logistic_regression" && r.spec.kind === "logistic_regression" && (
+        <LogisticView
+          result={r.output.result}
+          response={e.names[r.spec.response] ?? r.spec.response}
+          terms={r.spec.predictors.map((p) => e.names[p] ?? p)}
+          event={r.output.event}
+          reference={r.output.reference}
           copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />}
         />
       )}

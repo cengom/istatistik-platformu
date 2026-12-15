@@ -25,6 +25,7 @@ pub mod gage_type1;
 pub mod graphs;
 pub mod hypothesis;
 pub mod linearity;
+pub mod logistic;
 pub mod nonparametric;
 pub mod numeric;
 pub mod power;

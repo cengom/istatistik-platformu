@@ -238,7 +238,7 @@ impl Qr {
     }
 
     /// `(XᵀX)⁻¹` matrisinin köşegeni = `R⁻¹` satır normlarının karesi.
-    fn xtx_inv_diag(&self) -> Vec<f64> {
+    pub(crate) fn xtx_inv_diag(&self) -> Vec<f64> {
         self.r_inverse()
             .iter()
             .map(|row| sum(row.iter().map(|t| t * t)))
