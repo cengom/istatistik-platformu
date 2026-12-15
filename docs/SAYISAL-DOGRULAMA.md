@@ -112,7 +112,10 @@ eklenecek.
   Örnek 6.2 (tekrarsız 2⁴, filtrasyon hızı) etkileri ve anlamlı terimler;
   Lenth PSE ve hata payı SciPy ile. Tekrarlı ve merkez noktalı 2³ tasarımda
   katsayılar, standart hatalar, p değerleri, eğrilik, R² ve R²(tahmin)
-  statsmodels OLS ile karşılaştırılır.
+  statsmodels OLS ile karşılaştırılır. Kesirli tasarım: Montgomery Örnek 8.1
+  (2^(4−1), I = ABCD) etkileri ve alias yapısı; üreteç ve çözünürlükler NIST
+  e-Handbook tablosuyla. Kodsuz denklemin tasarım noktalarında kodlu modelle
+  aynı değeri verdiği test edilir.
 - **Planlanan:** R ve SciPy ile rastgele üretilmiş binlerce veri setinde
   karşılaştırma; Montgomery ve AIAG el kitaplarındaki çözümlü örnekler
   (SPC, yeterlilik, MSA).
@@ -164,3 +167,6 @@ Birden çok tanımı olan istatistiklerde seçilen tanım burada kayıtlıdır.
 | Faktöriyel analiz: etkiler | Kodlu katsayı b = Σxy/Σx² (köşe noktaları üzerinden), etki = 2b. Tasarım köşe noktalarında dengeli (dik) olmalı; değilse hata verilir. Merkez noktası varsa modelde eğrilik terimi bulunur: sabit = köşe ortalaması, eğrilik katsayısı = merkez ortalaması − köşe ortalaması, KT_eğrilik = n_k·n_m·(ȳ_k − ȳ_m)²/(n_k + n_m) |
 | Faktöriyel analiz: hata | Hata KT'si artıklardan doğrudan. Saf hata aynı ayardaki tekrarlardan; uyum eksikliği = hata − saf hata. R²(tahmin) PRESS ile, dik tasarımda kaldıraç köşede (1 + p)/n_k, merkezde 1/n_m |
 | Faktöriyel analiz: Lenth | Hata için SD yoksa: s₀ = 1,5·medyan|c|, PSE = 1,5·medyan{|c| : |c| < 2,5·s₀}, hata payı ME = t_{1−α/2; m/3}·PSE (m etki sayısı). Lenth t = etki/PSE, p değeri t(m/3) dağılımından (Lenth, 1989) |
+| Kesirli faktöriyel | 2^(k−p) tasarımlar NIST/SEMATECH e-Handbook 5.3.3.4.7 üreteçleriyle (ör. 2^(4−1): D = ABC; 2^(7−4): D = AB, E = AC, F = BC, G = ABC), tümü artı işaretli. Tanım bağıntısı üreteç sözcüklerinin tüm çarpımları; çözünürlük en kısa sözcüğün uzunluğu |
+| Karışık (alias) terimler | Analizde terimler derece ve sözlük sırasıyla taranır; köşe noktalarında sütunu önceki bir terimin ±1 katı olan terim ayrı tahmin edilmez, o terimin alias listesine yazılır ("−" ters işaret). Sabitle karışık terimler ayrıca listelenir. Kısmen ilişkili sütun dengesiz tasarım hatasıdır |
+| Kodsuz denklem | Kodlu modelde her terim ∏(xⱼ − mⱼ)/hⱼ olarak açılır (m orta nokta, h yarı aralık); eğrilik terimi denkleme girmez; metin faktörler −1/+1 kodlu kalır |

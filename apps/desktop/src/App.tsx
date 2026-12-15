@@ -241,7 +241,7 @@ export default function App() {
       };
       setSheet({
         id: "ws1",
-        name: t("doe.createTitle"),
+        name: t("doe.sheetName"),
         rows,
         columns: [
           col(t("doe.colStdOrder"), d.std_order),
@@ -251,7 +251,15 @@ export default function App() {
           col(t("doe.colResponse"), []),
         ],
       });
-      setNote(t("doe.replaceNote"));
+      const info =
+        d.resolution !== null
+          ? `${t("doe.designInfo", {
+              res: ["", "", "", "III", "IV", "V", "VI", "VII"][d.resolution] ?? String(d.resolution),
+              gens: d.generators.join(", "),
+              rel: d.defining_relation.join(" = "),
+            })} `
+          : "";
+      setNote(info + t("doe.replaceNote"));
     } catch (e) {
       setEntries((es) => [
         { error: t("output.errorIn", { title: t("doe.createTitle"), message: describeError(e, t) }), names: {}, dataKey },

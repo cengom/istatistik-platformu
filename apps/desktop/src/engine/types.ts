@@ -135,6 +135,7 @@ export type AnalysisSpec =
 export interface FactorialDesignSpec {
   factors: { name: string; low: number; high: number }[];
   replicates: number;
+  fraction: number;
   center_points: number;
   randomize: boolean;
   seed: number;
@@ -146,6 +147,9 @@ export interface DesignTable {
   run_order: number[];
   point_type: number[];
   values: number[][];
+  generators: string[];
+  defining_relation: string[];
+  resolution: number | null;
 }
 
 export interface FactorInfo {
@@ -164,6 +168,7 @@ export interface Effect {
   se_coefficient: number | null;
   t_value: number | null;
   p_value: number | null;
+  aliases?: string[];
 }
 
 export type DoeSource =
@@ -206,6 +211,9 @@ export interface FactorialResult {
   alpha: number;
   normal_scores: number[];
   pareto_limit: number | null;
+  interactions: { a: number; b: number; means: [number, number, number, number] }[];
+  uncoded: { factors: number[]; coefficient: number }[];
+  constant_aliases?: string[];
 }
 
 export type ProportionMethod = "exact" | "normal";

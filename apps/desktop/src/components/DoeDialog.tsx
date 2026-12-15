@@ -5,6 +5,32 @@ import { parseCell } from "../lib/numbers";
 import { VariablePicker } from "./VariablePicker";
 
 const LETTERS = "ABCDEFG";
+
+/**
+ * Kullanılabilir kesirli tasarımlar ve çözünürlükleri; motordaki üreteç
+ * tablosuyla (`doe::generators`, NIST e-Handbook 5.3.3.4.7) aynı olmalı.
+ * Anahtar `k-p`.
+ */
+const FRACTIONS: Record<number, [number, string][]> = {
+  2: [],
+  3: [[1, "III"]],
+  4: [[1, "IV"]],
+  5: [
+    [1, "V"],
+    [2, "III"],
+  ],
+  6: [
+    [1, "VI"],
+    [2, "IV"],
+    [3, "III"],
+  ],
+  7: [
+    [1, "VII"],
+    [2, "IV"],
+    [3, "IV"],
+    [4, "III"],
+  ],
+};
 const DEFAULT_NAMES = ["Sıcaklık", "Süre", "Basınç", "Hız", "Konsantrasyon", "Nem", "Kuvvet"];
 
 interface FactorRow {
@@ -22,6 +48,7 @@ interface DesignProps {
 export function DesignDialog({ onCreate, onClose }: DesignProps) {
   const { t, lang } = useI18n();
   const [count, setCount] = useState(3);
+  const [fraction, setFraction] = useState(0);
   const [rows, setRows] = useState<FactorRow[]>(() =>
     DEFAULT_NAMES.map((n, i) => ({ name: lang === "tr" ? n : `Factor ${LETTERS[i]}`, low: "-1", high: "1" })),
   );
@@ -39,7 +66,7 @@ export function DesignDialog({ onCreate, onClose }: DesignProps) {
     (f) => f.name !== "" && typeof f.low === "number" && typeof f.high === "number" && f.low < f.high,
   );
   const namesUnique = new Set(parsed.map((f) => f.name)).size === parsed.length;
-  const runs = repsOk && ctrOk ? (1 << count) * (reps as number) + (ctr as number) : null;
+  const runs = repsOk && ctrOk ? (1 << (count - fraction)) * (reps as number) + (ctr as number) : null;
   const canRun = repsOk && ctrOk && factorsOk && namesUnique;
 
   const edit = (i: number, patch: Partial<FactorRow>) =>
@@ -49,6 +76,7 @@ export function DesignDialog({ onCreate, onClose }: DesignProps) {
     onCreate({
       factors: parsed.map((f) => ({ name: f.name, low: f.low as number, high: f.high as number })),
       replicates: reps as number,
+      fraction,
       center_points: ctr as number,
       randomize,
       // Her oluşturmada farklı ama kaydedilebilir bir sıra.
@@ -58,14 +86,31 @@ export function DesignDialog({ onCreate, onClose }: DesignProps) {
   return (
     <div className="dialog-backdrop" role="dialog" aria-modal="true">
       <div className="dialog">
-        <h2>{t("doe.createTitle")}</h2>
+        <h2>{t("doe.createTitleAny")}</h2>
         <div className="field-row">
           <label className="field">
             <span>{t("doe.factorCount")}</span>
-            <select value={count} onChange={(e) => setCount(Number(e.target.value))}>
+            <select
+              value={count}
+              onChange={(e) => {
+                setCount(Number(e.target.value));
+                setFraction(0);
+              }}
+            >
               {[2, 3, 4, 5, 6, 7].map((k) => (
                 <option key={k} value={k}>
-                  {k} ({t("doe.cornerRuns", { n: 1 << k })})
+                  {k}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span>{t("doe.designType")}</span>
+            <select value={fraction} onChange={(e) => setFraction(Number(e.target.value))}>
+              <option value={0}>{t("doe.fullDesign", { n: 1 << count })}</option>
+              {FRACTIONS[count].map(([p, res]) => (
+                <option key={p} value={p}>
+                  {t("doe.fractionDesign", { k: count, p, n: 1 << (count - p), res })}
                 </option>
               ))}
             </select>

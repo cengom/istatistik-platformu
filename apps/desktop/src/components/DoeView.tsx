@@ -218,6 +218,93 @@ function MainEffectsPlot({ r, copyButton }: { r: FactorialResult; copyButton?: C
   );
 }
 
+const LINE_LOW = "#2563eb";
+const LINE_HIGH = "#b45309";
+
+/** Faktör çiftlerinin etkileşim grafiği: x ekseni a faktörü, iki çizgi b'nin düzeyleri. */
+function InteractionPlot({ r, copyButton }: { r: FactorialResult; copyButton?: CopyFactory }) {
+  const { t, locale } = useI18n();
+  const ref = useRef<SVGSVGElement>(null);
+  const pairs = r.interactions;
+  if (pairs.length === 0) return null;
+  const cols = Math.min(pairs.length, 3);
+  const rowsN = Math.ceil(pairs.length / cols);
+  const cell = { w: 180, h: 150 };
+  const P = { l: 12, r: 12, t: 10, b: 10 };
+  const W = P.l + P.r + cols * cell.w;
+  const H = P.t + P.b + rowsN * cell.h;
+  const vals = pairs.flatMap((p) => p.means);
+  const lo = Math.min(...vals);
+  const hi = Math.max(...vals);
+  const pad = (hi - lo) * 0.1 || 1;
+  return (
+    <figure className="chart">
+      <figcaption>
+        {t("doe.interactionPlot")}
+        {copyButton && copyButton(() => ref.current!)}
+      </figcaption>
+      <svg ref={ref} xmlns="http://www.w3.org/2000/svg" width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t("doe.interactionPlot")}>
+        <rect width={W} height={H} fill="#ffffff" />
+        {pairs.map((p, n) => {
+          const cx = P.l + (n % cols) * cell.w;
+          const cy = P.t + Math.floor(n / cols) * cell.h;
+          const top = cy + 20;
+          const bottom = cy + cell.h - 34;
+          const y = (v: number) => top + ((hi + pad - v) / (hi - lo + 2 * pad)) * (bottom - top);
+          const x0 = cx + 26;
+          const x1 = cx + cell.w - 30;
+          const fa = r.factors[p.a];
+          const fb = r.factors[p.b];
+          const [ll, lh, hl, hh] = p.means;
+          return (
+            <g key={n}>
+              <rect x={cx + 4} y={top - 4} width={cell.w - 8} height={bottom - top + 8} fill="none" stroke="#ece9e2" />
+              <text x={cx + cell.w / 2} y={cy + 12} fontSize={10.5} fill="#1f2a44" fontFamily={FONT} textAnchor="middle">
+                {fa.letter} × {fb.letter}
+              </text>
+              <line x1={x0} y1={y(ll)} x2={x1} y2={y(hl)} stroke={LINE_LOW} strokeWidth={1.5} />
+              <line x1={x0} y1={y(lh)} x2={x1} y2={y(hh)} stroke={LINE_HIGH} strokeWidth={1.5} strokeDasharray="5 3" />
+              {[
+                [x0, ll, LINE_LOW],
+                [x1, hl, LINE_LOW],
+                [x0, lh, LINE_HIGH],
+                [x1, hh, LINE_HIGH],
+              ].map(([x, v, c], i) => (
+                <circle key={i} cx={x as number} cy={y(v as number)} r={2.6} fill={c as string}>
+                  <title>{formatNumber(v as number, locale, 5)}</title>
+                </circle>
+              ))}
+              <text x={x0} y={bottom + 16} fontSize={9.5} fill="#6b7280" fontFamily={FONT} textAnchor="middle">
+                {fa.letter}: {fa.low}
+              </text>
+              <text x={x1} y={bottom + 16} fontSize={9.5} fill="#6b7280" fontFamily={FONT} textAnchor="middle">
+                {fa.high}
+              </text>
+              <text x={cx + 10} y={bottom + 28} fontSize={9.5} fill={LINE_LOW} fontFamily={FONT}>
+                — {fb.letter} {fb.low}
+              </text>
+              <text x={cx + cell.w / 2 + 4} y={bottom + 28} fontSize={9.5} fill={LINE_HIGH} fontFamily={FONT}>
+                - - {fb.letter} {fb.high}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+    </figure>
+  );
+}
+
+/** Kodsuz denklemi metin olarak yazar: y = b0 + b1·Ad1 + b2·Ad1·Ad2 ... */
+function uncodedEquation(r: FactorialResult, response: string, locale: string): string {
+  const parts = r.uncoded.map((u, i) => {
+    const v = formatNumber(Math.abs(u.coefficient), locale);
+    const sign = u.coefficient < 0 ? "− " : i === 0 ? "" : "+ ";
+    const names = u.factors.map((j) => r.factors[j].name).join(" × ");
+    return u.factors.length === 0 ? `${sign}${v}` : `${sign}${v} · ${names}`;
+  });
+  return `${response} = ${parts.join(" ")}`;
+}
+
 export function FactorialView({ result: r, responseName, copyButton }: { result: FactorialResult; responseName: string; copyButton?: CopyFactory }) {
   const { t, locale } = useI18n();
   const f = (v: number | null | undefined) => (v === null || v === undefined ? "" : formatNumber(v, locale));
@@ -225,6 +312,7 @@ export function FactorialView({ result: r, responseName, copyButton }: { result:
   const sig = (v: number | null | undefined) => (v !== null && v !== undefined && v < r.alpha ? "signal" : "");
   const alpha = formatNumber(r.alpha, locale, 3);
   const significant = r.effects.filter((e) => e.p_value !== null && e.p_value < r.alpha).map((e) => e.term);
+  const hasAliases = r.effects.some((e) => (e.aliases?.length ?? 0) > 0);
   const indent = (s: DoeSource) => (s.type === "term" ? "indent-2" : s.type === "order" ? "indent-1" : s.type === "lack_of_fit" || s.type === "pure_error" ? "indent-1" : "");
 
   return (
@@ -268,6 +356,7 @@ export function FactorialView({ result: r, responseName, copyButton }: { result:
             <th>{t("reg.se")}</th>
             <th>{r.lenth ? t("doe.lenthT") : "t"}</th>
             <th>{t("hyp.p")}</th>
+            {hasAliases && <th>{t("doe.aliases")}</th>}
           </tr>
         </thead>
         <tbody>
@@ -279,6 +368,7 @@ export function FactorialView({ result: r, responseName, copyButton }: { result:
             <td>{f(r.se_constant)}</td>
             <td />
             <td />
+            {hasAliases && <td className="text">{(r.constant_aliases ?? []).join(", ")}</td>}
           </tr>
           {r.effects.map((e) => (
             <tr key={e.term}>
@@ -289,6 +379,7 @@ export function FactorialView({ result: r, responseName, copyButton }: { result:
               <td>{f(e.se_coefficient)}</td>
               <td>{f(e.t_value)}</td>
               <td className={sig(e.p_value)}>{p(e.p_value)}</td>
+              {hasAliases && <td className="text">{(e.aliases ?? []).join(", ")}</td>}
             </tr>
           ))}
           {r.curvature && (
@@ -300,10 +391,14 @@ export function FactorialView({ result: r, responseName, copyButton }: { result:
               <td>{f(r.curvature.se_coefficient)}</td>
               <td>{f(r.curvature.t_value)}</td>
               <td className={sig(r.curvature.p_value)}>{p(r.curvature.p_value)}</td>
+              {hasAliases && <td />}
             </tr>
           )}
         </tbody>
       </table>
+      {(r.constant_aliases?.length ?? 0) > 0 && (
+        <p className="muted">{t("doe.constantAliases", { terms: (r.constant_aliases ?? []).join(", ") })}</p>
+      )}
       {r.lenth && (
         <p className="muted">
           {t("doe.lenthNote", {
@@ -312,6 +407,9 @@ export function FactorialView({ result: r, responseName, copyButton }: { result:
           })}
         </p>
       )}
+      <h4>{t("doe.uncodedTitle")}</h4>
+      <p className="equation">{uncodedEquation(r, responseName, locale)}</p>
+      {(r.curvature || r.factors.some((x) => x.center === null)) && <p className="muted">{t("doe.uncodedNote")}</p>}
       <h4>{t("reg.summary")}</h4>
       <table className="result">
         <thead>
@@ -359,6 +457,7 @@ export function FactorialView({ result: r, responseName, copyButton }: { result:
       <EffectsPareto r={r} copyButton={copyButton} />
       <EffectsNormalPlot r={r} copyButton={copyButton} />
       <MainEffectsPlot r={r} copyButton={copyButton} />
+      <InteractionPlot r={r} copyButton={copyButton} />
       <p className="conclusion">
         {significant.length > 0
           ? t("doe.significant", { terms: significant.join(", "), alpha })
