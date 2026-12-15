@@ -79,6 +79,8 @@ function specTitle(spec: AnalysisSpec): MessageKey {
       return "lin.title";
     case "gage_type1":
       return "t1.title";
+    case "time_weighted_chart":
+      return spec.chart.type === "ewma" ? "tw.ewma" : "tw.cusum";
     case "attribute_capability":
       return spec.distribution === "binomial" ? "acap.titleBinomial" : "acap.titlePoisson";
     case "proportion_test":
@@ -374,6 +376,7 @@ export default function App() {
               items={[
                 { label: t("menu.controlChart"), onSelect: () => setQuality("control_chart") },
                 { label: t("menu.attributeChart"), onSelect: () => setAttrOpen(true) },
+                { label: t("menu.timeWeighted"), onSelect: () => setQuality("time_weighted") },
                 { label: t("menu.capability"), onSelect: () => setQuality("capability") },
                 { label: t("menu.attrCapability"), onSelect: () => setAttrCapOpen(true) },
                 { label: t("menu.gage"), onSelect: () => setFactorDialog("gage_rr") },

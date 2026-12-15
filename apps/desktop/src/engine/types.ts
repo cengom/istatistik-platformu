@@ -166,6 +166,14 @@ export type AnalysisSpec =
     }
   | { kind: "two_way_anova"; worksheet: string; response: string; factor_a: string; factor_b: string; interaction?: boolean }
   | { kind: "gage_type1"; worksheet: string; measurement: string; options: Type1Options }
+  | {
+      kind: "time_weighted_chart";
+      worksheet: string;
+      column: string;
+      subgroup: SubgroupSpec;
+      chart: TimeWeighted;
+      known?: KnownParameters;
+    }
   | { kind: "gage_linearity"; worksheet: string; reference: string; measurement: string; options?: { process_variation?: number | null } }
   | {
       kind: "gage_rr";
@@ -573,6 +581,7 @@ export type AnalysisOutput =
   | { kind: "power_sample_size"; result: PowerResult }
   | { kind: "gage_linearity"; result: LinearityResult }
   | { kind: "gage_type1"; result: Type1Result }
+  | { kind: "time_weighted_chart"; result: TimeWeightedResult }
   | { kind: "two_way_anova"; result: TwoWayResult }
   | { kind: "attribute_agreement"; result: AttributeAgreementResult }
   | { kind: "attribute_chart"; result: AttributeChartResult }
@@ -930,4 +939,29 @@ export interface Type1Result {
   cgk: number;
   percent_resolution: number | null;
   values: number[];
+}
+
+export type TimeWeighted = { type: "ewma"; lambda: number; l: number } | { type: "cusum"; k: number; h: number };
+
+export interface TimeWeightedPoint {
+  raw: number;
+  size: number;
+  value: number;
+  lower_value: number | null;
+  center: number;
+  lcl: number;
+  ucl: number;
+  signal: boolean;
+  run_upper: number;
+  run_lower: number;
+}
+
+export interface TimeWeightedResult {
+  chart: TimeWeighted;
+  mean: number;
+  sigma: number;
+  mean_given: boolean;
+  sigma_given: boolean;
+  standardized: boolean;
+  points: TimeWeightedPoint[];
 }

@@ -7,5 +7,6 @@ pub mod capability;
 pub mod charts;
 pub mod constants;
 pub mod tests;
+pub mod time_weighted;
 
 pub use charts::{ChartPoint, ChartSeries, ControlChartResult, SigmaMethod};

@@ -14,6 +14,7 @@ import { AgreementView } from "./AgreementView";
 import { AttributeCapabilityView } from "./AttributeCapabilityView";
 import { LinearityView } from "./LinearityView";
 import { Type1View } from "./Type1View";
+import { TimeWeightedView } from "./TimeWeightedView";
 import { EqualVariancesView, GageView, OneWayView, TwoWayView } from "./AnovaView";
 import { FactorialView } from "./DoeView";
 import { ContingencyView, GoodnessOfFitView, ProportionView, proportionTitle } from "./CategoricalView";
@@ -71,6 +72,8 @@ function observations(r: AnalysisRecord): number | null {
       return r.output.result.n;
     case "gage_type1":
       return r.output.result.n;
+    case "time_weighted_chart":
+      return r.output.result.points.reduce((a, p) => a + p.size, 0);
     case "gage_rr": {
       const g = r.output.result;
       return g.parts * g.operators * g.replicates;
@@ -113,6 +116,7 @@ const TITLES: Record<AnalysisRecord["output"]["kind"], MessageKey> = {
   attribute_agreement: "agree.title",
   gage_linearity: "lin.title",
   gage_type1: "t1.title",
+  time_weighted_chart: "tw.title",
   probability_plot: "prob.title",
   proportion_test: "cat.type.proportion_one",
   chi_square_independence: "cat.type.chi_independence",
@@ -124,6 +128,7 @@ function titleOf(r: AnalysisRecord): MessageKey {
   if (r.spec.kind === "hypothesis_test") return hypothesisTitle(r.spec);
   if (r.spec.kind === "proportion_test") return proportionTitle(r.spec);
   if (r.spec.kind === "nonparametric") return nonparametricTitle(r.spec);
+  if (r.spec.kind === "time_weighted_chart") return r.spec.chart.type === "ewma" ? "tw.ewma" : "tw.cusum";
   if (r.spec.kind === "attribute_capability")
     return r.spec.distribution === "binomial" ? "acap.titleBinomial" : "acap.titlePoisson";
   if (r.output.kind === "capability" && r.output.result.transform) return "cap.titleBoxCox";
@@ -470,6 +475,12 @@ function Entry({ e, stale, onRerun }: { e: OutputEntry; stale: boolean; onRerun:
         />
       )}
       {r.output.kind === "gage_rr" && <GageView result={r.output.result} />}
+      {r.output.kind === "time_weighted_chart" && (
+        <TimeWeightedView
+          result={r.output.result}
+          copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />}
+        />
+      )}
       {r.output.kind === "gage_type1" && (
         <Type1View
           result={r.output.result}
