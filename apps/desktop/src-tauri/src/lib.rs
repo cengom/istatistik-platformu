@@ -9,6 +9,7 @@ use std::sync::Mutex;
 use serde::Serialize;
 use stat_engine::StatError;
 use stat_engine::data::Worksheet;
+use stat_engine::doe::{self, DesignTable, FactorialDesignSpec};
 use stat_engine::project::{AnalysisId, AnalysisRecord, AnalysisSpec, Project};
 use tauri::{AppHandle, State};
 use tauri_plugin_dialog::DialogExt;
@@ -84,6 +85,13 @@ fn analysis_run(
     project.analyses.push(record.clone());
     project.modified_at = now;
     Ok(record)
+}
+
+/// Faktöriyel tasarım oluşturur. Proje durumuna dokunmaz; arayüz sonucu
+/// çalışma sayfasına yazar.
+#[tauri::command]
+fn design_create(spec: FactorialDesignSpec) -> Result<DesignTable, CommandError> {
+    Ok(doe::full_factorial(&spec)?)
 }
 
 fn io_err(e: impl std::fmt::Display) -> CommandError {
@@ -213,7 +221,8 @@ pub fn run() {
             project_new,
             project_save,
             project_open,
-            analyses_clear
+            analyses_clear,
+            design_create
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

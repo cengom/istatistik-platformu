@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { AnalysisRecord, AnalysisSpec, Worksheet } from "./types";
+import type { AnalysisRecord, AnalysisSpec, DesignTable, FactorialDesignSpec, Worksheet } from "./types";
 
 const now = () => new Date().toISOString();
 
@@ -36,4 +36,8 @@ export function openProject(): Promise<{ project: Project; file_name: string } |
 
 export function clearAnalyses(): Promise<void> {
   return invoke("analyses_clear");
+}
+
+export function createDesign(spec: FactorialDesignSpec): Promise<DesignTable> {
+  return invoke("design_create", { spec });
 }

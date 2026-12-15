@@ -4,14 +4,15 @@ import { AttributeDialog } from "./components/AttributeDialog";
 import { ParetoDialog } from "./components/ParetoDialog";
 import { FactorDialog, type FactorKind } from "./components/FactorDialog";
 import { HYPOTHESIS_TYPES, HypothesisDialog } from "./components/HypothesisDialog";
+import { DesignDialog, FactorialDialog } from "./components/DoeDialog";
 import { CATEGORICAL_KINDS, type CategoricalKind, CategoricalDialog } from "./components/CategoricalDialog";
 import { MenuButton } from "./components/MenuButton";
 import { OutputPane, type OutputEntry } from "./components/OutputPane";
 import { QualityDialog, type QualityKind } from "./components/QualityDialog";
 import { SAMPLES, sampleSheet } from "./samples";
 import { WorksheetGrid } from "./components/WorksheetGrid";
-import { clearAnalyses, newProject, openProject, putWorksheet, runAnalysis, saveProject } from "./engine/api";
-import type { AnalysisSpec, CommandError, HypothesisType } from "./engine/types";
+import { clearAnalyses, createDesign, newProject, openProject, putWorksheet, runAnalysis, saveProject } from "./engine/api";
+import type { AnalysisSpec, CommandError, FactorialDesignSpec, HypothesisType } from "./engine/types";
 import { I18nContext, type Lang, type MessageKey, localeOf, makeTranslator, type Translate } from "./i18n";
 import { emptySheet, fromWorksheet, newColumnId, toWorksheet, type SheetState } from "./sheet";
 import "./App.css";
@@ -61,6 +62,8 @@ function specTitle(spec: AnalysisSpec): MessageKey {
       return "cat.type.chi_independence";
     case "goodness_of_fit":
       return "cat.type.goodness_of_fit";
+    case "factorial":
+      return "doe.title";
   }
 }
 
@@ -75,6 +78,7 @@ export default function App() {
   const [hypothesis, setHypothesis] = useState<HypothesisType | null>(null);
   const [factorDialog, setFactorDialog] = useState<FactorKind | null>(null);
   const [categorical, setCategorical] = useState<CategoricalKind | null>(null);
+  const [doeDialog, setDoeDialog] = useState<"create" | "analyze" | null>(null);
   const [attrOpen, setAttrOpen] = useState(false);
   const [paretoOpen, setParetoOpen] = useState(false);
   const [entries, setEntries] = useState<OutputEntry[]>([]);
@@ -172,6 +176,7 @@ export default function App() {
     setHypothesis(null);
     setFactorDialog(null);
     setCategorical(null);
+    setDoeDialog(null);
     setAttrOpen(false);
     setParetoOpen(false);
     const names = Object.fromEntries(worksheet.columns.map((c) => [c.id, c.name]));
@@ -221,6 +226,38 @@ export default function App() {
       setSheet(sampleSheet(sample, i18n.locale));
       setNote(sample.note[lang]);
     });
+  };
+
+  /** Motorda tasarımı oluşturur ve yeni çalışma sayfası olarak yazar. */
+  const makeDesign = async (spec: FactorialDesignSpec) => {
+    try {
+      const d = await createDesign(spec);
+      const nf = new Intl.NumberFormat(i18n.locale, { useGrouping: false, maximumFractionDigits: 10 });
+      const rows = Math.max(40, d.run_order.length + 5);
+      const col = (name: string, values: (number | string)[]) => {
+        const cells = values.map((v) => (typeof v === "number" ? nf.format(v) : v));
+        while (cells.length < rows) cells.push("");
+        return { id: newColumnId(), name, cells };
+      };
+      setSheet({
+        id: "ws1",
+        name: t("doe.createTitle"),
+        rows,
+        columns: [
+          col(t("doe.colStdOrder"), d.std_order),
+          col(t("doe.colRunOrder"), d.run_order),
+          col(t("doe.colPointType"), d.point_type),
+          ...d.factor_names.map((n, j) => col(n, d.values[j])),
+          col(t("doe.colResponse"), []),
+        ],
+      });
+      setNote(t("doe.replaceNote"));
+    } catch (e) {
+      setEntries((es) => [
+        { error: t("output.errorIn", { title: t("doe.createTitle"), message: describeError(e, t) }), names: {}, dataKey },
+        ...es,
+      ]);
+    }
   };
 
   const addColumn = () =>
@@ -287,6 +324,13 @@ export default function App() {
                 { label: t("menu.capability"), onSelect: () => setQuality("capability") },
                 { label: t("menu.gage"), onSelect: () => setFactorDialog("gage_rr") },
                 { label: t("menu.pareto"), onSelect: () => setParetoOpen(true) },
+              ]}
+            />
+            <MenuButton
+              label={t("menu.doe")}
+              items={[
+                { label: t("menu.doeCreate"), onSelect: () => setDoeDialog("create") },
+                { label: t("menu.doeAnalyze"), onSelect: () => setDoeDialog("analyze") },
               ]}
             />
           </div>
@@ -390,6 +434,18 @@ export default function App() {
         {attrOpen && <AttributeDialog worksheet={worksheet} onRun={run} onClose={() => setAttrOpen(false)} />}
         {factorDialog && (
           <FactorDialog kind={factorDialog} worksheet={worksheet} onRun={run} onClose={() => setFactorDialog(null)} />
+        )}
+        {doeDialog === "create" && (
+          <DesignDialog
+            onCreate={(spec) => {
+              setDoeDialog(null);
+              guard(() => void makeDesign(spec));
+            }}
+            onClose={() => setDoeDialog(null)}
+          />
+        )}
+        {doeDialog === "analyze" && (
+          <FactorialDialog worksheet={worksheet} onRun={run} onClose={() => setDoeDialog(null)} />
         )}
         {categorical && (
           <CategoricalDialog

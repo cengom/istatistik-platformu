@@ -108,6 +108,11 @@ eklenecek.
   `proportions_ztest`, `test_proportions_2indep`, `confint_proportions_2indep`
   ile; Fisher kesin testi SciPy `fisher_exact` ile; ki-kare bağımsızlık ve G
   istatistiği SciPy `chi2_contingency` ile; uyum iyiliği SciPy `chisquare` ile.
+- **Faktöriyel deney:** Montgomery, *Design and Analysis of Experiments*,
+  Örnek 6.2 (tekrarsız 2⁴, filtrasyon hızı) etkileri ve anlamlı terimler;
+  Lenth PSE ve hata payı SciPy ile. Tekrarlı ve merkez noktalı 2³ tasarımda
+  katsayılar, standart hatalar, p değerleri, eğrilik, R² ve R²(tahmin)
+  statsmodels OLS ile karşılaştırılır.
 - **Planlanan:** R ve SciPy ile rastgele üretilmiş binlerce veri setinde
   karşılaştırma; Montgomery ve AIAG el kitaplarındaki çözümlü örnekler
   (SPC, yeterlilik, MSA).
@@ -154,3 +159,8 @@ Birden çok tanımı olan istatistiklerde seçilen tanım burada kayıtlıdır.
 | İki oran testi | z testi; fark hipotezi 0 iken varsayılan birleştirilmiş oran p̂ = (x₁+x₂)/(n₁+n₂), aksi halde birleştirilmemiş. Aralık birleştirilmemiş Wald. Fark hipotezi 0 iken Fisher kesin testi de verilir (iki yönlü: olasılığı gözlenenden büyük olmayan tablolar) |
 | Ki-kare bağımsızlık | Pearson Σ(O − E)²/E, Yates süreklilik düzeltmesi yok; SD (r−1)(c−1). Olabilirlik oranı G = 2ΣO·ln(O/E). Beklenen değeri 5'in altında kalan hücre sayısı bildirilir. Özet tabloda boş hücre 0 sayılır, tamamen boş satır atılır |
 | Ki-kare uyum iyiliği | Pearson, SD k − 1; oranlar verilmezse eşit oranlar, verilirse toplamı 1'e ölçeklenir |
+| Faktöriyel tasarım (oluşturma) | İki düzeyli tam faktöriyel, 2–7 faktör. Standart (Yates) sırada A en hızlı değişir; merkez noktaları köşe noktalarından sonra. Rastgele sıra SplitMix64 üreteciyle (tohum kaydedilir, aynı tohum aynı sıra) |
+| Faktöriyel analiz: kodlama | Düşük düzey −1, yüksek +1; sayısal faktörde tam orta değer 0. Tüm faktörleri 0 olan satır merkez noktasıdır; yalnız bazı faktörleri 0 olan satır hatadır. Metin faktörlerde düzeyler alfabetik sıralanır (ilki düşük) |
+| Faktöriyel analiz: etkiler | Kodlu katsayı b = Σxy/Σx² (köşe noktaları üzerinden), etki = 2b. Tasarım köşe noktalarında dengeli (dik) olmalı; değilse hata verilir. Merkez noktası varsa modelde eğrilik terimi bulunur: sabit = köşe ortalaması, eğrilik katsayısı = merkez ortalaması − köşe ortalaması, KT_eğrilik = n_k·n_m·(ȳ_k − ȳ_m)²/(n_k + n_m) |
+| Faktöriyel analiz: hata | Hata KT'si artıklardan doğrudan. Saf hata aynı ayardaki tekrarlardan; uyum eksikliği = hata − saf hata. R²(tahmin) PRESS ile, dik tasarımda kaldıraç köşede (1 + p)/n_k, merkezde 1/n_m |
+| Faktöriyel analiz: Lenth | Hata için SD yoksa: s₀ = 1,5·medyan|c|, PSE = 1,5·medyan{|c| : |c| < 2,5·s₀}, hata payı ME = t_{1−α/2; m/3}·PSE (m etki sayısı). Lenth t = etki/PSE, p değeri t(m/3) dağılımından (Lenth, 1989) |

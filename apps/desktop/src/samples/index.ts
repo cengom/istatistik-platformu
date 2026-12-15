@@ -196,6 +196,31 @@ export const SAMPLES: SampleDataset[] = [
       ],
     }),
   },
+  {
+    id: "doe",
+    title: { tr: "Yapıştırma mukavemeti: 2³ faktöriyel deney", en: "Bond strength: 2³ factorial experiment" },
+    note: {
+      tr: "Deney tasarımı > Faktöriyel deneyi analiz et: yanıt Mukavemet (MPa), faktörler Sıcaklık (°C), Süre (s), Basınç (bar). 2 tekrar ve 4 merkez noktası var; sıcaklık, süre ve sıcaklık × basınç etkileşimi anlamlı çıkmalı.",
+      en: "DOE > Analyze factorial design: response Mukavemet (MPa), factors Sıcaklık (°C), Süre (s), Basınç (bar). Two replicates and four center points; temperature, time and the temperature × pressure interaction should be significant.",
+    },
+    build: () => {
+      const y = [
+        50.0, 55.36, 44.67, 48.93, 46.45, 56.81, 42.07, 54.61, 49.41, 54.26, 45.59, 50.43, 47.13, 56.88, 41.96, 53.83,
+        50.19, 51.25, 49.52, 50.25,
+      ];
+      const level = (j: number, lo: number, hi: number) =>
+        y.map((_, i) => (i >= 16 ? (lo + hi) / 2 : ((i % 8) >> j) & 1 ? hi : lo));
+      return {
+        name: "Deney",
+        columns: [
+          { name: "Sıcaklık (°C)", values: level(0, 180, 220) },
+          { name: "Süre (s)", values: level(1, 10, 20) },
+          { name: "Basınç (bar)", values: level(2, 2, 4) },
+          { name: "Mukavemet (MPa)", values: y },
+        ],
+      };
+    },
+  },
 ];
 
 /** Örnek veri setini çalışma sayfasına dönüştürür. Sayılar yerel ayara göre yazılır. */
