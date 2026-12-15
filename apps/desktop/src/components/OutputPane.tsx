@@ -16,6 +16,7 @@ import { LinearityView } from "./LinearityView";
 import { CorrelationView } from "./CorrelationView";
 import { BoxPlotView } from "./BoxPlotView";
 import { FittedLineView } from "./FittedLineView";
+import { RunChartView } from "./RunChartView";
 import { LogisticView } from "./LogisticView";
 import { Type1View } from "./Type1View";
 import { TimeWeightedView } from "./TimeWeightedView";
@@ -47,6 +48,8 @@ function observations(r: AnalysisRecord): number | null {
       return r.output.result.n;
     case "fitted_line":
       return r.output.result.n;
+    case "run_chart":
+      return r.output.result.values.length * r.output.result.subgroup_size;
     case "box_plot":
       return r.output.result.boxes.reduce((a, b) => a + b.n, 0);
     case "correlation": {
@@ -114,6 +117,7 @@ const TITLES: Record<AnalysisRecord["output"]["kind"], MessageKey> = {
   correlation: "corr.title",
   box_plot: "box.title",
   fitted_line: "fit.title",
+  run_chart: "run.title",
   logistic_regression: "logit.title",
   control_chart: "chart.title",
   capability: "cap.title",
@@ -417,6 +421,13 @@ function Entry({ e, stale, onRerun }: { e: OutputEntry; stale: boolean; onRerun:
           result={r.output.result}
           response={e.names[r.spec.response] ?? r.spec.response}
           terms={r.spec.predictors.map((p) => e.names[p] ?? p)}
+          copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />}
+        />
+      )}
+      {r.output.kind === "run_chart" && r.spec.kind === "run_chart" && (
+        <RunChartView
+          result={r.output.result}
+          title={`${t("run.title")}: ${e.names[r.spec.column] ?? r.spec.column}`}
           copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />}
         />
       )}

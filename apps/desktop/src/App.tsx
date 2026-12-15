@@ -7,6 +7,7 @@ import { LinearityDialog } from "./components/LinearityDialog";
 import { CorrelationDialog } from "./components/CorrelationDialog";
 import { BoxPlotDialog } from "./components/BoxPlotDialog";
 import { FittedLineDialog } from "./components/FittedLineDialog";
+import { RunChartDialog } from "./components/RunChartDialog";
 import { LogisticDialog } from "./components/LogisticDialog";
 import { Type1Dialog } from "./components/Type1Dialog";
 import { PowerDialog } from "./components/PowerDialog";
@@ -49,6 +50,8 @@ function specTitle(spec: AnalysisSpec): MessageKey {
       return "box.title";
     case "fitted_line":
       return "fit.title";
+    case "run_chart":
+      return "run.title";
     case "correlation":
       return spec.method === "spearman" ? "corr.titleSpearman" : "corr.titlePearson";
     case "regression":
@@ -126,6 +129,7 @@ export default function App() {
   const [corrOpen, setCorrOpen] = useState(false);
   const [boxOpen, setBoxOpen] = useState(false);
   const [fitOpen, setFitOpen] = useState(false);
+  const [runOpen, setRunOpen] = useState(false);
   const [logitOpen, setLogitOpen] = useState(false);
   const [type1Open, setType1Open] = useState(false);
   const [npKind, setNpKind] = useState<NonparametricKind | null>(null);
@@ -234,6 +238,7 @@ export default function App() {
     setCorrOpen(false);
     setBoxOpen(false);
     setFitOpen(false);
+    setRunOpen(false);
     setLogitOpen(false);
     setType1Open(false);
     setNpKind(null);
@@ -398,6 +403,7 @@ export default function App() {
             <MenuButton
               label={t("menu.quality")}
               items={[
+                { label: t("menu.runChart"), onSelect: () => setRunOpen(true) },
                 { label: t("menu.controlChart"), onSelect: () => setQuality("control_chart") },
                 { label: t("menu.attributeChart"), onSelect: () => setAttrOpen(true) },
                 { label: t("menu.timeWeighted"), onSelect: () => setQuality("time_weighted") },
@@ -517,6 +523,7 @@ export default function App() {
         {paretoOpen && <ParetoDialog worksheet={worksheet} onRun={run} onClose={() => setParetoOpen(false)} />}
         {agreeOpen && <AgreementDialog worksheet={worksheet} onRun={run} onClose={() => setAgreeOpen(false)} />}
         {linOpen && <LinearityDialog worksheet={worksheet} onRun={run} onClose={() => setLinOpen(false)} />}
+        {runOpen && <RunChartDialog worksheet={worksheet} onRun={run} onClose={() => setRunOpen(false)} />}
         {fitOpen && <FittedLineDialog worksheet={worksheet} onRun={run} onClose={() => setFitOpen(false)} />}
         {boxOpen && <BoxPlotDialog worksheet={worksheet} onRun={run} onClose={() => setBoxOpen(false)} />}
         {corrOpen && <CorrelationDialog worksheet={worksheet} onRun={run} onClose={() => setCorrOpen(false)} />}

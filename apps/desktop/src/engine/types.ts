@@ -99,6 +99,7 @@ export type AnalysisSpec =
   | { kind: "descriptive"; worksheet: string; columns: string[] }
   | { kind: "correlation"; worksheet: string; columns: string[]; method?: CorrelationMethod; confidence?: number }
   | { kind: "box_plot"; worksheet: string; columns: string[]; group?: string | null }
+  | { kind: "run_chart"; worksheet: string; column: string; subgroup_size?: number }
   | { kind: "fitted_line"; worksheet: string; response: string; predictor: string; order?: number; confidence?: number }
   | {
       kind: "regression";
@@ -585,6 +586,7 @@ export type AnalysisOutput =
   | { kind: "correlation"; result: CorrelationResult }
   | { kind: "box_plot"; result: { boxes: BoxStats[] } }
   | { kind: "fitted_line"; result: FittedLineResult }
+  | { kind: "run_chart"; result: RunChartResult }
   | { kind: "logistic_regression"; result: LogisticResult; event: string; reference: string }
   | { kind: "control_chart"; result: ControlChartResult }
   | { kind: "capability"; result: CapabilityResult }
@@ -1041,6 +1043,24 @@ export interface FittedLineResult {
   p_value: number;
   points: [number, number][];
   band: BandPoint[];
+}
+
+// Kaynak: crates/engine/src/run_chart.rs
+export interface RunsTest {
+  observed: number;
+  expected: number;
+  longest: number;
+  z: number;
+  p_few: number;
+  p_many: number;
+}
+
+export interface RunChartResult {
+  values: number[];
+  subgroup_size: number;
+  median: number;
+  about_median: RunsTest;
+  up_down: RunsTest;
 }
 
 // Kaynak: crates/engine/src/logistic.rs
