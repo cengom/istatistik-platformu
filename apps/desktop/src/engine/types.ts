@@ -129,7 +129,84 @@ export type AnalysisSpec =
     }
   | { kind: "proportion_test"; test: ProportionSpec; alternative: Alternative; confidence: number }
   | { kind: "chi_square_independence"; worksheet: string; data: ContingencySpec }
-  | { kind: "goodness_of_fit"; worksheet: string; observed: string; categories?: string; proportions?: string };
+  | { kind: "goodness_of_fit"; worksheet: string; observed: string; categories?: string; proportions?: string }
+  | { kind: "factorial"; worksheet: string; response: string; factors: string[]; max_order?: number; alpha?: number };
+
+export interface FactorialDesignSpec {
+  factors: { name: string; low: number; high: number }[];
+  replicates: number;
+  center_points: number;
+  randomize: boolean;
+  seed: number;
+}
+
+export interface DesignTable {
+  factor_names: string[];
+  std_order: number[];
+  run_order: number[];
+  point_type: number[];
+  values: number[][];
+}
+
+export interface FactorInfo {
+  name: string;
+  letter: string;
+  low: string;
+  high: string;
+  center: number | null;
+}
+
+export interface Effect {
+  factors: number[];
+  term: string;
+  effect: number;
+  coefficient: number;
+  se_coefficient: number | null;
+  t_value: number | null;
+  p_value: number | null;
+}
+
+export type DoeSource =
+  | { type: "model" }
+  | { type: "order"; value: number }
+  | { type: "term"; value: string }
+  | { type: "curvature" }
+  | { type: "error" }
+  | { type: "lack_of_fit" }
+  | { type: "pure_error" }
+  | { type: "total" };
+
+export interface DoeAnovaRow {
+  source: DoeSource;
+  df: number;
+  ss: number;
+  ms: number | null;
+  f: number | null;
+  p_value: number | null;
+}
+
+export interface FactorialResult {
+  n: number;
+  corner_points: number;
+  center_points: number;
+  factors: FactorInfo[];
+  constant: number;
+  se_constant: number | null;
+  effects: Effect[];
+  curvature: { coefficient: number; se_coefficient: number | null; t_value: number | null; p_value: number | null } | null;
+  anova: DoeAnovaRow[];
+  s: number | null;
+  r_squared: number;
+  adj_r_squared: number | null;
+  pred_r_squared: number | null;
+  lenth: { pse: number; margin: number; df: number } | null;
+  main_effects: { factor: number; low_mean: number; high_mean: number }[];
+  center_mean: number | null;
+  overall_mean: number;
+  alpha: number;
+  normal_scores: number[];
+  pareto_limit: number | null;
+}
 
 export type ProportionMethod = "exact" | "normal";
 
@@ -350,7 +427,8 @@ export type AnalysisOutput =
   | { kind: "gage_rr"; result: GageResult }
   | { kind: "proportion_test"; result: ProportionTestResult }
   | { kind: "chi_square_independence"; result: ContingencyResult }
-  | { kind: "goodness_of_fit"; result: GoodnessOfFitResult };
+  | { kind: "goodness_of_fit"; result: GoodnessOfFitResult }
+  | { kind: "factorial"; result: FactorialResult };
 
 export interface AnalysisRecord {
   id: string;

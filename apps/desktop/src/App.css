@@ -158,3 +158,11 @@ table.result td.cell-stack { line-height: 1.35; }
 /* Dosya durumu */
 .menubar .file-state { margin-left: auto; color: rgba(255,255,255,0.75); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
 .dialog.confirm { max-width: 460px; }
+
+/* DOE */
+.factor-table { border-collapse: collapse; margin: 6px 0 10px; }
+.factor-table th, .factor-table td { padding: 3px 6px; text-align: left; font-size: 13px; }
+.factor-table input { width: 100%; }
+table.result th.indent-1 { padding-left: 18px; font-weight: 500; }
+table.result th.indent-2 { padding-left: 32px; font-weight: 400; }
+table.result td.text { text-align: left; color: #4b5563; }

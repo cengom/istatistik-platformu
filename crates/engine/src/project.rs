@@ -18,6 +18,7 @@ use crate::categorical::{
 use crate::data::{ColumnId, Worksheet, WorksheetId};
 use crate::descriptive::Histogram;
 use crate::descriptive::{self, Summary};
+use crate::doe::{self, FactorData, FactorialResult};
 use crate::error::{StatError, StatResult};
 use crate::graphs::{self, ParetoResult, ProbabilityPlot};
 use crate::hypothesis::{self, Alternative, TestResult};
@@ -237,6 +238,18 @@ pub enum AnalysisSpec {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         proportions: Option<ColumnId>,
     },
+    /// İki düzeyli faktöriyel deneyin analizi. Faktör sütunları kodsuz
+    /// düzeyleri içerir; merkez noktaları otomatik tanınır.
+    Factorial {
+        worksheet: WorksheetId,
+        response: ColumnId,
+        factors: Vec<ColumnId>,
+        /// Modeldeki en yüksek etkileşim derecesi; yoksa tüm etkileşimler.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        max_order: Option<usize>,
+        #[serde(default = "default_alpha")]
+        alpha: f64,
+    },
 }
 
 /// Oran testinin türü ve özet verisi.
@@ -288,6 +301,10 @@ fn default_within_method() -> SigmaMethod {
 
 fn default_other_label() -> String {
     "Diğer".into()
+}
+
+fn default_alpha() -> f64 {
+    0.05
 }
 
 fn default_confidence() -> f64 {
@@ -388,6 +405,7 @@ pub enum AnalysisOutput {
     ProportionTest { result: ProportionTestResult },
     ChiSquareIndependence { result: ContingencyResult },
     GoodnessOfFit { result: GoodnessOfFitResult },
+    Factorial { result: Box<FactorialResult> },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -679,6 +697,66 @@ impl AnalysisSpec {
                     }
                 };
                 Ok(AnalysisOutput::HypothesisTest { result })
+            }
+            AnalysisSpec::Factorial {
+                worksheet,
+                response,
+                factors,
+                max_order,
+                alpha,
+            } => {
+                let ws = project.worksheet(worksheet)?;
+                let y = ws.column(response)?.as_numeric()?;
+                let cols = factors
+                    .iter()
+                    .map(|c| ws.column(c))
+                    .collect::<StatResult<Vec<_>>>()?;
+                // Yanıtı ya da bir faktörü eksik olan satır atılır.
+                let rows: Vec<usize> = (0..y.len())
+                    .filter(|&i| {
+                        y[i].is_some()
+                            && cols.iter().all(|c| match &c.data {
+                                crate::data::ColumnData::Numeric(v) => {
+                                    v.get(i).copied().flatten().is_some()
+                                }
+                                crate::data::ColumnData::Text(v) => v
+                                    .get(i)
+                                    .is_some_and(|x| x.as_ref().is_some_and(|s| !s.is_empty())),
+                                crate::data::ColumnData::Date(_) => false,
+                            })
+                    })
+                    .collect();
+                let data = cols
+                    .iter()
+                    .map(|c| {
+                        let d = match &c.data {
+                            crate::data::ColumnData::Numeric(v) => FactorData::Numeric(
+                                rows.iter().map(|&i| v[i].unwrap_or_default()).collect(),
+                            ),
+                            crate::data::ColumnData::Text(v) => FactorData::Text(
+                                rows.iter()
+                                    .map(|&i| v[i].clone().unwrap_or_default())
+                                    .collect(),
+                            ),
+                            crate::data::ColumnData::Date(_) => {
+                                return Err(StatError::WrongColumnType {
+                                    id: c.id.0.clone(),
+                                    expected: "numeric or text".into(),
+                                });
+                            }
+                        };
+                        Ok((c.name.clone(), d))
+                    })
+                    .collect::<StatResult<Vec<_>>>()?;
+                let yy: Vec<f64> = rows.iter().map(|&i| y[i].unwrap_or_default()).collect();
+                Ok(AnalysisOutput::Factorial {
+                    result: Box::new(doe::analyze_factorial(
+                        &yy,
+                        &data,
+                        max_order.unwrap_or(factors.len()),
+                        *alpha,
+                    )?),
+                })
             }
             AnalysisSpec::ProportionTest {
                 test,
@@ -1105,6 +1183,41 @@ mod tests {
         assert_eq!(result.categories[1], "çapak");
         assert_eq!(result.expected, vec![3.0; 5]);
         assert!((result.test.statistic - 10.0 / 3.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn factorial_spec_drops_missing_rows() {
+        let mut p = Project::new("DOE", "t");
+        let mut ws = Worksheet::new("ws1", "Sayfa 1");
+        let a = [10.0, 20.0, 10.0, 20.0, 15.0, 10.0];
+        let b = ["x", "x", "y", "y", "x", "x"];
+        ws.columns.push(Column::numeric(
+            "a",
+            "Hız",
+            a.iter().map(|v| Some(*v)).collect(),
+        ));
+        ws.columns.push(Column::text(
+            "b",
+            "Malzeme",
+            b.iter().map(|v| Some(v.to_string())).collect(),
+        ));
+        ws.columns.push(Column::numeric(
+            "y",
+            "Yanıt",
+            vec![Some(1.0), Some(3.0), Some(2.0), Some(6.0), None, None],
+        ));
+        p.worksheets.push(ws);
+        let spec: AnalysisSpec = serde_json::from_str(
+            r#"{"kind":"factorial","worksheet":"ws1","response":"y","factors":["a","b"],"max_order":1}"#,
+        )
+        .unwrap();
+        let AnalysisOutput::Factorial { result } = spec.run(&p).unwrap() else {
+            panic!("wrong output kind");
+        };
+        assert_eq!(result.n, 4);
+        assert_eq!(result.effects.len(), 2);
+        assert!((result.effects[0].effect - 3.0).abs() < 1e-12);
+        assert_eq!(result.factors[1].high, "y");
     }
 
     #[test]

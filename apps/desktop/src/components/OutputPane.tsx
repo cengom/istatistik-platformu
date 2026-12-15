@@ -7,6 +7,7 @@ import { HistogramView } from "./HistogramView";
 import { ParetoView, ProbabilityView } from "./GraphViews";
 import { HypothesisView, hypothesisTitle } from "./HypothesisView";
 import { GageView, OneWayView } from "./AnovaView";
+import { FactorialView } from "./DoeView";
 import { ContingencyView, GoodnessOfFitView, ProportionView, proportionTitle } from "./CategoricalView";
 import { type MessageKey, useI18n } from "../i18n";
 import { formatNumber, formatP } from "../lib/numbers";
@@ -60,6 +61,8 @@ function observations(r: AnalysisRecord): number | null {
       return r.output.result.total;
     case "goodness_of_fit":
       return r.output.result.total;
+    case "factorial":
+      return r.output.result.n;
   }
 }
 
@@ -78,6 +81,7 @@ const TITLES: Record<AnalysisRecord["output"]["kind"], MessageKey> = {
   proportion_test: "cat.type.proportion_one",
   chi_square_independence: "cat.type.chi_independence",
   goodness_of_fit: "cat.type.goodness_of_fit",
+  factorial: "doe.title",
 };
 
 function titleOf(r: AnalysisRecord): MessageKey {
@@ -335,6 +339,13 @@ function Entry({ e, stale, onRerun }: { e: OutputEntry; stale: boolean; onRerun:
       )}
       {r.output.kind === "chi_square_independence" && <ContingencyView result={r.output.result} />}
       {r.output.kind === "goodness_of_fit" && <GoodnessOfFitView result={r.output.result} />}
+      {r.output.kind === "factorial" && r.spec.kind === "factorial" && (
+        <FactorialView
+          result={r.output.result}
+          responseName={e.names[r.spec.response] ?? r.spec.response}
+          copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />}
+        />
+      )}
     </section>
   );
 }
