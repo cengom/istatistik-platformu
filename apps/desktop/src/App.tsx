@@ -8,6 +8,7 @@ import { CorrelationDialog } from "./components/CorrelationDialog";
 import { BoxPlotDialog } from "./components/BoxPlotDialog";
 import { FittedLineDialog } from "./components/FittedLineDialog";
 import { RunChartDialog } from "./components/RunChartDialog";
+import { ToleranceDialog } from "./components/ToleranceDialog";
 import { StepwiseDialog } from "./components/StepwiseDialog";
 import { LogisticDialog } from "./components/LogisticDialog";
 import { Type1Dialog } from "./components/Type1Dialog";
@@ -55,6 +56,8 @@ function specTitle(spec: AnalysisSpec): MessageKey {
       return "fit.title";
     case "run_chart":
       return "run.title";
+    case "tolerance_interval":
+      return "tol.title";
     case "correlation":
       return spec.method === "spearman" ? "corr.titleSpearman" : "corr.titlePearson";
     case "regression":
@@ -137,6 +140,7 @@ export default function App() {
   const [linOpen, setLinOpen] = useState(false);
   const [corrOpen, setCorrOpen] = useState(false);
   const [boxOpen, setBoxOpen] = useState(false);
+  const [tolOpen, setTolOpen] = useState(false);
   const [stepOpen, setStepOpen] = useState(false);
   const [fitOpen, setFitOpen] = useState(false);
   const [runOpen, setRunOpen] = useState(false);
@@ -247,6 +251,7 @@ export default function App() {
     setLinOpen(false);
     setCorrOpen(false);
     setBoxOpen(false);
+    setTolOpen(false);
     setStepOpen(false);
     setFitOpen(false);
     setRunOpen(false);
@@ -421,6 +426,7 @@ export default function App() {
                 { label: t("menu.timeWeighted"), onSelect: () => setQuality("time_weighted") },
                 { label: t("menu.capability"), onSelect: () => setQuality("capability") },
                 { label: t("menu.attrCapability"), onSelect: () => setAttrCapOpen(true) },
+                { label: t("menu.tolerance"), onSelect: () => setTolOpen(true) },
                 { label: t("menu.gage"), onSelect: () => setFactorDialog("gage_rr") },
                 { label: t("menu.type1"), onSelect: () => setType1Open(true) },
                 { label: t("menu.linearity"), onSelect: () => setLinOpen(true) },
@@ -541,6 +547,7 @@ export default function App() {
         {runOpen && <RunChartDialog worksheet={worksheet} onRun={run} onClose={() => setRunOpen(false)} />}
         {fitOpen && <FittedLineDialog worksheet={worksheet} onRun={run} onClose={() => setFitOpen(false)} />}
         {stepOpen && <StepwiseDialog worksheet={worksheet} onRun={run} onClose={() => setStepOpen(false)} />}
+        {tolOpen && <ToleranceDialog worksheet={worksheet} onRun={run} onClose={() => setTolOpen(false)} />}
         {boxOpen && <BoxPlotDialog worksheet={worksheet} onRun={run} onClose={() => setBoxOpen(false)} />}
         {corrOpen && <CorrelationDialog worksheet={worksheet} onRun={run} onClose={() => setCorrOpen(false)} />}
         {logitOpen && <LogisticDialog worksheet={worksheet} onRun={run} onClose={() => setLogitOpen(false)} />}
