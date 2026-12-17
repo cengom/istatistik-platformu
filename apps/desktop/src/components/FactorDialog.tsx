@@ -28,6 +28,7 @@ export function FactorDialog({ kind, worksheet, onRun, onClose }: Props) {
   const [tolerance, setTolerance] = useState("");
   const [multiplier, setMultiplier] = useState<"6" | "5.15">("6");
   const [keepInteraction, setKeepInteraction] = useState(false);
+  const [nested, setNested] = useState(false);
 
   const tol = parseCell(tolerance);
   const tolOk = tol === null || (typeof tol === "number" && tol > 0);
@@ -55,6 +56,7 @@ export function FactorDialog({ kind, worksheet, onRun, onClose }: Props) {
           tolerance: typeof tol === "number" ? tol : null,
           study_multiplier: Number(multiplier),
           interaction_alpha: keepInteraction ? 1 : 0.05,
+          nested,
         },
       });
     }
@@ -122,9 +124,17 @@ export function FactorDialog({ kind, worksheet, onRun, onClose }: Props) {
                   </label>
                 </div>
                 <label className="check">
-                  <input type="checkbox" checked={keepInteraction} onChange={(e) => setKeepInteraction(e.target.checked)} />
-                  {t("gage.keepInteraction")}
+                  <input type="checkbox" checked={nested} onChange={(e) => setNested(e.target.checked)} />
+                  {t("gage.nested")}
                 </label>
+                {nested ? (
+                  <p className="muted hint">{t("gage.nestedHint")}</p>
+                ) : (
+                  <label className="check">
+                    <input type="checkbox" checked={keepInteraction} onChange={(e) => setKeepInteraction(e.target.checked)} />
+                    {t("gage.keepInteraction")}
+                  </label>
+                )}
               </>
             )}
             <p className="muted hint reserve">

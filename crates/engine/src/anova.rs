@@ -30,6 +30,8 @@ pub enum Source {
     Part,
     Operator,
     PartOperator,
+    /// İç içe Gage R&R'de operatör içinde parça.
+    PartWithinOperator,
     /// İki yönlü ANOVA'da birinci faktör.
     FactorA,
     /// İki yönlü ANOVA'da ikinci faktör.
@@ -672,6 +674,8 @@ pub struct GageOptions {
     pub study_multiplier: f64,
     /// Tolerans (ÜŞS − AŞS); verilirse % tolerans hesaplanır.
     pub tolerance: Option<f64>,
+    /// İç içe tasarım: her operatör kendi parçalarını ölçer (tahribatlı test).
+    pub nested: bool,
 }
 
 impl Default for GageOptions {
@@ -680,6 +684,7 @@ impl Default for GageOptions {
             interaction_alpha: 0.05,
             study_multiplier: 6.0,
             tolerance: None,
+            nested: false,
         }
     }
 }
@@ -842,7 +847,48 @@ pub fn gage_crossed(
             None,
         )
     };
-    let var_repro = var_op + var_int;
+    let components = gage_components(
+        var_rep,
+        var_op,
+        (!interaction_removed).then_some(var_int),
+        var_part,
+        &options,
+    )?;
+    let distinct_categories = ndc(var_part, var_rep + var_op + var_int);
+    Ok(GageResult {
+        parts: p,
+        operators: o,
+        replicates: r,
+        options,
+        full_table,
+        reduced_table,
+        interaction_removed,
+        components,
+        distinct_categories,
+        part_labels: parts,
+        operator_labels: ops,
+    })
+}
+
+/// Ayırt edilebilir kategori sayısı ⌊1,41·σ_parça/σ_GRR⌋ (en az 1).
+fn ndc(var_part: f64, var_grr: f64) -> u32 {
+    if var_grr > 0.0 {
+        (1.41 * (var_part / var_grr).sqrt()).floor().max(1.0) as u32
+    } else {
+        u32::MAX
+    }
+}
+
+/// Varyans bileşenleri tablosu. `var_int` yoksa (etkileşim çıkarıldı ya da
+/// iç içe tasarım) parça × operatör satırı yazılmaz.
+fn gage_components(
+    var_rep: f64,
+    var_op: f64,
+    var_int: Option<f64>,
+    var_part: f64,
+    options: &GageOptions,
+) -> StatResult<Vec<ComponentRow>> {
+    let var_repro = var_op + var_int.unwrap_or(0.0);
     let var_grr = var_rep + var_repro;
     let var_total = var_grr + var_part;
     if var_total <= 0.0 {
@@ -871,29 +917,123 @@ pub fn gage_crossed(
         comp(Component::TotalGageRr, var_grr),
         comp(Component::Repeatability, var_rep),
         comp(Component::Reproducibility, var_repro),
-        comp(Component::Operator, var_op),
     ];
-    if !interaction_removed {
-        components.push(comp(Component::PartOperator, var_int));
+    if !options.nested {
+        components.push(comp(Component::Operator, var_op));
+    }
+    if let Some(v) = var_int {
+        components.push(comp(Component::PartOperator, v));
     }
     components.push(comp(Component::PartToPart, var_part));
     components.push(comp(Component::TotalVariation, var_total));
-    let distinct_categories = if var_grr > 0.0 {
-        (1.41 * (var_part / var_grr).sqrt()).floor().max(1.0) as u32
-    } else {
-        u32::MAX
+    Ok(components)
+}
+
+/// Dengeli iç içe Gage R&R: her operatör yalnız kendi parçalarını ölçer
+/// (tahribatlı testler). Parça etiketleri operatörler arasında yinelenebilir;
+/// parça kimliği (operatör, parça) çiftidir. Model: operatör, operatör
+/// içinde parça, tekrarlanabilirlik. Kaynak: AIAG MSA el kitabı 4. baskı;
+/// Montgomery, *Design and Analysis of Experiments*, Bölüm 14 (iç içe tasarım
+/// beklenen kareler ortalaması).
+pub fn gage_nested(
+    y: &[f64],
+    part: &[String],
+    operator: &[String],
+    options: GageOptions,
+) -> StatResult<GageResult> {
+    if y.len() != part.len() || y.len() != operator.len() {
+        return Err(StatError::LengthMismatch {
+            expected: y.len(),
+            got: part.len().min(operator.len()),
+        });
+    }
+    let mut ops: Vec<String> = Vec::new();
+    // cells[j]: j operatörünün (parça etiketi, ölçümler) listesi.
+    let mut cells: Vec<Vec<(String, Vec<f64>)>> = Vec::new();
+    for ((v, pl), ol) in y.iter().zip(part).zip(operator) {
+        let j = match ops.iter().position(|x| x == ol) {
+            Some(j) => j,
+            None => {
+                ops.push(ol.clone());
+                cells.push(Vec::new());
+                ops.len() - 1
+            }
+        };
+        match cells[j].iter_mut().find(|c| c.0 == *pl) {
+            Some(c) => c.1.push(*v),
+            None => cells[j].push((pl.clone(), vec![*v])),
+        }
+    }
+    let o = ops.len();
+    let p = cells.first().map_or(0, |c| c.len());
+    let r = cells
+        .first()
+        .and_then(|c| c.first())
+        .map_or(0, |c| c.1.len());
+    if o < 2 || p < 2 {
+        return Err(StatError::NotEnoughData {
+            needed: 2,
+            got: o.min(p),
+        });
+    }
+    if r < 2
+        || cells
+            .iter()
+            .any(|c| c.len() != p || c.iter().any(|x| x.1.len() != r))
+    {
+        return Err(StatError::InvalidArgument {
+            name: "unbalanced design: every operator needs the same number of parts and every part the same number (≥ 2) of measurements".into(),
+        });
+    }
+    let (pf, of, rf) = (p as f64, o as f64, r as f64);
+    let grand = descriptive::mean(y)?;
+    let mut ss_o = NeumaierSum::new();
+    let mut ss_p = NeumaierSum::new();
+    let mut ss_e = NeumaierSum::new();
+    for op_cells in &cells {
+        let op_mean = sum(op_cells.iter().flat_map(|c| c.1.iter().copied())) / (pf * rf);
+        ss_o.add(pf * rf * (op_mean - grand) * (op_mean - grand));
+        for (_, vals) in op_cells {
+            let m = sum(vals.iter().copied()) / rf;
+            ss_p.add(rf * (m - op_mean) * (m - op_mean));
+            for v in vals {
+                ss_e.add((v - m) * (v - m));
+            }
+        }
+    }
+    let (ss_o, ss_p, ss_e) = (ss_o.value(), ss_p.value(), ss_e.value());
+    let ss_t = sum(y.iter().map(|v| (v - grand) * (v - grand)));
+    let (df_o, df_p, df_e) = (of - 1.0, of * (pf - 1.0), of * pf * (rf - 1.0));
+    let (ms_o, ms_p, ms_e) = (ss_o / df_o, ss_p / df_p, ss_e / df_e);
+    let mut ro = row(Source::Operator, df_o, ss_o);
+    let mut rp = row(Source::PartWithinOperator, df_p, ss_p);
+    f_test(&mut ro, ms_p, df_p)?;
+    f_test(&mut rp, ms_e, df_e)?;
+    let full_table = vec![
+        ro,
+        rp,
+        row(Source::Error, df_e, ss_e),
+        row(Source::Total, of * pf * rf - 1.0, ss_t),
+    ];
+    let var_rep = ms_e;
+    let var_part = ((ms_p - ms_e) / rf).max(0.0);
+    let var_op = ((ms_o - ms_p) / (pf * rf)).max(0.0);
+    let options = GageOptions {
+        nested: true,
+        ..options
     };
+    let components = gage_components(var_rep, var_op, None, var_part, &options)?;
     Ok(GageResult {
         parts: p,
         operators: o,
         replicates: r,
         options,
         full_table,
-        reduced_table,
-        interaction_removed,
+        reduced_table: None,
+        interaction_removed: false,
         components,
-        distinct_categories,
-        part_labels: parts,
+        distinct_categories: ndc(var_part, var_rep + var_op),
+        part_labels: cells[0].iter().map(|c| c.0.clone()).collect(),
         operator_labels: ops,
     })
 }
@@ -1274,6 +1414,7 @@ mod tests {
             interaction_alpha: 1.0, // etkileşim her durumda modelde kalsın
             study_multiplier: 6.0,
             tolerance: Some(0.5),
+            nested: false,
         };
         let r = gage_crossed(&y, &p, &o, opts).unwrap();
         assert!(!r.interaction_removed);
@@ -1360,5 +1501,64 @@ mod tests {
         p.pop();
         o.pop();
         assert!(gage_crossed(&y, &p, &o, GageOptions::default()).is_err());
+    }
+
+    /// İç içe Gage R&R: 3 operatör × 4 parça (operatöre özgü) × 3 tekrar.
+    /// KT'ler statsmodels 0.15 `anova_lm(ols("y ~ C(op)/C(part)"))` ile
+    /// (df 2, 9, 24); operatör F'i MS_op/MS_parça(op), SciPy `f.sf`; varyans
+    /// bileşenleri beklenen kareler ortalamasından.
+    #[test]
+    fn nested_gage_matches_reference() {
+        let y = [
+            10.12, 10.08, 10.15, 9.87, 9.91, 9.85, 10.31, 10.27, 10.35, 9.95, 10.01, 9.98, 10.6,
+            10.65, 10.58, 10.2, 10.26, 10.23, 10.8, 10.76, 10.84, 10.45, 10.4, 10.49, 9.72, 9.77,
+            9.74, 9.62, 9.58, 9.65, 9.92, 9.99, 9.95, 9.81, 9.85, 9.78,
+        ];
+        let mut op = Vec::new();
+        let mut part = Vec::new();
+        for o in ["A", "B", "C"] {
+            for p in 1..=4 {
+                for _ in 0..3 {
+                    op.push(o.to_string());
+                    // Parça etiketleri operatörler arasında yineleniyor.
+                    part.push(p.to_string());
+                }
+            }
+        }
+        let r = gage_nested(&y, &part, &op, GageOptions::default()).unwrap();
+        assert_eq!((r.operators, r.parts, r.replicates), (3, 4, 3));
+        close(r.full_table[0].ss, 3.3378722222222215, 1e-10);
+        close(r.full_table[1].ss, 1.0211583333333354, 1e-10);
+        close(r.full_table[2].ss, 0.029666666666666563, 1e-9);
+        close(r.full_table[0].f.unwrap(), 14.709202784419634, 1e-9);
+        close(r.full_table[0].p_value.unwrap(), 0.00145768698553258, 1e-6);
+        close(r.full_table[1].f.unwrap(), 91.789513108614, 1e-9);
+        close(
+            r.full_table[1].p_value.unwrap(),
+            2.1772932454897224e-16,
+            1e-4,
+        );
+        let var = |c: Component| {
+            r.components
+                .iter()
+                .find(|x| x.component == c)
+                .unwrap()
+                .variance
+        };
+        close(var(Component::Repeatability), 0.0012361111111111069, 1e-9);
+        close(var(Component::Reproducibility), 0.12962283950617293, 1e-9);
+        close(var(Component::PartToPart), 0.037408641975308715, 1e-9);
+        let grr = r
+            .components
+            .iter()
+            .find(|x| x.component == Component::TotalGageRr)
+            .unwrap();
+        close(grr.study_var_percent, 88.1863719903769, 1e-10);
+        assert!(
+            r.components
+                .iter()
+                .all(|c| c.component != Component::Operator)
+        );
+        assert_eq!(r.distinct_categories, 1);
     }
 }
