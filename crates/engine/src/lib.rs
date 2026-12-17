@@ -37,6 +37,7 @@ pub mod rsm;
 pub mod run_chart;
 pub mod spc;
 pub mod stepwise;
+pub mod tolerance;
 pub mod transform;
 
 pub use error::{StatError, StatResult};
