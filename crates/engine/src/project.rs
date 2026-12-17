@@ -30,6 +30,7 @@ use crate::graphs::{self, BoxPlot, ParetoResult, ProbabilityPlot};
 use crate::hypothesis::{self, Alternative, TestResult};
 use crate::linearity;
 use crate::logistic;
+use crate::multivari::{self, MultiVariResult};
 use crate::nonparametric;
 use crate::optimize::{self, OptimizerResult, ResponseGoal};
 use crate::power;
@@ -437,6 +438,12 @@ pub enum AnalysisSpec {
         response: ColumnId,
         factors: Vec<ColumnId>,
     },
+    /// Çok değişkenli (multi-vari) grafik: 1–3 iç içe faktör, dıştan içe.
+    MultiVari {
+        worksheet: WorksheetId,
+        response: ColumnId,
+        factors: Vec<ColumnId>,
+    },
     /// Genel doğrusal model: kategorik faktörler (etki kodlu), isteğe bağlı
     /// iki faktörlü etkileşimler ve kovaryatlar; Tip III KT.
     GeneralLinearModel {
@@ -735,6 +742,9 @@ pub enum AnalysisOutput {
     },
     GeneralLinearModel {
         result: Box<GlmResult>,
+    },
+    MultiVari {
+        result: MultiVariResult,
     },
     Factorial {
         result: Box<FactorialResult>,
@@ -1492,6 +1502,38 @@ impl AnalysisSpec {
                     .collect();
                 Ok(AnalysisOutput::ResponseSurface {
                     result: Box::new(rsm::analyze_rsm(&yy, &data)?),
+                })
+            }
+            AnalysisSpec::MultiVari {
+                worksheet,
+                response,
+                factors,
+            } => {
+                let ws = project.worksheet(worksheet)?;
+                let y = ws.column(response)?.as_numeric()?;
+                let fl = factors
+                    .iter()
+                    .map(|c| Ok((ws.column(c)?.name.clone(), labels(ws, c)?)))
+                    .collect::<StatResult<Vec<_>>>()?;
+                let rows: Vec<usize> = (0..y.len())
+                    .filter(|&i| {
+                        y[i].is_some() && fl.iter().all(|f| f.1.get(i).is_some_and(|v| v.is_some()))
+                    })
+                    .collect();
+                let yy: Vec<f64> = rows.iter().map(|&i| y[i].unwrap_or_default()).collect();
+                let ff: Vec<(String, Vec<String>)> = fl
+                    .iter()
+                    .map(|(n, v)| {
+                        (
+                            n.clone(),
+                            rows.iter()
+                                .map(|&i| v[i].clone().unwrap_or_default())
+                                .collect(),
+                        )
+                    })
+                    .collect();
+                Ok(AnalysisOutput::MultiVari {
+                    result: multivari::multi_vari(&yy, &ff)?,
                 })
             }
             AnalysisSpec::GeneralLinearModel {
