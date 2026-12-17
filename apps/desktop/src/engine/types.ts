@@ -208,6 +208,7 @@ export type AnalysisSpec =
   | { kind: "goodness_of_fit"; worksheet: string; observed: string; categories?: string; proportions?: string }
   | { kind: "factorial"; worksheet: string; response: string; factors: string[]; max_order?: number; alpha?: number }
   | { kind: "response_surface"; worksheet: string; response: string; factors: string[] }
+  | { kind: "general_linear_model"; worksheet: string; response: string; factors: string[]; covariates: string[]; interactions: boolean }
   | { kind: "response_optimizer"; worksheet: string; responses: string[]; goals: ResponseGoal[]; factors: string[] };
 
 export interface FactorialDesignSpec {
@@ -615,6 +616,7 @@ export type AnalysisOutput =
   | { kind: "goodness_of_fit"; result: GoodnessOfFitResult }
   | { kind: "factorial"; result: FactorialResult }
   | { kind: "response_surface"; result: RsmResult }
+  | { kind: "general_linear_model"; result: GlmResult }
   | { kind: "response_optimizer"; result: OptimizerResult };
 
 export interface AnalysisRecord {
@@ -1205,4 +1207,38 @@ export interface OptimizerResult {
   composite: number;
   r_squared: number[];
   profiles: OptimizerProfile[];
+}
+
+// Kaynak: crates/engine/src/glm.rs
+export interface GlmCoefficient {
+  term: string;
+  level: string;
+  estimate: number;
+  se: number;
+  t: number;
+  p_value: number;
+}
+
+export interface GlmAnovaRow {
+  kind: "term" | "error" | "total";
+  term: string;
+  df: number;
+  ss: number;
+  ms: number;
+  f: number | null;
+  p_value: number | null;
+}
+
+export interface GlmResult {
+  n: number;
+  factors: { name: string; levels: string[] }[];
+  covariates: string[];
+  interactions: boolean;
+  coefficients: GlmCoefficient[];
+  anova: GlmAnovaRow[];
+  s: number;
+  r_squared: number;
+  adj_r_squared: number;
+  pred_r_squared: number | null;
+  means: { factor: number; level: string; mean: number; se: number }[];
 }

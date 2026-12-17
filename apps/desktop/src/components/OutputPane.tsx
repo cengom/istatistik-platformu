@@ -23,6 +23,7 @@ import { TimeWeightedView } from "./TimeWeightedView";
 import { EqualVariancesView, GageView, OneWayView, TwoWayView } from "./AnovaView";
 import { FactorialView } from "./DoeView";
 import { RsmView } from "./RsmView";
+import { GlmView } from "./GlmView";
 import { OptimizerView } from "./OptimizerView";
 import { ContingencyView, GoodnessOfFitView, ProportionView, proportionTitle } from "./CategoricalView";
 import { type MessageKey, useI18n } from "../i18n";
@@ -111,6 +112,7 @@ function observations(r: AnalysisRecord): number | null {
     case "factorial":
     case "response_surface":
     case "response_optimizer":
+    case "general_linear_model":
       return r.output.result.n;
   }
 }
@@ -148,6 +150,7 @@ const TITLES: Record<AnalysisRecord["output"]["kind"], MessageKey> = {
   goodness_of_fit: "cat.type.goodness_of_fit",
   factorial: "doe.title",
   response_surface: "rsm.title",
+  general_linear_model: "glm.title",
   response_optimizer: "opt.title",
 };
 
@@ -581,6 +584,7 @@ function Entry({ e, stale, onRerun }: { e: OutputEntry; stale: boolean; onRerun:
           copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />}
         />
       )}
+      {r.output.kind === "general_linear_model" && <GlmView result={r.output.result} />}
       {r.output.kind === "response_surface" && r.spec.kind === "response_surface" && (
         <RsmView
           result={r.output.result}

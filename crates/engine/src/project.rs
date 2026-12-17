@@ -25,6 +25,7 @@ use crate::doe::{self, FactorData, FactorialResult};
 use crate::error::{StatError, StatResult};
 use crate::fitted_line::{self, FittedLineResult};
 use crate::gage_type1;
+use crate::glm::{self, GlmResult};
 use crate::graphs::{self, BoxPlot, ParetoResult, ProbabilityPlot};
 use crate::hypothesis::{self, Alternative, TestResult};
 use crate::linearity;
@@ -413,6 +414,18 @@ pub enum AnalysisSpec {
         response: ColumnId,
         factors: Vec<ColumnId>,
     },
+    /// Genel doğrusal model: kategorik faktörler (etki kodlu), isteğe bağlı
+    /// iki faktörlü etkileşimler ve kovaryatlar; Tip III KT.
+    GeneralLinearModel {
+        worksheet: WorksheetId,
+        response: ColumnId,
+        #[serde(default)]
+        factors: Vec<ColumnId>,
+        #[serde(default)]
+        covariates: Vec<ColumnId>,
+        #[serde(default)]
+        interactions: bool,
+    },
     /// Her yanıt için ikinci derece model; `goals[i]` `responses[i]` içindir.
     ResponseOptimizer {
         worksheet: WorksheetId,
@@ -685,6 +698,9 @@ pub enum AnalysisOutput {
     },
     ResponseOptimizer {
         result: Box<OptimizerResult>,
+    },
+    GeneralLinearModel {
+        result: Box<GlmResult>,
     },
     Factorial {
         result: Box<FactorialResult>,
@@ -1397,6 +1413,59 @@ impl AnalysisSpec {
                     .collect();
                 Ok(AnalysisOutput::ResponseSurface {
                     result: Box::new(rsm::analyze_rsm(&yy, &data)?),
+                })
+            }
+            AnalysisSpec::GeneralLinearModel {
+                worksheet,
+                response,
+                factors,
+                covariates,
+                interactions,
+            } => {
+                let ws = project.worksheet(worksheet)?;
+                let y = ws.column(response)?.as_numeric()?;
+                let fl = factors
+                    .iter()
+                    .map(|c| Ok((ws.column(c)?.name.clone(), labels(ws, c)?)))
+                    .collect::<StatResult<Vec<_>>>()?;
+                let cv = covariates
+                    .iter()
+                    .map(|c| {
+                        let col = ws.column(c)?;
+                        Ok((col.name.clone(), col.as_numeric()?.to_vec()))
+                    })
+                    .collect::<StatResult<Vec<_>>>()?;
+                // Yanıtı, bir faktörü ya da kovaryatı eksik olan satır atılır.
+                let rows: Vec<usize> = (0..y.len())
+                    .filter(|&i| {
+                        y[i].is_some()
+                            && fl.iter().all(|f| f.1.get(i).is_some_and(|v| v.is_some()))
+                            && cv.iter().all(|c| c.1.get(i).copied().flatten().is_some())
+                    })
+                    .collect();
+                let yy: Vec<f64> = rows.iter().map(|&i| y[i].unwrap_or_default()).collect();
+                let ff: Vec<(String, Vec<String>)> = fl
+                    .iter()
+                    .map(|(n, v)| {
+                        (
+                            n.clone(),
+                            rows.iter()
+                                .map(|&i| v[i].clone().unwrap_or_default())
+                                .collect(),
+                        )
+                    })
+                    .collect();
+                let cc: Vec<(String, Vec<f64>)> = cv
+                    .iter()
+                    .map(|(n, v)| {
+                        (
+                            n.clone(),
+                            rows.iter().map(|&i| v[i].unwrap_or_default()).collect(),
+                        )
+                    })
+                    .collect();
+                Ok(AnalysisOutput::GeneralLinearModel {
+                    result: Box::new(glm::fit_glm(&yy, &ff, &cc, *interactions)?),
                 })
             }
             AnalysisSpec::ResponseOptimizer {

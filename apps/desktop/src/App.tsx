@@ -17,6 +17,7 @@ import { HYPOTHESIS_TYPES, HypothesisDialog } from "./components/HypothesisDialo
 import { DesignDialog, FactorialDialog } from "./components/DoeDialog";
 import { RsmAnalyzeDialog, RsmDesignDialog } from "./components/RsmDialog";
 import { OptimizerDialog } from "./components/OptimizerDialog";
+import { GlmDialog } from "./components/GlmDialog";
 import { CATEGORICAL_KINDS, type CategoricalKind, CategoricalDialog } from "./components/CategoricalDialog";
 import { MenuButton } from "./components/MenuButton";
 import { OutputPane, type OutputEntry } from "./components/OutputPane";
@@ -110,6 +111,8 @@ function specTitle(spec: AnalysisSpec): MessageKey {
       return "doe.title";
     case "response_surface":
       return "rsm.title";
+    case "general_linear_model":
+      return "glm.title";
     case "response_optimizer":
       return "opt.title";
   }
@@ -134,6 +137,7 @@ export default function App() {
   const [linOpen, setLinOpen] = useState(false);
   const [corrOpen, setCorrOpen] = useState(false);
   const [boxOpen, setBoxOpen] = useState(false);
+  const [glmOpen, setGlmOpen] = useState(false);
   const [fitOpen, setFitOpen] = useState(false);
   const [runOpen, setRunOpen] = useState(false);
   const [logitOpen, setLogitOpen] = useState(false);
@@ -243,6 +247,7 @@ export default function App() {
     setLinOpen(false);
     setCorrOpen(false);
     setBoxOpen(false);
+    setGlmOpen(false);
     setFitOpen(false);
     setRunOpen(false);
     setLogitOpen(false);
@@ -385,6 +390,7 @@ export default function App() {
                 { label: t("menu.logistic"), onSelect: () => setLogitOpen(true) },
                 { label: t("menu.anova"), onSelect: () => setFactorDialog("one_way_anova") },
                 { label: t("menu.anova2"), onSelect: () => setFactorDialog("two_way_anova") },
+                { label: t("menu.glm"), onSelect: () => setGlmOpen(true) },
                 { label: t("menu.eqvar"), onSelect: () => setFactorDialog("equal_variances") },
               ]}
             />
@@ -534,6 +540,7 @@ export default function App() {
         {linOpen && <LinearityDialog worksheet={worksheet} onRun={run} onClose={() => setLinOpen(false)} />}
         {runOpen && <RunChartDialog worksheet={worksheet} onRun={run} onClose={() => setRunOpen(false)} />}
         {fitOpen && <FittedLineDialog worksheet={worksheet} onRun={run} onClose={() => setFitOpen(false)} />}
+        {glmOpen && <GlmDialog worksheet={worksheet} onRun={run} onClose={() => setGlmOpen(false)} />}
         {boxOpen && <BoxPlotDialog worksheet={worksheet} onRun={run} onClose={() => setBoxOpen(false)} />}
         {corrOpen && <CorrelationDialog worksheet={worksheet} onRun={run} onClose={() => setCorrOpen(false)} />}
         {logitOpen && <LogisticDialog worksheet={worksheet} onRun={run} onClose={() => setLogitOpen(false)} />}
