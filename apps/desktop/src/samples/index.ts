@@ -396,6 +396,48 @@ export const SAMPLES: SampleDataset[] = [
       };
     },
   },
+  {
+    id: "molding",
+    title: { tr: "Enjeksiyon kalıplama: çekme dayanımı optimizasyonu", en: "Injection molding: tensile strength optimization" },
+    note: {
+      tr: "Yanıt yüzeyi: Deney tasarımı > Yanıt yüzeyi tasarımını analiz et; Yanıt = Dayanım (MPa), faktörler Sıcaklık (°C), Basınç (bar), Süre (s). 3 faktörlü döndürülebilir merkezi bileşik tasarım, 6 merkez noktası (20 çalışma). Yanıtın deney bölgesi içinde bir en büyük değeri var.",
+      en: "Response surface: DOE > Analyze response surface design; Response = Dayanım (MPa), factors Sıcaklık (°C), Basınç (bar), Süre (s). Three-factor rotatable central composite design with 6 center points (20 runs). The response has a maximum inside the experimental region.",
+    },
+    build: () => {
+      const noise = normalGenerator(4242);
+      const a = Math.pow(8, 0.25);
+      const coded: number[][] = [];
+      for (let i = 0; i < 8; i++) coded.push([i & 1 ? 1 : -1, i & 2 ? 1 : -1, i & 4 ? 1 : -1]);
+      for (let j = 0; j < 3; j++)
+        for (const s of [-a, a]) {
+          const v = [0, 0, 0];
+          v[j] = s;
+          coded.push(v);
+        }
+      for (let i = 0; i < 6; i++) coded.push([0, 0, 0]);
+      const temp: number[] = [];
+      const press: number[] = [];
+      const time: number[] = [];
+      const y: number[] = [];
+      for (const [x1, x2, x3] of coded) {
+        temp.push(round(220 + 20 * x1, 2));
+        press.push(round(70 + 10 * x2, 2));
+        time.push(round(15 + 5 * x3, 2));
+        // Gerçek model (kodlu): 52 + 1,8A + 1,2B − 0,6C − 2,4A² − 1,7B² − 0,9C² + 0,8AB
+        const mu = 52 + 1.8 * x1 + 1.2 * x2 - 0.6 * x3 - 2.4 * x1 * x1 - 1.7 * x2 * x2 - 0.9 * x3 * x3 + 0.8 * x1 * x2;
+        y.push(round(noise(mu, 0.5), 2));
+      }
+      return {
+        name: "Kalıplama",
+        columns: [
+          { name: "Sıcaklık (°C)", values: temp },
+          { name: "Basınç (bar)", values: press },
+          { name: "Süre (s)", values: time },
+          { name: "Dayanım (MPa)", values: y },
+        ],
+      };
+    },
+  },
 ];
 
 /** Örnek veri setini çalışma sayfasına dönüştürür. Sayılar yerel ayara göre yazılır. */

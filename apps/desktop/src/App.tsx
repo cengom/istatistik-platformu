@@ -15,14 +15,15 @@ import { NONPARAMETRIC_KINDS, NonparametricDialog, type NonparametricKind } from
 import { FactorDialog, type FactorKind } from "./components/FactorDialog";
 import { HYPOTHESIS_TYPES, HypothesisDialog } from "./components/HypothesisDialog";
 import { DesignDialog, FactorialDialog } from "./components/DoeDialog";
+import { RsmAnalyzeDialog, RsmDesignDialog } from "./components/RsmDialog";
 import { CATEGORICAL_KINDS, type CategoricalKind, CategoricalDialog } from "./components/CategoricalDialog";
 import { MenuButton } from "./components/MenuButton";
 import { OutputPane, type OutputEntry } from "./components/OutputPane";
 import { QualityDialog, type QualityKind } from "./components/QualityDialog";
 import { SAMPLES, sampleSheet } from "./samples";
 import { WorksheetGrid } from "./components/WorksheetGrid";
-import { clearAnalyses, createDesign, newProject, openProject, putWorksheet, runAnalysis, saveProject } from "./engine/api";
-import type { AnalysisSpec, CommandError, FactorialDesignSpec, HypothesisType } from "./engine/types";
+import { clearAnalyses, createDesign, createRsmDesign, newProject, openProject, putWorksheet, runAnalysis, saveProject } from "./engine/api";
+import type { AnalysisSpec, CommandError, DesignTable, HypothesisType } from "./engine/types";
 import { I18nContext, type Lang, type MessageKey, localeOf, makeTranslator, type Translate } from "./i18n";
 import { emptySheet, fromWorksheet, newColumnId, toWorksheet, type SheetState } from "./sheet";
 import "./App.css";
@@ -106,6 +107,8 @@ function specTitle(spec: AnalysisSpec): MessageKey {
       return "cat.type.goodness_of_fit";
     case "factorial":
       return "doe.title";
+    case "response_surface":
+      return "rsm.title";
   }
 }
 
@@ -120,7 +123,7 @@ export default function App() {
   const [hypothesis, setHypothesis] = useState<HypothesisType | null>(null);
   const [factorDialog, setFactorDialog] = useState<FactorKind | null>(null);
   const [categorical, setCategorical] = useState<CategoricalKind | null>(null);
-  const [doeDialog, setDoeDialog] = useState<"create" | "analyze" | null>(null);
+  const [doeDialog, setDoeDialog] = useState<"create" | "analyze" | "rsmCreate" | "rsmAnalyze" | null>(null);
   const [attrOpen, setAttrOpen] = useState(false);
   const [attrCapOpen, setAttrCapOpen] = useState(false);
   const [paretoOpen, setParetoOpen] = useState(false);
@@ -293,9 +296,9 @@ export default function App() {
   };
 
   /** Motorda tasarımı oluşturur ve yeni çalışma sayfası olarak yazar. */
-  const makeDesign = async (spec: FactorialDesignSpec) => {
+  const makeDesign = async (produce: () => Promise<DesignTable>, sheetName: string, title: string, note: string) => {
     try {
-      const d = await createDesign(spec);
+      const d = await produce();
       const nf = new Intl.NumberFormat(i18n.locale, { useGrouping: false, maximumFractionDigits: 10 });
       const rows = Math.max(40, d.run_order.length + 5);
       const col = (name: string, values: (number | string)[]) => {
@@ -305,7 +308,7 @@ export default function App() {
       };
       setSheet({
         id: "ws1",
-        name: t("doe.sheetName"),
+        name: sheetName,
         rows,
         columns: [
           col(t("doe.colStdOrder"), d.std_order),
@@ -323,10 +326,10 @@ export default function App() {
               rel: d.defining_relation.join(" = "),
             })} `
           : "";
-      setNote(info + t("doe.replaceNote"));
+      setNote(info + note);
     } catch (e) {
       setEntries((es) => [
-        { error: t("output.errorIn", { title: t("doe.createTitle"), message: describeError(e, t) }), names: {}, dataKey },
+        { error: t("output.errorIn", { title, message: describeError(e, t) }), names: {}, dataKey },
         ...es,
       ]);
     }
@@ -421,6 +424,8 @@ export default function App() {
               items={[
                 { label: t("menu.doeCreate"), onSelect: () => setDoeDialog("create") },
                 { label: t("menu.doeAnalyze"), onSelect: () => setDoeDialog("analyze") },
+                { label: t("menu.rsmCreate"), onSelect: () => setDoeDialog("rsmCreate") },
+                { label: t("menu.rsmAnalyze"), onSelect: () => setDoeDialog("rsmAnalyze") },
               ]}
             />
           </div>
@@ -540,13 +545,25 @@ export default function App() {
           <DesignDialog
             onCreate={(spec) => {
               setDoeDialog(null);
-              guard(() => void makeDesign(spec));
+              guard(() => void makeDesign(() => createDesign(spec), t("doe.sheetName"), t("doe.createTitle"), t("doe.replaceNote")));
             }}
             onClose={() => setDoeDialog(null)}
           />
         )}
         {doeDialog === "analyze" && (
           <FactorialDialog worksheet={worksheet} onRun={run} onClose={() => setDoeDialog(null)} />
+        )}
+        {doeDialog === "rsmCreate" && (
+          <RsmDesignDialog
+            onCreate={(spec) => {
+              setDoeDialog(null);
+              guard(() => void makeDesign(() => createRsmDesign(spec), t("rsm.sheetName"), t("rsm.createTitle"), t("rsm.replaceNote")));
+            }}
+            onClose={() => setDoeDialog(null)}
+          />
+        )}
+        {doeDialog === "rsmAnalyze" && (
+          <RsmAnalyzeDialog worksheet={worksheet} onRun={run} onClose={() => setDoeDialog(null)} />
         )}
         {categorical && (
           <CategoricalDialog

@@ -11,6 +11,7 @@ use stat_engine::StatError;
 use stat_engine::data::Worksheet;
 use stat_engine::doe::{self, DesignTable, FactorialDesignSpec};
 use stat_engine::project::{AnalysisId, AnalysisRecord, AnalysisSpec, Project};
+use stat_engine::rsm::{self, RsmDesignSpec};
 use tauri::{AppHandle, State};
 use tauri_plugin_dialog::DialogExt;
 
@@ -92,6 +93,12 @@ fn analysis_run(
 #[tauri::command]
 fn design_create(spec: FactorialDesignSpec) -> Result<DesignTable, CommandError> {
     Ok(doe::full_factorial(&spec)?)
+}
+
+/// Yanıt yüzeyi tasarımı (merkez bileşik ya da Box-Behnken) oluşturur.
+#[tauri::command]
+fn rsm_design_create(spec: RsmDesignSpec) -> Result<DesignTable, CommandError> {
+    Ok(rsm::rsm_design(&spec)?)
 }
 
 fn io_err(e: impl std::fmt::Display) -> CommandError {
@@ -222,7 +229,8 @@ pub fn run() {
             project_save,
             project_open,
             analyses_clear,
-            design_create
+            design_create,
+            rsm_design_create
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
