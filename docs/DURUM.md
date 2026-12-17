@@ -1,0 +1,70 @@
+# Proje durumu ve devir notu
+
+Bu belge yeni bir çalışma oturumunun kaldığı yerden devam etmesi için tutulur.
+Her oturumun sonunda güncellenir. Ayrıntılı kurallar `CLAUDE.md`,
+mimari `docs/MIMARI.md`, sayısal doğrulama ve tanımlar
+`docs/SAYISAL-DOGRULAMA.md` içindedir.
+
+## Vizyon
+
+- **Masaüstü istatistik programı (F1):** kalite bölümleri için (IATF 16949,
+  ISO 9001) Türkçe öncelikli istatistik ve kalite aracı. Tauri 2 + React/TS
+  arayüz, Rust istatistik motoru (`crates/engine`).
+- **Y6S proje uygulaması (F2):** DMAIC/DFSS projelerini yürütmek için
+  proje planlama tarzında **web** uygulaması. İstatistik programıyla birlikte
+  paket olarak satılacak; masaüstünden dışa aktarma/bağlantı kancası eklenecek.
+- **Tanıtım sitesi:** sonra yapılacak, tasarımı ve metni özgün olacak.
+- Ürün adı henüz yok; kodda "İstatistik Platformu (çalışma adı)" geçer. İç
+  çalışma adı ürünün hiçbir yerinde görünmez.
+
+## Alınan kararlar
+
+- Her istatistik hesabı motorda yapılır; motor G/Ç, ağ, iş parçacığı ve
+  Tauri'den bağımsızdır (WebAssembly'e derlenebilir).
+- Her yöntem referans değerli testle gelir (NIST StRD, R, SciPy,
+  statsmodels ya da ders kitabı); p değerleri her testte gösterilir.
+- Her araç için **kendi örnek verimizle ve kendi ekran görüntülerimizle**
+  Türkçe yardım sayfası yazılacak. Başka ürünlerin metni, örnek verisi,
+  görünümü ve menü yerleşimi kullanılmaz.
+- İş küçük PR'lar halinde ilerler. Kullanıcının kalıcı onayı var: PR'ın dört
+  CI işi (Motor ve NIST doğrulaması, Arayüz, Bağımlılık lisansları, Masaüstü
+  kabuğu) yeşil olunca `main`'e birleştirilir.
+- Ekran görüntüleri proje dosyalarında `ekran-goruntuleri/` altında toplanır
+  (yardım sayfalarında kullanılacak).
+
+## Biten araçlar (main)
+
+- **Dosya:** yeni/aç/kaydet (`.istp`), veri içe aktarma (CSV/metin,
+  Excel/ODS; Türkçe Excel CSV'si dahil), panoya kopyalama, örnek veri setleri.
+- **İstatistik:** tanımlayıcı istatistikler, histogram, kutu grafiği, normal
+  olasılık grafiği, dağılım tanılama, korelasyon, doğrusal regresyon,
+  uydurulmuş doğru grafiği, adımsal regresyon, genel doğrusal model, ikili
+  lojistik regresyon, çalışma grafiği, çok değişkenli grafik, tolerans aralığı.
+- **Temel testler:** t testleri, oran testleri, ki-kare, parametrik olmayan
+  testler, eşit varyans testi, tek yönlü ANOVA, güç ve örneklem büyüklüğü.
+- **Kalite araçları:** kontrol grafikleri (I-MR, X̄-R, X̄-S), nitelik kontrol
+  grafikleri (P, NP, C, U), EWMA/CUSUM, süreç yeterliliği, yeterlilik özet
+  raporu, nitelik yeterliliği, Pareto, Gage R&R (çaprazlı ve iç içe), tip 1
+  ölçüm sistemi çalışması, doğrusallık ve sapma, öznitelik uyuşma analizi.
+- **Deney tasarımı:** faktöriyel tasarım oluşturma/analiz, yanıt yüzeyi
+  (CCD, Box–Behnken) oluşturma/analiz, yanıt optimizasyonu.
+
+## Kalan sıra (F1)
+
+1. PDF/Word dışa aktarma (çıktı raporu).
+2. Mac/Windows kurulum paketi (imzalama dahil).
+3. Her araç için ekran görüntülü Türkçe yardım sayfaları.
+4. Ardından F2: Y6S web proje uygulaması ve masaüstü bağlantı kancası.
+
+## Çalışma notları
+
+- PR öncesi: `cargo fmt --all -- --check`,
+  `cargo clippy --workspace --all-targets -- -D warnings`,
+  `cargo test --workspace`, `apps/desktop` içinde
+  `npm run typecheck && npm test`. CI Rust 1.100 kullanır; yerelde de aynı
+  sürümle clippy çalıştırın.
+- Yeni analiz eklerken arayüzde: `types.ts` birleşim üyeleri, i18n (tr ve en),
+  iletişim kutusu, `OutputPane` (gözlem sayısı, başlık, görünüm), `App`
+  (başlık, menü, açma/kapama).
+- `main`'i güncellerken açık refspec kullanın:
+  `git fetch origin +refs/heads/main:refs/remotes/origin/main`.
