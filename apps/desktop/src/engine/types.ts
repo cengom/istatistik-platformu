@@ -215,7 +215,9 @@ export type AnalysisSpec =
   | { kind: "proportion_test"; test: ProportionSpec; alternative: Alternative; confidence: number }
   | { kind: "chi_square_independence"; worksheet: string; data: ContingencySpec }
   | { kind: "goodness_of_fit"; worksheet: string; observed: string; categories?: string; proportions?: string }
-  | { kind: "factorial"; worksheet: string; response: string; factors: string[]; max_order?: number; alpha?: number };
+  | { kind: "factorial"; worksheet: string; response: string; factors: string[]; max_order?: number; alpha?: number }
+  | { kind: "response_surface"; worksheet: string; response: string; factors: string[] }
+  | { kind: "response_optimizer"; worksheet: string; responses: string[]; goals: ResponseGoal[]; factors: string[] };
 
 export interface FactorialDesignSpec {
   factors: { name: string; low: number; high: number }[];
@@ -621,7 +623,9 @@ export type AnalysisOutput =
   | { kind: "proportion_test"; result: ProportionTestResult }
   | { kind: "chi_square_independence"; result: ContingencyResult }
   | { kind: "goodness_of_fit"; result: GoodnessOfFitResult }
-  | { kind: "factorial"; result: FactorialResult };
+  | { kind: "factorial"; result: FactorialResult }
+  | { kind: "response_surface"; result: RsmResult }
+  | { kind: "response_optimizer"; result: OptimizerResult };
 
 export interface AnalysisRecord {
   id: string;
@@ -1127,4 +1131,110 @@ export interface SelectionResult {
   steps: SelectionStep[];
   selected: number[];
   fit: RegressionResult;
+}
+// Kaynak: crates/engine/src/rsm.rs
+export type CcdAlpha = "rotatable" | "face_centered";
+export type RsmDesignType = { type: "central_composite"; alpha: CcdAlpha } | { type: "box_behnken" };
+
+export interface RsmDesignSpec {
+  factors: { name: string; low: number; high: number }[];
+  design: RsmDesignType;
+  center_points?: number;
+  randomize: boolean;
+  seed: number;
+}
+
+export interface RsmCoefficient {
+  /** [] sabit, [i] doğrusal, [i, i] kare, [i, j] etkileşim. */
+  term: number[];
+  coded: number;
+  se: number;
+  t: number;
+  p_value: number;
+  uncoded: number;
+}
+
+export type RsmSource =
+  | "model"
+  | "linear"
+  | "square"
+  | "interaction"
+  | "error"
+  | "lack_of_fit"
+  | "pure_error"
+  | "total";
+
+export interface RsmAnovaRow {
+  source: RsmSource;
+  df: number;
+  ss: number;
+  ms: number;
+  f: number | null;
+  p_value: number | null;
+}
+
+export interface StationaryPoint {
+  coded: number[];
+  uncoded: number[];
+  predicted: number;
+  eigenvalues: number[];
+  kind: "maximum" | "minimum" | "saddle";
+  inside: boolean;
+}
+
+export interface ContourGrid {
+  i: number;
+  j: number;
+  x: number[];
+  y: number[];
+  /** z[r][c]: y[r], x[c] noktasında tahmin. */
+  z: number[][];
+}
+
+export interface RsmResult {
+  n: number;
+  factor_names: string[];
+  centers: number[];
+  half_ranges: number[];
+  coefficients: RsmCoefficient[];
+  anova: RsmAnovaRow[];
+  s: number;
+  r_squared: number;
+  adj_r_squared: number;
+  pred_r_squared: number | null;
+  stationary: StationaryPoint | null;
+  contours: ContourGrid[];
+}
+
+// Kaynak: crates/engine/src/optimize.rs
+export type OptimizeGoal = "maximize" | "minimize" | "target";
+
+export interface ResponseGoal {
+  goal: OptimizeGoal;
+  lower?: number;
+  target: number;
+  upper?: number;
+  weight: number;
+  importance: number;
+}
+
+export interface OptimizerProfile {
+  factor: number;
+  x: number[];
+  /** fits[r][i]: r yanıtının x[i]'deki tahmini. */
+  fits: number[][];
+  composite: number[];
+}
+
+export interface OptimizerResult {
+  n: number;
+  factor_names: string[];
+  lower: number[];
+  upper: number[];
+  settings: number[];
+  coded: number[];
+  responses: { name: string; fit: number; desirability: number }[];
+  composite: number;
+  r_squared: number[];
+  profiles: OptimizerProfile[];
 }

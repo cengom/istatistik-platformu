@@ -23,6 +23,8 @@ import { Type1View } from "./Type1View";
 import { TimeWeightedView } from "./TimeWeightedView";
 import { EqualVariancesView, GageView, OneWayView, TwoWayView } from "./AnovaView";
 import { FactorialView } from "./DoeView";
+import { RsmView } from "./RsmView";
+import { OptimizerView } from "./OptimizerView";
 import { ContingencyView, GoodnessOfFitView, ProportionView, proportionTitle } from "./CategoricalView";
 import { type MessageKey, useI18n } from "../i18n";
 import { formatNumber, formatP } from "../lib/numbers";
@@ -110,6 +112,8 @@ function observations(r: AnalysisRecord): number | null {
     case "goodness_of_fit":
       return r.output.result.total;
     case "factorial":
+    case "response_surface":
+    case "response_optimizer":
       return r.output.result.n;
   }
 }
@@ -147,6 +151,8 @@ const TITLES: Record<AnalysisRecord["output"]["kind"], MessageKey> = {
   chi_square_independence: "cat.type.chi_independence",
   goodness_of_fit: "cat.type.goodness_of_fit",
   factorial: "doe.title",
+  response_surface: "rsm.title",
+  response_optimizer: "opt.title",
 };
 
 function titleOf(r: AnalysisRecord): MessageKey {
@@ -587,6 +593,20 @@ function Entry({ e, stale, onRerun }: { e: OutputEntry; stale: boolean; onRerun:
       )}
       {r.output.kind === "chi_square_independence" && <ContingencyView result={r.output.result} />}
       {r.output.kind === "goodness_of_fit" && <GoodnessOfFitView result={r.output.result} />}
+      {r.output.kind === "response_optimizer" && r.spec.kind === "response_optimizer" && (
+        <OptimizerView
+          result={r.output.result}
+          goals={r.spec.goals}
+          copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />}
+        />
+      )}
+      {r.output.kind === "response_surface" && r.spec.kind === "response_surface" && (
+        <RsmView
+          result={r.output.result}
+          response={e.names[r.spec.response] ?? r.spec.response}
+          copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />}
+        />
+      )}
       {r.output.kind === "factorial" && r.spec.kind === "factorial" && (
         <FactorialView
           result={r.output.result}

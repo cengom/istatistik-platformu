@@ -122,7 +122,7 @@ pub fn available_fractions(k: usize) -> Vec<usize> {
 
 /// SplitMix64: küçük, belirlenimci sözde rastgele üreteç (yalnız çalışma
 /// sırasını karıştırmak için).
-struct SplitMix64(u64);
+pub(crate) struct SplitMix64(pub(crate) u64);
 
 impl SplitMix64 {
     fn next(&mut self) -> u64 {
@@ -134,7 +134,7 @@ impl SplitMix64 {
     }
 
     /// [0, n) aralığında tam sayı (Lemire'in çarpma yöntemi, ihmal edilebilir sapma).
-    fn below(&mut self, n: usize) -> usize {
+    pub(crate) fn below(&mut self, n: usize) -> usize {
         ((self.next() as u128 * n as u128) >> 64) as usize
     }
 }

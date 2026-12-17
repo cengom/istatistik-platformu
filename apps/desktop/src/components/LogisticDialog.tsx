@@ -39,11 +39,14 @@ export function LogisticDialog({ worksheet, onRun, onClose }: Props) {
   const responseColumn = candidates.find((c) => c.id === response[0]);
   const levels = useMemo(() => (responseColumn ? responseLevels(responseColumn) : []), [responseColumn]);
   const twoLevels = levels.length === 2;
-  // Seçilmemişse ya da yanıt değiştiyse varsayılan sonuncu düzeydir (motorla aynı).
-  const eventLevel = levels.includes(event) ? event : (levels[levels.length - 1] ?? "");
+  // Sayısal yanıtta (ör. 0/1) varsayılan olay büyük olan düzeydir. Metin
+  // yanıtta (ör. Uygun/Kusurlu) alfabetik sıra anlamsızdır; yanlış olay
+  // katsayıların işaretini ters çevireceği için kullanıcı seçmelidir.
+  const numericResponse = responseColumn?.data.type === "numeric";
+  const eventLevel = levels.includes(event) ? event : numericResponse ? (levels[levels.length - 1] ?? "") : "";
   const conf = parseCell(confidence);
   const confOk = typeof conf === "number" && conf > 0 && conf < 100;
-  const canRun = response.length === 1 && predictors.length > 0 && twoLevels && confOk;
+  const canRun = response.length === 1 && predictors.length > 0 && twoLevels && eventLevel !== "" && confOk;
 
   const run = () =>
     onRun({
@@ -84,7 +87,7 @@ export function LogisticDialog({ worksheet, onRun, onClose }: Props) {
           <label className="field">
             <span>{t("logit.event")}</span>
             <select value={eventLevel} disabled={!twoLevels} onChange={(e) => setEvent(e.target.value)}>
-              {levels.length === 0 && <option value="">—</option>}
+              {eventLevel === "" && <option value="">{t("logit.chooseEvent")}</option>}
               {levels.map((l) => (
                 <option key={l} value={l}>
                   {l}
