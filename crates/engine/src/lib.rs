@@ -35,6 +35,7 @@ pub mod regression;
 pub mod rsm;
 pub mod run_chart;
 pub mod spc;
+pub mod stepwise;
 pub mod transform;
 
 pub use error::{StatError, StatResult};

@@ -44,6 +44,7 @@ use crate::spc::charts::{self, KnownParameters, SeriesKind, Subgrouping};
 use crate::spc::tests::TestSettings;
 use crate::spc::time_weighted;
 use crate::spc::{ControlChartResult, SigmaMethod};
+use crate::stepwise::{self, SelectionMethod, SelectionResult};
 
 /// Dosya biçimi sürümü. Biçim değiştiğinde artırılır ve okuma tarafında
 /// eski sürümden yeniye dönüştürme yazılır.
@@ -171,6 +172,17 @@ pub enum AnalysisSpec {
         response: ColumnId,
         predictors: Vec<ColumnId>,
         intercept: bool,
+    },
+    /// Adımsal/ileri/geri tahminci seçimi (sabitli model).
+    StepwiseRegression {
+        worksheet: WorksheetId,
+        response: ColumnId,
+        predictors: Vec<ColumnId>,
+        method: SelectionMethod,
+        #[serde(default = "default_alpha_step")]
+        alpha_enter: f64,
+        #[serde(default = "default_alpha_step")]
+        alpha_remove: f64,
     },
     /// Çalışma grafiği ve rastgele olmayan desen testleri.
     RunChart {
@@ -503,6 +515,11 @@ fn default_order() -> usize {
     1
 }
 
+/// Adımsal seçimde yaygın ekleme/çıkarma eşiği.
+fn default_alpha_step() -> f64 {
+    0.15
+}
+
 fn default_confidence() -> f64 {
     0.95
 }
@@ -598,6 +615,9 @@ pub enum AnalysisOutput {
     },
     Regression {
         result: RegressionResult,
+    },
+    StepwiseRegression {
+        result: Box<SelectionResult>,
     },
     RunChart {
         result: RunChartResult,
@@ -788,6 +808,28 @@ impl AnalysisSpec {
                 };
                 Ok(AnalysisOutput::Regression {
                     result: regression::fit(&model)?,
+                })
+            }
+            AnalysisSpec::StepwiseRegression {
+                worksheet,
+                response,
+                predictors,
+                method,
+                alpha_enter,
+                alpha_remove,
+            } => {
+                let ws = project.worksheet(worksheet)?;
+                let mut ids = vec![response.clone()];
+                ids.extend(predictors.iter().cloned());
+                let rows = ws.complete_rows(&ids)?;
+                Ok(AnalysisOutput::StepwiseRegression {
+                    result: Box::new(stepwise::select(
+                        &rows[0],
+                        &rows[1..],
+                        *method,
+                        *alpha_enter,
+                        *alpha_remove,
+                    )?),
                 })
             }
             AnalysisSpec::LogisticRegression {
