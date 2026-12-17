@@ -885,10 +885,10 @@ mod tests {
         .unwrap();
         assert_eq!(bb.run_order.len(), 27);
         // Box-Behnken'de köşe yok: hiçbir satırda tüm faktörler uçta değil.
-        for r in 0..27 {
-            let ends = (0..4).filter(|j| bb.values[*j][r] != 15.0).count();
-            assert!(ends == 2 || ends == 0);
-        }
+        assert!((0..27).all(|r| {
+            let ends = bb.values.iter().filter(|v| v[r] != 15.0).count();
+            ends == 2 || ends == 0
+        }));
         assert!(
             rsm_design(&RsmDesignSpec {
                 factors: vec![f("A"), f("B")],
