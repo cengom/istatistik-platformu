@@ -52,6 +52,14 @@ mimari `docs/MIMARI.md`, sayısal doğrulama ve tanımlar
 - **Deney tasarımı:** faktöriyel tasarım oluşturma/analiz, yanıt yüzeyi
   (CCD, Box–Behnken) oluşturma/analiz, yanıt optimizasyonu.
 
+## Son oturum (17 Aralık 2026)
+
+- Birleşenler: PR 42 (iç içe Gage R&R), 43 (yeterlilik özet raporu), 44 (veri
+  içe aktarma), 45 (PDF/Word dışa aktarma), 46 (kurulum paketleri).
+- İlk paket derlemesi elle başlatıldı (Actions → "Kurulum paketleri");
+  sonucu bir sonraki oturumda kontrol edilecek, hata varsa düzeltilecek.
+- **Sıradaki işi kullanıcı seçecek:** yardım sayfaları mı, sonraki aşama mı.
+
 ## Kalan sıra (F1)
 
 1. Kod imzalama (Apple Developer ID, Windows sertifikası): ürün sahibinin
