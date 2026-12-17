@@ -32,6 +32,7 @@ use crate::logistic;
 use crate::nonparametric;
 use crate::power;
 use crate::regression::{self, LinearModel, RegressionResult};
+use crate::rsm::{self, RsmResult};
 use crate::run_chart::{self, RunChartResult};
 use crate::spc::attribute_capability;
 use crate::spc::attributes::{self, AttributeChart, AttributeChartResult};
@@ -405,6 +406,12 @@ pub enum AnalysisSpec {
     },
     /// İki düzeyli faktöriyel deneyin analizi. Faktör sütunları kodsuz
     /// düzeyleri içerir; merkez noktaları otomatik tanınır.
+    /// Yanıt yüzeyi: tam ikinci derece model (sayısal faktörler).
+    ResponseSurface {
+        worksheet: WorksheetId,
+        response: ColumnId,
+        factors: Vec<ColumnId>,
+    },
     Factorial {
         worksheet: WorksheetId,
         response: ColumnId,
@@ -664,6 +671,9 @@ pub enum AnalysisOutput {
     },
     GoodnessOfFit {
         result: GoodnessOfFitResult,
+    },
+    ResponseSurface {
+        result: Box<RsmResult>,
     },
     Factorial {
         result: Box<FactorialResult>,
@@ -1342,6 +1352,41 @@ impl AnalysisSpec {
                     }
                 };
                 Ok(AnalysisOutput::HypothesisTest { result })
+            }
+            AnalysisSpec::ResponseSurface {
+                worksheet,
+                response,
+                factors,
+            } => {
+                let ws = project.worksheet(worksheet)?;
+                let y = ws.column(response)?.as_numeric()?;
+                let cols = factors
+                    .iter()
+                    .map(|c| {
+                        let col = ws.column(c)?;
+                        Ok((col.name.clone(), col.as_numeric()?.to_vec()))
+                    })
+                    .collect::<StatResult<Vec<_>>>()?;
+                // Yanıtı ya da bir faktörü eksik olan satır atılır.
+                let rows: Vec<usize> = (0..y.len())
+                    .filter(|&i| {
+                        y[i].is_some()
+                            && cols.iter().all(|c| c.1.get(i).copied().flatten().is_some())
+                    })
+                    .collect();
+                let yy: Vec<f64> = rows.iter().map(|&i| y[i].unwrap_or_default()).collect();
+                let data: Vec<(String, Vec<f64>)> = cols
+                    .iter()
+                    .map(|(n, v)| {
+                        (
+                            n.clone(),
+                            rows.iter().map(|&i| v[i].unwrap_or_default()).collect(),
+                        )
+                    })
+                    .collect();
+                Ok(AnalysisOutput::ResponseSurface {
+                    result: Box::new(rsm::analyze_rsm(&yy, &data)?),
+                })
             }
             AnalysisSpec::Factorial {
                 worksheet,
