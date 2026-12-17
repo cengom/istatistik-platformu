@@ -20,6 +20,7 @@ const SOURCE_LABEL: Record<Source, MessageKey> = {
   part: "gage.part",
   operator: "gage.operator",
   part_operator: "gage.partOperator",
+  part_within_operator: "gage.partWithinOperator",
   factor_a: "anova.source.factor",
   factor_b: "anova.source.factor",
   interaction: "anova2.interaction",
@@ -200,9 +201,9 @@ export function GageView({ result: r }: { result: GageResult }) {
   return (
     <>
       <p className="muted">
-        {t("gage.design", { parts: r.parts, operators: r.operators, replicates: r.replicates })}
+        {t(r.options.nested ? "gage.designNested" : "gage.design", { parts: r.parts, operators: r.operators, replicates: r.replicates })}
       </p>
-      <h4>{t("gage.anovaFull")}</h4>
+      <h4>{t(r.options.nested ? "gage.anovaNested" : "gage.anovaFull")}</h4>
       <SourceTable rows={r.full_table} />
       {r.reduced_table && (
         <>

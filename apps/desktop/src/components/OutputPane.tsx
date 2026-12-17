@@ -171,6 +171,7 @@ function titleOf(r: AnalysisRecord): MessageKey {
   if (r.spec.kind === "attribute_capability")
     return r.spec.distribution === "binomial" ? "acap.titleBinomial" : "acap.titlePoisson";
   if (r.output.kind === "capability" && r.output.result.transform) return "cap.titleBoxCox";
+  if (r.output.kind === "gage_rr" && r.output.result.options.nested) return "gage.titleNested";
   return TITLES[r.output.kind];
 }
 

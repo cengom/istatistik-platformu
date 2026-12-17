@@ -96,7 +96,7 @@ function specTitle(spec: AnalysisSpec): MessageKey {
     case "probability_plot":
       return "prob.title";
     case "gage_rr":
-      return "gage.title";
+      return spec.options?.nested ? "gage.titleNested" : "gage.title";
     case "attribute_agreement":
       return "agree.title";
     case "gage_linearity":
