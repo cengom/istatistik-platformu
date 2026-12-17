@@ -1368,8 +1368,13 @@ impl AnalysisSpec {
                         oo.push(b.clone());
                     }
                 }
+                let result = if options.nested {
+                    anova::gage_nested(&yy, &pp, &oo, *options)?
+                } else {
+                    anova::gage_crossed(&yy, &pp, &oo, *options)?
+                };
                 Ok(AnalysisOutput::GageRr {
-                    result: Box::new(anova::gage_crossed(&yy, &pp, &oo, *options)?),
+                    result: Box::new(result),
                 })
             }
             AnalysisSpec::GageType1 {

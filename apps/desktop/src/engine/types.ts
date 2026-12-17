@@ -659,6 +659,7 @@ export type Source =
   | "part"
   | "operator"
   | "part_operator"
+  | "part_within_operator"
   | "factor_a"
   | "factor_b"
   | "interaction"
@@ -867,6 +868,8 @@ export interface GageOptions {
   interaction_alpha: number;
   study_multiplier: number;
   tolerance: number | null;
+  /** İç içe tasarım (tahribatlı test). */
+  nested?: boolean;
 }
 
 export type GageComponent =
