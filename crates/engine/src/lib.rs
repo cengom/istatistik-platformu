@@ -28,6 +28,7 @@ pub mod linearity;
 pub mod logistic;
 pub mod nonparametric;
 pub mod numeric;
+pub mod optimize;
 pub mod power;
 pub mod project;
 pub mod regression;

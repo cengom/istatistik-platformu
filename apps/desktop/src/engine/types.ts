@@ -207,7 +207,8 @@ export type AnalysisSpec =
   | { kind: "chi_square_independence"; worksheet: string; data: ContingencySpec }
   | { kind: "goodness_of_fit"; worksheet: string; observed: string; categories?: string; proportions?: string }
   | { kind: "factorial"; worksheet: string; response: string; factors: string[]; max_order?: number; alpha?: number }
-  | { kind: "response_surface"; worksheet: string; response: string; factors: string[] };
+  | { kind: "response_surface"; worksheet: string; response: string; factors: string[] }
+  | { kind: "response_optimizer"; worksheet: string; responses: string[]; goals: ResponseGoal[]; factors: string[] };
 
 export interface FactorialDesignSpec {
   factors: { name: string; low: number; high: number }[];
@@ -613,7 +614,8 @@ export type AnalysisOutput =
   | { kind: "chi_square_independence"; result: ContingencyResult }
   | { kind: "goodness_of_fit"; result: GoodnessOfFitResult }
   | { kind: "factorial"; result: FactorialResult }
-  | { kind: "response_surface"; result: RsmResult };
+  | { kind: "response_surface"; result: RsmResult }
+  | { kind: "response_optimizer"; result: OptimizerResult };
 
 export interface AnalysisRecord {
   id: string;
@@ -1170,4 +1172,37 @@ export interface RsmResult {
   pred_r_squared: number | null;
   stationary: StationaryPoint | null;
   contours: ContourGrid[];
+}
+
+// Kaynak: crates/engine/src/optimize.rs
+export type OptimizeGoal = "maximize" | "minimize" | "target";
+
+export interface ResponseGoal {
+  goal: OptimizeGoal;
+  lower?: number;
+  target: number;
+  upper?: number;
+  weight: number;
+  importance: number;
+}
+
+export interface OptimizerProfile {
+  factor: number;
+  x: number[];
+  /** fits[r][i]: r yanıtının x[i]'deki tahmini. */
+  fits: number[][];
+  composite: number[];
+}
+
+export interface OptimizerResult {
+  n: number;
+  factor_names: string[];
+  lower: number[];
+  upper: number[];
+  settings: number[];
+  coded: number[];
+  responses: { name: string; fit: number; desirability: number }[];
+  composite: number;
+  r_squared: number[];
+  profiles: OptimizerProfile[];
 }
