@@ -301,6 +301,44 @@ async fn worksheet_import(
     }))
 }
 
+/// Arayüzün ürettiği rapor dosyasını (PDF ya da Word) kullanıcının seçtiği
+/// yere yazar. Yol yalnızca işletim sistemi iletişim kutusundan gelir.
+/// Vazgeçilirse `None`, yazılırsa dosya adı döner.
+#[tauri::command]
+async fn report_save(
+    app: AppHandle,
+    data_base64: String,
+    kind: String,
+    suggested_name: String,
+) -> Result<Option<String>, CommandError> {
+    use base64::Engine as _;
+    let (label, ext) = match kind.as_str() {
+        "pdf" => ("PDF", "pdf"),
+        "docx" => ("Word", "docx"),
+        _ => {
+            return Err(CommandError::Internal {
+                message: format!("bilinmeyen rapor türü: {kind}"),
+            });
+        }
+    };
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(data_base64)
+        .map_err(io_err)?;
+    let picked = app
+        .dialog()
+        .file()
+        .add_filter(label, &[ext])
+        .set_file_name(format!("{suggested_name}.{ext}"))
+        .blocking_save_file();
+    let Some(p) = picked else { return Ok(None) };
+    let mut path = p.into_path().map_err(io_err)?;
+    if path.extension().is_none() {
+        path.set_extension(ext);
+    }
+    std::fs::write(&path, bytes).map_err(io_err)?;
+    Ok(Some(file_name(&path)))
+}
+
 /// Projedeki analiz kayıtlarını siler ("Çıktıyı temizle").
 #[tauri::command]
 fn analyses_clear(state: State<'_, AppState>) -> Result<(), CommandError> {
@@ -327,7 +365,8 @@ pub fn run() {
             analyses_clear,
             design_create,
             rsm_design_create,
-            worksheet_import
+            worksheet_import,
+            report_save
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

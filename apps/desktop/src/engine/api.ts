@@ -50,3 +50,8 @@ export function createRsmDesign(spec: RsmDesignSpec): Promise<DesignTable> {
 export function importWorksheet(options: ImportOptions = {}): Promise<ImportedFile | null> {
   return invoke("worksheet_import", { options });
 }
+
+/** Rapor baytlarını (base64) kullanıcının seçtiği dosyaya yazar; vazgeçilirse `null`. */
+export function saveReport(dataBase64: string, kind: "pdf" | "docx", suggestedName: string): Promise<string | null> {
+  return invoke("report_save", { dataBase64, kind, suggestedName });
+}

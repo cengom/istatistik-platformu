@@ -35,7 +35,8 @@ mimari `docs/MIMARI.md`, sayısal doğrulama ve tanımlar
 ## Biten araçlar (main)
 
 - **Dosya:** yeni/aç/kaydet (`.istp`), veri içe aktarma (CSV/metin,
-  Excel/ODS; Türkçe Excel CSV'si dahil), panoya kopyalama, örnek veri setleri.
+  Excel/ODS; Türkçe Excel CSV'si dahil), çıktıyı PDF ve Word (.docx) rapor
+  olarak dışa aktarma, panoya kopyalama, örnek veri setleri.
 - **İstatistik:** tanımlayıcı istatistikler, histogram, kutu grafiği, normal
   olasılık grafiği, dağılım tanılama, korelasyon, doğrusal regresyon,
   uydurulmuş doğru grafiği, adımsal regresyon, genel doğrusal model, ikili
@@ -51,10 +52,9 @@ mimari `docs/MIMARI.md`, sayısal doğrulama ve tanımlar
 
 ## Kalan sıra (F1)
 
-1. PDF/Word dışa aktarma (çıktı raporu).
-2. Mac/Windows kurulum paketi (imzalama dahil).
-3. Her araç için ekran görüntülü Türkçe yardım sayfaları.
-4. Ardından F2: Y6S web proje uygulaması ve masaüstü bağlantı kancası.
+1. Mac/Windows kurulum paketi (imzalama dahil).
+2. Her araç için ekran görüntülü Türkçe yardım sayfaları.
+3. Ardından F2: Y6S web proje uygulaması ve masaüstü bağlantı kancası.
 
 ## Çalışma notları
 

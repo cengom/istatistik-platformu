@@ -27,7 +27,7 @@ import { OutputPane, type OutputEntry } from "./components/OutputPane";
 import { QualityDialog, type QualityKind } from "./components/QualityDialog";
 import { SAMPLES, sampleSheet } from "./samples";
 import { WorksheetGrid } from "./components/WorksheetGrid";
-import { clearAnalyses, createDesign, createRsmDesign, importWorksheet, newProject, openProject, putWorksheet, runAnalysis, saveProject } from "./engine/api";
+import { clearAnalyses, createDesign, createRsmDesign, importWorksheet, newProject, saveReport, openProject, putWorksheet, runAnalysis, saveProject } from "./engine/api";
 import type { AnalysisSpec, CommandError, DesignTable, HypothesisType } from "./engine/types";
 import { I18nContext, type Lang, type MessageKey, localeOf, makeTranslator, type Translate } from "./i18n";
 import { emptySheet, fromWorksheet, newColumnId, toWorksheet, type SheetState } from "./sheet";
@@ -311,6 +311,32 @@ export default function App() {
     window.addEventListener("mouseup", up);
   };
 
+  /** Çıktı penceresindeki analizleri eski→yeni sırayla rapor dosyasına yazar. */
+  const exportReport = async (kind: "pdf" | "docx") => {
+    const sections = [...document.querySelectorAll<HTMLElement>(".output-entry:not(.error)")].reverse();
+    if (sections.length === 0) {
+      setFlash(t("report.empty"));
+      setTimeout(() => setFlash(null), 2500);
+      return;
+    }
+    try {
+      setFlash(t("report.working"));
+      const report = await import("./lib/report");
+      const blocks = (await Promise.all(sections.map(report.entryBlocks))).flat();
+      const meta = {
+        title: t("report.title"),
+        subtitle: [t("app.title"), fileName ?? t("file.untitled"), new Date().toLocaleString(i18n.locale)].join(" · "),
+      };
+      const bytes = kind === "pdf" ? await report.buildPdf(meta, blocks) : await report.buildDocx(meta, blocks);
+      const name = await saveReport(report.toBase64(bytes), kind, t("report.fileName"));
+      setFlash(name ? t("report.saved", { name }) : null);
+      if (name) setTimeout(() => setFlash(null), 2500);
+    } catch (e) {
+      setFlash(null);
+      fileError(e);
+    }
+  };
+
   /** Dış dosyayı okur ve çalışma sayfasının yerine koyar. */
   const importData = async () => {
     try {
@@ -412,6 +438,8 @@ export default function App() {
                 { label: `${t("menu.save")}  ${shortcut("S")}`, onSelect: () => void save(false) },
                 { label: `${t("menu.saveAs")}  ${shortcut("S", true)}`, onSelect: () => void save(true) },
                 { label: t("menu.import"), onSelect: () => guard(() => void importData()) },
+                { label: t("menu.exportPdf"), onSelect: () => void exportReport("pdf") },
+                { label: t("menu.exportDocx"), onSelect: () => void exportReport("docx") },
               ]}
             />
             <MenuButton
