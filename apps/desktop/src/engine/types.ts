@@ -102,6 +102,15 @@ export type AnalysisSpec =
   | { kind: "run_chart"; worksheet: string; column: string; subgroup_size?: number }
   | { kind: "fitted_line"; worksheet: string; response: string; predictor: string; order?: number; confidence?: number }
   | {
+      kind: "stepwise_regression";
+      worksheet: string;
+      response: string;
+      predictors: string[];
+      method: SelectionMethod;
+      alpha_enter: number;
+      alpha_remove: number;
+    }
+  | {
       kind: "regression";
       worksheet: string;
       response: string;
@@ -586,6 +595,7 @@ export type AnalysisOutput =
       columns: { column: string; name: string; summary: Summary }[];
     }
   | { kind: "regression"; result: RegressionResult }
+  | { kind: "stepwise_regression"; result: SelectionResult }
   | { kind: "correlation"; result: CorrelationResult }
   | { kind: "box_plot"; result: { boxes: BoxStats[] } }
   | { kind: "fitted_line"; result: FittedLineResult }
@@ -1102,6 +1112,28 @@ export interface LogisticResult {
   points: [number, number][] | null;
 }
 
+// Kaynak: crates/engine/src/stepwise.rs
+export type SelectionMethod = "stepwise" | "forward" | "backward";
+
+export interface SelectionStep {
+  action: "enter" | "remove";
+  predictor: number;
+  p_value: number;
+  model: number[];
+  s: number;
+  r_squared: number;
+  adj_r_squared: number;
+  mallows_cp: number | null;
+}
+
+export interface SelectionResult {
+  method: SelectionMethod;
+  alpha_enter: number;
+  alpha_remove: number;
+  steps: SelectionStep[];
+  selected: number[];
+  fit: RegressionResult;
+}
 // Kaynak: crates/engine/src/rsm.rs
 export type CcdAlpha = "rotatable" | "face_centered";
 export type RsmDesignType = { type: "central_composite"; alpha: CcdAlpha } | { type: "box_behnken" };

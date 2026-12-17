@@ -8,6 +8,7 @@ import { CorrelationDialog } from "./components/CorrelationDialog";
 import { BoxPlotDialog } from "./components/BoxPlotDialog";
 import { FittedLineDialog } from "./components/FittedLineDialog";
 import { RunChartDialog } from "./components/RunChartDialog";
+import { StepwiseDialog } from "./components/StepwiseDialog";
 import { LogisticDialog } from "./components/LogisticDialog";
 import { Type1Dialog } from "./components/Type1Dialog";
 import { PowerDialog } from "./components/PowerDialog";
@@ -59,6 +60,8 @@ function specTitle(spec: AnalysisSpec): MessageKey {
       return spec.method === "spearman" ? "corr.titleSpearman" : "corr.titlePearson";
     case "regression":
       return "reg.title";
+    case "stepwise_regression":
+      return "step.title";
     case "logistic_regression":
       return "logit.title";
     case "control_chart":
@@ -138,6 +141,7 @@ export default function App() {
   const [corrOpen, setCorrOpen] = useState(false);
   const [boxOpen, setBoxOpen] = useState(false);
   const [glmOpen, setGlmOpen] = useState(false);
+  const [stepOpen, setStepOpen] = useState(false);
   const [fitOpen, setFitOpen] = useState(false);
   const [runOpen, setRunOpen] = useState(false);
   const [logitOpen, setLogitOpen] = useState(false);
@@ -248,6 +252,7 @@ export default function App() {
     setCorrOpen(false);
     setBoxOpen(false);
     setGlmOpen(false);
+    setStepOpen(false);
     setFitOpen(false);
     setRunOpen(false);
     setLogitOpen(false);
@@ -386,6 +391,7 @@ export default function App() {
                 { label: t("menu.distid"), onSelect: () => setDialog("distribution_identification") },
                 { label: t("menu.correlation"), onSelect: () => setCorrOpen(true) },
                 { label: t("menu.regression"), onSelect: () => setDialog("regression") },
+                { label: t("menu.stepwise"), onSelect: () => setStepOpen(true) },
                 { label: t("menu.fittedLine"), onSelect: () => setFitOpen(true) },
                 { label: t("menu.logistic"), onSelect: () => setLogitOpen(true) },
                 { label: t("menu.anova"), onSelect: () => setFactorDialog("one_way_anova") },
@@ -541,6 +547,7 @@ export default function App() {
         {runOpen && <RunChartDialog worksheet={worksheet} onRun={run} onClose={() => setRunOpen(false)} />}
         {fitOpen && <FittedLineDialog worksheet={worksheet} onRun={run} onClose={() => setFitOpen(false)} />}
         {glmOpen && <GlmDialog worksheet={worksheet} onRun={run} onClose={() => setGlmOpen(false)} />}
+        {stepOpen && <StepwiseDialog worksheet={worksheet} onRun={run} onClose={() => setStepOpen(false)} />}
         {boxOpen && <BoxPlotDialog worksheet={worksheet} onRun={run} onClose={() => setBoxOpen(false)} />}
         {corrOpen && <CorrelationDialog worksheet={worksheet} onRun={run} onClose={() => setCorrOpen(false)} />}
         {logitOpen && <LogisticDialog worksheet={worksheet} onRun={run} onClose={() => setLogitOpen(false)} />}
