@@ -244,6 +244,15 @@ pub enum AnalysisSpec {
         #[serde(default, skip_serializing_if = "CapabilityTransform::is_none")]
         transform: CapabilityTransform,
     },
+    /// Yeterlilik özet raporu: kontrol grafiği (alt grup büyüklüğüne göre
+    /// I-MR, X̄-R ya da X̄-S), yeterlilik (grafikle aynı σ_içi yöntemi) ve
+    /// normal olasılık grafiği tek çıktıda.
+    CapabilityReport {
+        worksheet: WorksheetId,
+        column: ColumnId,
+        subgroup: SubgroupSpec,
+        spec: SpecLimits,
+    },
     /// Dağılım tanılama: normal, lognormal ve Weibull uyumu yan yana.
     DistributionIdentification {
         worksheet: WorksheetId,
@@ -671,6 +680,12 @@ pub enum AnalysisOutput {
     Capability {
         result: Box<CapabilityResult>,
     },
+    CapabilityReport {
+        chart: ChartType,
+        control: ControlChartResult,
+        capability: Box<CapabilityResult>,
+        probability: ProbabilityPlot,
+    },
     Nonparametric {
         result: nonparametric::NonparametricResult,
     },
@@ -997,6 +1012,65 @@ impl AnalysisSpec {
                     )?,
                 };
                 Ok(AnalysisOutput::ControlChart { result })
+            }
+            AnalysisSpec::CapabilityReport {
+                worksheet,
+                column,
+                subgroup,
+                spec,
+            } => {
+                let ws = project.worksheet(worksheet)?;
+                let size = subgroups(ws, column, subgroup)?
+                    .iter()
+                    .map(|g| g.len())
+                    .max()
+                    .unwrap_or(1);
+                let (chart, method) = match size {
+                    1 => (ChartType::IMr, SigmaMethod::AverageMovingRange),
+                    2..=8 => (ChartType::XbarR, SigmaMethod::RBar),
+                    _ => (ChartType::XbarS, SigmaMethod::SBar),
+                };
+                let control = match (AnalysisSpec::ControlChart {
+                    worksheet: worksheet.clone(),
+                    column: column.clone(),
+                    chart,
+                    subgroup: subgroup.clone(),
+                    known: KnownParameters::default(),
+                    tests: TestSettings::default(),
+                })
+                .run(project)?
+                {
+                    AnalysisOutput::ControlChart { result } => result,
+                    _ => unreachable!("control chart output"),
+                };
+                let capability = match (AnalysisSpec::Capability {
+                    worksheet: worksheet.clone(),
+                    column: column.clone(),
+                    subgroup: subgroup.clone(),
+                    spec: *spec,
+                    within_method: method,
+                    transform: CapabilityTransform::default(),
+                })
+                .run(project)?
+                {
+                    AnalysisOutput::Capability { result } => result,
+                    _ => unreachable!("capability output"),
+                };
+                let probability = match (AnalysisSpec::ProbabilityPlot {
+                    worksheet: worksheet.clone(),
+                    column: column.clone(),
+                })
+                .run(project)?
+                {
+                    AnalysisOutput::ProbabilityPlot { result } => result,
+                    _ => unreachable!("probability plot output"),
+                };
+                Ok(AnalysisOutput::CapabilityReport {
+                    chart,
+                    control,
+                    capability,
+                    probability,
+                })
             }
             AnalysisSpec::Capability {
                 worksheet,
@@ -2388,6 +2462,40 @@ mod spc_spec_tests {
         }
         p.worksheets.push(ws);
         p
+    }
+
+    /// Yeterlilik raporu alt grup büyüklüğü 3 için X̄-R seçer ve σ_içi'yi
+    /// R̄/d₂ ile alır: R̄ = (3+1+2+2)/4 = 2, d₂(3) = 1,692568750643269
+    /// (ASTM E2587), Cp = (ÜŞS − AŞS)/(6σ).
+    #[test]
+    fn capability_report_uses_matching_chart() {
+        let v = [1.0, 2.0, 4.0, 2.0, 3.0, 3.0, 5.0, 4.0, 6.0, 3.0, 5.0, 4.0];
+        let p = project_with(v.iter().map(|x| Some(*x)).collect(), None);
+        let spec = AnalysisSpec::CapabilityReport {
+            worksheet: WorksheetId("ws1".into()),
+            column: ColumnId("x".into()),
+            subgroup: SubgroupSpec::Size { size: 3 },
+            spec: SpecLimits {
+                lsl: Some(0.0),
+                usl: Some(8.0),
+                target: None,
+            },
+        };
+        let AnalysisOutput::CapabilityReport {
+            chart,
+            control,
+            capability,
+            probability,
+        } = spec.run(&p).unwrap()
+        else {
+            panic!()
+        };
+        assert_eq!(chart, ChartType::XbarR);
+        assert_eq!(control.location.points.len(), 4);
+        let sigma = 2.0 / 1.692568750643269;
+        assert!((capability.sigma_within - sigma).abs() < 1e-9);
+        assert!((capability.cp.unwrap() - 8.0 / (6.0 * sigma)).abs() < 1e-9);
+        assert_eq!(probability.x.len(), 12);
     }
 
     #[test]

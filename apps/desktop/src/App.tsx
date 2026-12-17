@@ -72,6 +72,8 @@ function specTitle(spec: AnalysisSpec): MessageKey {
       return "logit.title";
     case "control_chart":
       return "chart.title";
+    case "capability_report":
+      return "capr.title";
     case "capability":
       return "cap.title";
     case "distribution_capability":
@@ -437,6 +439,7 @@ export default function App() {
                 { label: t("menu.attributeChart"), onSelect: () => setAttrOpen(true) },
                 { label: t("menu.timeWeighted"), onSelect: () => setQuality("time_weighted") },
                 { label: t("menu.capability"), onSelect: () => setQuality("capability") },
+                { label: t("menu.capReport"), onSelect: () => setQuality("capability_report") },
                 { label: t("menu.attrCapability"), onSelect: () => setAttrCapOpen(true) },
                 { label: t("menu.tolerance"), onSelect: () => setTolOpen(true) },
                 { label: t("menu.gage"), onSelect: () => setFactorDialog("gage_rr") },
