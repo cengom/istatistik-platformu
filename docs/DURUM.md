@@ -37,6 +37,8 @@ mimari `docs/MIMARI.md`, sayısal doğrulama ve tanımlar
 - **Dosya:** yeni/aç/kaydet (`.istp`), veri içe aktarma (CSV/metin,
   Excel/ODS; Türkçe Excel CSV'si dahil), çıktıyı PDF ve Word (.docx) rapor
   olarak dışa aktarma, panoya kopyalama, örnek veri setleri.
+- **Kurulum:** GitHub Actions ile imzasız macOS (.dmg, Apple Silicon + Intel)
+  ve Windows (Türkçe kurulum .exe, .msi) paketleri (`docs/KURULUM.md`).
 - **İstatistik:** tanımlayıcı istatistikler, histogram, kutu grafiği, normal
   olasılık grafiği, dağılım tanılama, korelasyon, doğrusal regresyon,
   uydurulmuş doğru grafiği, adımsal regresyon, genel doğrusal model, ikili
@@ -52,7 +54,8 @@ mimari `docs/MIMARI.md`, sayısal doğrulama ve tanımlar
 
 ## Kalan sıra (F1)
 
-1. Mac/Windows kurulum paketi (imzalama dahil).
+1. Kod imzalama (Apple Developer ID, Windows sertifikası): ürün sahibinin
+   kararı bekleniyor, bkz. `docs/KURULUM.md`.
 2. Her araç için ekran görüntülü Türkçe yardım sayfaları.
 3. Ardından F2: Y6S web proje uygulaması ve masaüstü bağlantı kancası.
 
