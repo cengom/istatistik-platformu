@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { AnalysisRecord, AnalysisSpec, DesignTable, FactorialDesignSpec, RsmDesignSpec, Worksheet } from "./types";
+import type { AnalysisRecord, ImportedFile, ImportOptions, AnalysisSpec, DesignTable, FactorialDesignSpec, RsmDesignSpec, Worksheet } from "./types";
 
 const now = () => new Date().toISOString();
 
@@ -44,4 +44,9 @@ export function createDesign(spec: FactorialDesignSpec): Promise<DesignTable> {
 
 export function createRsmDesign(spec: RsmDesignSpec): Promise<DesignTable> {
   return invoke("rsm_design_create", { spec });
+}
+
+/** CSV/metin ya da Excel/ODS dosyasından okunan çalışma sayfası; vazgeçilirse `null`. */
+export function importWorksheet(options: ImportOptions = {}): Promise<ImportedFile | null> {
+  return invoke("worksheet_import", { options });
 }

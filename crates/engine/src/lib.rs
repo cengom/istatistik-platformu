@@ -25,6 +25,7 @@ pub mod gage_type1;
 pub mod glm;
 pub mod graphs;
 pub mod hypothesis;
+pub mod import;
 pub mod linearity;
 pub mod logistic;
 pub mod multivari;

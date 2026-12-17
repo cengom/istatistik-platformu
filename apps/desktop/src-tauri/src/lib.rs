@@ -10,6 +10,7 @@ use serde::Serialize;
 use stat_engine::StatError;
 use stat_engine::data::Worksheet;
 use stat_engine::doe::{self, DesignTable, FactorialDesignSpec};
+use stat_engine::import::{self, Cell, DelimitedOptions, Imported};
 use stat_engine::project::{AnalysisId, AnalysisRecord, AnalysisSpec, Project};
 use stat_engine::rsm::{self, RsmDesignSpec};
 use tauri::{AppHandle, State};
@@ -205,6 +206,101 @@ async fn project_open(
     }))
 }
 
+/// İçe aktarılan dosyanın arayüze dönen özeti.
+#[derive(Debug, Serialize)]
+struct ImportedFile {
+    #[serde(flatten)]
+    imported: Imported,
+    file_name: String,
+    /// Hesap tablosundan okunduysa okunan sayfanın adı.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    sheet: Option<String>,
+}
+
+const TEXT_EXTENSIONS: [&str; 3] = ["csv", "txt", "tsv"];
+const SHEET_EXTENSIONS: [&str; 5] = ["xlsx", "xlsm", "xls", "xlsb", "ods"];
+
+fn sheet_cell(d: &calamine::Data) -> Cell {
+    use calamine::Data;
+    match d {
+        Data::Int(v) => Cell::Number(*v as f64),
+        Data::Float(v) if v.is_finite() => Cell::Number(*v),
+        Data::String(s) | Data::DateTimeIso(s) | Data::DurationIso(s) => Cell::Text(s.clone()),
+        Data::Bool(b) => Cell::Text(if *b { "Doğru" } else { "Yanlış" }.into()),
+        Data::DateTime(dt) if dt.is_duration() => Cell::Number(dt.as_f64()),
+        Data::DateTime(dt) => Cell::Text(import::excel_serial_text(dt.as_f64())),
+        _ => Cell::Empty,
+    }
+}
+
+/// Hesap tablosunun veri içeren ilk sayfasını hücre tablosu olarak okur.
+fn read_spreadsheet(path: &std::path::Path) -> Result<(String, Vec<Vec<Cell>>), CommandError> {
+    use calamine::Reader;
+    let mut book = calamine::open_workbook_auto(path).map_err(io_err)?;
+    for name in book.sheet_names() {
+        let range = book.worksheet_range(&name).map_err(io_err)?;
+        if range.is_empty() {
+            continue;
+        }
+        let cells = range
+            .rows()
+            .map(|r| r.iter().map(sheet_cell).collect())
+            .collect();
+        return Ok((name, cells));
+    }
+    Err(CommandError::Internal {
+        message: "hesap tablosunda veri bulunan sayfa yok".into(),
+    })
+}
+
+/// Kullanıcının seçtiği CSV/metin ya da Excel/ODS dosyasını yeni çalışma
+/// sayfası olarak okur. Projeye yazmaz; arayüz tabloyu gösterir ve analizden
+/// önce `worksheet_put` ile gönderir. Vazgeçilirse `None` döner.
+#[tauri::command]
+async fn worksheet_import(
+    app: AppHandle,
+    options: DelimitedOptions,
+) -> Result<Option<ImportedFile>, CommandError> {
+    let all: Vec<&str> = TEXT_EXTENSIONS
+        .iter()
+        .chain(&SHEET_EXTENSIONS)
+        .copied()
+        .collect();
+    let picked = app
+        .dialog()
+        .file()
+        .add_filter("Veri dosyası", &all)
+        .blocking_pick_file();
+    let Some(p) = picked else { return Ok(None) };
+    let path = p.into_path().map_err(io_err)?;
+    let stem = path
+        .file_stem()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "Veri".into());
+    let ext = path
+        .extension()
+        .map(|e| e.to_string_lossy().to_lowercase())
+        .unwrap_or_default();
+    let (imported, sheet) = if SHEET_EXTENSIONS.contains(&ext.as_str()) {
+        let (sheet, cells) = read_spreadsheet(&path)?;
+        (
+            import::import_cells(cells, options.header, "ws1", &stem)?,
+            Some(sheet),
+        )
+    } else {
+        let bytes = std::fs::read(&path).map_err(io_err)?;
+        (
+            import::import_delimited(&bytes, &options, "ws1", &stem)?,
+            None,
+        )
+    };
+    Ok(Some(ImportedFile {
+        imported,
+        file_name: file_name(&path),
+        sheet,
+    }))
+}
+
 /// Projedeki analiz kayıtlarını siler ("Çıktıyı temizle").
 #[tauri::command]
 fn analyses_clear(state: State<'_, AppState>) -> Result<(), CommandError> {
@@ -230,7 +326,8 @@ pub fn run() {
             project_open,
             analyses_clear,
             design_create,
-            rsm_design_create
+            rsm_design_create,
+            worksheet_import
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
