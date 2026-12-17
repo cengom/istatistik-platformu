@@ -4,7 +4,7 @@ import { useI18n } from "../i18n";
 import { parseCell } from "../lib/numbers";
 import { VariablePicker } from "./VariablePicker";
 
-export type QualityKind = "control_chart" | "capability" | "time_weighted";
+export type QualityKind = "control_chart" | "capability" | "capability_report" | "time_weighted";
 
 interface Props {
   kind: QualityKind;
@@ -83,6 +83,8 @@ export function QualityDialog({ kind, worksheet, onRun, onClose }: Props) {
       });
     } else if (kind === "control_chart") {
       onRun({ kind, worksheet: worksheet.id, column, chart, subgroup, known: { mean: m, sigma: s } });
+    } else if (kind === "capability_report") {
+      onRun({ kind, worksheet: worksheet.id, column, subgroup, spec: { lsl: l, usl: u, target: tg } });
     } else if (distribution !== "normal") {
       onRun({ kind: "distribution_capability", worksheet: worksheet.id, column, spec: { lsl: l, usl: u, target: tg }, distribution });
     } else {
@@ -117,7 +119,9 @@ export function QualityDialog({ kind, worksheet, onRun, onClose }: Props) {
             ? t("tw.title")
             : kind === "control_chart"
               ? t("chart.title")
-              : distribution !== "normal"
+              : kind === "capability_report"
+                ? t("capr.title")
+                : distribution !== "normal"
                 ? t("cap.dist.title")
                 : t("cap.title")}
         </h2>
@@ -251,6 +255,7 @@ export function QualityDialog({ kind, worksheet, onRun, onClose }: Props) {
               </div>
             )}
             {/* Yer tutucu satır: uyarı çıkıp kaybolunca diyalog kaymasın. */}
+            {kind === "capability_report" && <p className="muted hint">{t("capr.hint")}</p>}
             <p className="muted hint reserve">{!specOk ? t("dialog.needSpec") : timeWeighted ? t(`tw.help.${twChart}`) : " "}</p>
           </>
         )}

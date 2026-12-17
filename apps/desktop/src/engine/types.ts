@@ -153,6 +153,7 @@ export type AnalysisSpec =
       within_method?: SigmaMethod;
       transform?: CapabilityTransform;
     }
+  | { kind: "capability_report"; worksheet: string; column: string; subgroup: SubgroupSpec; spec: SpecLimits }
   | { kind: "attribute_chart"; worksheet: string; chart: AttributeChartType; counts: string; size?: SampleSize }
   | {
       kind: "attribute_capability";
@@ -607,6 +608,13 @@ export type AnalysisOutput =
   | { kind: "logistic_regression"; result: LogisticResult; event: string; reference: string }
   | { kind: "control_chart"; result: ControlChartResult }
   | { kind: "capability"; result: CapabilityResult }
+  | {
+      kind: "capability_report";
+      chart: ChartType;
+      control: ControlChartResult;
+      capability: CapabilityResult;
+      probability: ProbabilityPlot;
+    }
   | { kind: "distribution_capability"; result: DistributionCapability }
   | { kind: "distribution_identification"; result: Identification }
   | { kind: "hypothesis_test"; result: TestResult }
