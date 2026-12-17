@@ -47,6 +47,7 @@ use crate::spc::tests::TestSettings;
 use crate::spc::time_weighted;
 use crate::spc::{ControlChartResult, SigmaMethod};
 use crate::stepwise::{self, SelectionMethod, SelectionResult};
+use crate::tolerance::{self, ToleranceResult};
 
 /// Dosya biçimi sürümü. Biçim değiştiğinde artırılır ve okuma tarafında
 /// eski sürümden yeniye dönüştürme yazılır.
@@ -174,6 +175,16 @@ pub enum AnalysisSpec {
         response: ColumnId,
         predictors: Vec<ColumnId>,
         intercept: bool,
+    },
+    /// Normal ve parametrik olmayan tolerans aralıkları.
+    ToleranceInterval {
+        worksheet: WorksheetId,
+        column: ColumnId,
+        /// Kapsanacak kitle oranı P.
+        #[serde(default = "default_confidence")]
+        proportion: f64,
+        #[serde(default = "default_confidence")]
+        confidence: f64,
     },
     /// Adımsal/ileri/geri tahminci seçimi (sabitli model).
     StepwiseRegression {
@@ -639,6 +650,9 @@ pub enum AnalysisOutput {
     StepwiseRegression {
         result: Box<SelectionResult>,
     },
+    ToleranceInterval {
+        result: ToleranceResult,
+    },
     RunChart {
         result: RunChartResult,
     },
@@ -834,6 +848,24 @@ impl AnalysisSpec {
                 };
                 Ok(AnalysisOutput::Regression {
                     result: regression::fit(&model)?,
+                })
+            }
+            AnalysisSpec::ToleranceInterval {
+                worksheet,
+                column,
+                proportion,
+                confidence,
+            } => {
+                let ws = project.worksheet(worksheet)?;
+                let x: Vec<f64> = ws
+                    .column(column)?
+                    .as_numeric()?
+                    .iter()
+                    .flatten()
+                    .copied()
+                    .collect();
+                Ok(AnalysisOutput::ToleranceInterval {
+                    result: tolerance::tolerance_interval(&x, *proportion, *confidence)?,
                 })
             }
             AnalysisSpec::StepwiseRegression {

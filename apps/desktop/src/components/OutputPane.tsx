@@ -18,6 +18,7 @@ import { BoxPlotView } from "./BoxPlotView";
 import { FittedLineView } from "./FittedLineView";
 import { RunChartView } from "./RunChartView";
 import { MultiVariView } from "./MultiVariView";
+import { ToleranceView } from "./ToleranceView";
 import { LogisticView } from "./LogisticView";
 import { StepwiseSteps } from "./StepwiseView";
 import { Type1View } from "./Type1View";
@@ -58,6 +59,7 @@ function observations(r: AnalysisRecord): number | null {
     case "run_chart":
       return r.output.result.values.length * r.output.result.subgroup_size;
     case "multi_vari":
+    case "tolerance_interval":
       return r.output.result.n;
     case "box_plot":
       return r.output.result.boxes.reduce((a, b) => a + b.n, 0);
@@ -132,6 +134,7 @@ const TITLES: Record<AnalysisRecord["output"]["kind"], MessageKey> = {
   fitted_line: "fit.title",
   run_chart: "run.title",
   multi_vari: "mv.title",
+  tolerance_interval: "tol.title",
   logistic_regression: "logit.title",
   control_chart: "chart.title",
   capability: "cap.title",
@@ -460,6 +463,13 @@ function Entry({ e, stale, onRerun }: { e: OutputEntry; stale: boolean; onRerun:
         <MultiVariView
           result={r.output.result}
           response={e.names[r.spec.response] ?? r.spec.response}
+          copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />}
+        />
+      )}
+      {r.output.kind === "tolerance_interval" && r.spec.kind === "tolerance_interval" && (
+        <ToleranceView
+          result={r.output.result}
+          title={`${t("tol.title")}: ${e.names[r.spec.column] ?? r.spec.column}`}
           copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />}
         />
       )}

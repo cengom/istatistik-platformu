@@ -101,6 +101,7 @@ export type AnalysisSpec =
   | { kind: "box_plot"; worksheet: string; columns: string[]; group?: string | null }
   | { kind: "run_chart"; worksheet: string; column: string; subgroup_size?: number }
   | { kind: "multi_vari"; worksheet: string; response: string; factors: string[] }
+  | { kind: "tolerance_interval"; worksheet: string; column: string; proportion: number; confidence: number }
   | { kind: "fitted_line"; worksheet: string; response: string; predictor: string; order?: number; confidence?: number }
   | {
       kind: "stepwise_regression";
@@ -602,6 +603,7 @@ export type AnalysisOutput =
   | { kind: "fitted_line"; result: FittedLineResult }
   | { kind: "run_chart"; result: RunChartResult }
   | { kind: "multi_vari"; result: MultiVariResult }
+  | { kind: "tolerance_interval"; result: ToleranceResult }
   | { kind: "logistic_regression"; result: LogisticResult; event: string; reference: string }
   | { kind: "control_chart"; result: ControlChartResult }
   | { kind: "capability"; result: CapabilityResult }
@@ -1243,6 +1245,32 @@ export interface OptimizerResult {
   profiles: OptimizerProfile[];
 }
 
+// Kaynak: crates/engine/src/tolerance.rs
+export interface ToleranceResult {
+  n: number;
+  mean: number;
+  std_dev: number;
+  proportion: number;
+  confidence: number;
+  normal: {
+    k_two_sided: number;
+    lower: number;
+    upper: number;
+    k_one_sided: number;
+    lower_one_sided: number;
+    upper_one_sided: number;
+  };
+  nonparametric: {
+    lower: number;
+    upper: number;
+    achieved: number;
+    lower_one_sided: number;
+    upper_one_sided: number;
+    achieved_one_sided: number;
+  };
+  normality_p: number | null;
+  data: number[];
+}
 // Kaynak: crates/engine/src/glm.rs
 export interface GlmCoefficient {
   term: string;
