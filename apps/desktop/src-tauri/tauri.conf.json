@@ -33,6 +33,20 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
-    "category": "Productivity"
+    "category": "Productivity",
+    "shortDescription": "Kalite ve süreç iyileştirme için istatistik programı",
+    "longDescription": "Kontrol grafikleri, süreç yeterliliği, ölçüm sistemi analizi, regresyon, ANOVA ve deney tasarımı.",
+    "macOS": {
+      "minimumSystemVersion": "11.0"
+    },
+    "windows": {
+      "nsis": {
+        "languages": [
+          "Turkish",
+          "English"
+        ],
+        "installMode": "currentUser"
+      }
+    }
   }
 }

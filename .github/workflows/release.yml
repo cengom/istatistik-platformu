@@ -1,0 +1,62 @@
+# Kurulum paketleri: macOS (.dmg, Apple Silicon + Intel tek paket) ve
+# Windows (.msi ve kurulum .exe).
+#
+# - Elle çalıştırma (Actions → "Kurulum paketleri" → Run workflow): paketler
+#   yalnızca çalışmanın "Artifacts" bölümüne yüklenir, sürüm yayımlanmaz.
+# - `v` ile başlayan etiket (ör. v0.1.0) gönderilince: paketler aynı etiketli
+#   TASLAK GitHub sürümüne eklenir; yayımlama elle yapılır.
+#
+# Paketler henüz imzasızdır; kurulumda görülen uyarılar ve imzalama için
+# gerekenler docs/KURULUM.md içindedir.
+
+name: Kurulum paketleri
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+jobs:
+  bundle:
+    name: Paket (${{ matrix.name }})
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS
+            os: macos-latest
+            args: --target universal-apple-darwin
+          - name: Windows
+            os: windows-latest
+            args: ""
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.os == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+      - name: Arayüz bağımlılıkları
+        working-directory: apps/desktop
+        run: npm ci
+      - uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: apps/desktop
+          args: ${{ matrix.args }}
+          # Etiket yoksa yalnızca derlenir (sürüm oluşturulmaz).
+          tagName: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}
+          releaseName: ${{ startsWith(github.ref, 'refs/tags/') && format('İstatistik Platformu {0}', github.ref_name) || '' }}
+          releaseBody: "Kurulum: docs/KURULUM.md. Paketler henüz imzasızdır."
+          releaseDraft: true
+          uploadWorkflowArtifacts: true
+          workflowArtifactNamePattern: "[platform]-[arch]-[bundle]"
