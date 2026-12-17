@@ -8,6 +8,7 @@ import { CorrelationDialog } from "./components/CorrelationDialog";
 import { BoxPlotDialog } from "./components/BoxPlotDialog";
 import { FittedLineDialog } from "./components/FittedLineDialog";
 import { RunChartDialog } from "./components/RunChartDialog";
+import { MultiVariDialog } from "./components/MultiVariDialog";
 import { StepwiseDialog } from "./components/StepwiseDialog";
 import { LogisticDialog } from "./components/LogisticDialog";
 import { Type1Dialog } from "./components/Type1Dialog";
@@ -56,6 +57,8 @@ function specTitle(spec: AnalysisSpec): MessageKey {
       return "fit.title";
     case "run_chart":
       return "run.title";
+    case "multi_vari":
+      return "mv.title";
     case "correlation":
       return spec.method === "spearman" ? "corr.titleSpearman" : "corr.titlePearson";
     case "regression":
@@ -140,6 +143,7 @@ export default function App() {
   const [linOpen, setLinOpen] = useState(false);
   const [corrOpen, setCorrOpen] = useState(false);
   const [boxOpen, setBoxOpen] = useState(false);
+  const [mvOpen, setMvOpen] = useState(false);
   const [glmOpen, setGlmOpen] = useState(false);
   const [stepOpen, setStepOpen] = useState(false);
   const [fitOpen, setFitOpen] = useState(false);
@@ -251,6 +255,7 @@ export default function App() {
     setLinOpen(false);
     setCorrOpen(false);
     setBoxOpen(false);
+    setMvOpen(false);
     setGlmOpen(false);
     setStepOpen(false);
     setFitOpen(false);
@@ -422,6 +427,7 @@ export default function App() {
               label={t("menu.quality")}
               items={[
                 { label: t("menu.runChart"), onSelect: () => setRunOpen(true) },
+                { label: t("menu.multiVari"), onSelect: () => setMvOpen(true) },
                 { label: t("menu.controlChart"), onSelect: () => setQuality("control_chart") },
                 { label: t("menu.attributeChart"), onSelect: () => setAttrOpen(true) },
                 { label: t("menu.timeWeighted"), onSelect: () => setQuality("time_weighted") },
@@ -548,6 +554,7 @@ export default function App() {
         {fitOpen && <FittedLineDialog worksheet={worksheet} onRun={run} onClose={() => setFitOpen(false)} />}
         {glmOpen && <GlmDialog worksheet={worksheet} onRun={run} onClose={() => setGlmOpen(false)} />}
         {stepOpen && <StepwiseDialog worksheet={worksheet} onRun={run} onClose={() => setStepOpen(false)} />}
+        {mvOpen && <MultiVariDialog worksheet={worksheet} onRun={run} onClose={() => setMvOpen(false)} />}
         {boxOpen && <BoxPlotDialog worksheet={worksheet} onRun={run} onClose={() => setBoxOpen(false)} />}
         {corrOpen && <CorrelationDialog worksheet={worksheet} onRun={run} onClose={() => setCorrOpen(false)} />}
         {logitOpen && <LogisticDialog worksheet={worksheet} onRun={run} onClose={() => setLogitOpen(false)} />}

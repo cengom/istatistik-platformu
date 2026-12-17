@@ -17,6 +17,7 @@ import { CorrelationView } from "./CorrelationView";
 import { BoxPlotView } from "./BoxPlotView";
 import { FittedLineView } from "./FittedLineView";
 import { RunChartView } from "./RunChartView";
+import { MultiVariView } from "./MultiVariView";
 import { LogisticView } from "./LogisticView";
 import { StepwiseSteps } from "./StepwiseView";
 import { Type1View } from "./Type1View";
@@ -56,6 +57,8 @@ function observations(r: AnalysisRecord): number | null {
       return r.output.result.n;
     case "run_chart":
       return r.output.result.values.length * r.output.result.subgroup_size;
+    case "multi_vari":
+      return r.output.result.n;
     case "box_plot":
       return r.output.result.boxes.reduce((a, b) => a + b.n, 0);
     case "correlation": {
@@ -128,6 +131,7 @@ const TITLES: Record<AnalysisRecord["output"]["kind"], MessageKey> = {
   box_plot: "box.title",
   fitted_line: "fit.title",
   run_chart: "run.title",
+  multi_vari: "mv.title",
   logistic_regression: "logit.title",
   control_chart: "chart.title",
   capability: "cap.title",
@@ -452,6 +456,13 @@ function Entry({ e, stale, onRerun }: { e: OutputEntry; stale: boolean; onRerun:
           </>
         );
       })()}
+      {r.output.kind === "multi_vari" && r.spec.kind === "multi_vari" && (
+        <MultiVariView
+          result={r.output.result}
+          response={e.names[r.spec.response] ?? r.spec.response}
+          copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />}
+        />
+      )}
       {r.output.kind === "run_chart" && r.spec.kind === "run_chart" && (
         <RunChartView
           result={r.output.result}

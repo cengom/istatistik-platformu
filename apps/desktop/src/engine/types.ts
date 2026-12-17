@@ -100,6 +100,7 @@ export type AnalysisSpec =
   | { kind: "correlation"; worksheet: string; columns: string[]; method?: CorrelationMethod; confidence?: number }
   | { kind: "box_plot"; worksheet: string; columns: string[]; group?: string | null }
   | { kind: "run_chart"; worksheet: string; column: string; subgroup_size?: number }
+  | { kind: "multi_vari"; worksheet: string; response: string; factors: string[] }
   | { kind: "fitted_line"; worksheet: string; response: string; predictor: string; order?: number; confidence?: number }
   | {
       kind: "stepwise_regression";
@@ -600,6 +601,7 @@ export type AnalysisOutput =
   | { kind: "box_plot"; result: { boxes: BoxStats[] } }
   | { kind: "fitted_line"; result: FittedLineResult }
   | { kind: "run_chart"; result: RunChartResult }
+  | { kind: "multi_vari"; result: MultiVariResult }
   | { kind: "logistic_regression"; result: LogisticResult; event: string; reference: string }
   | { kind: "control_chart"; result: ControlChartResult }
   | { kind: "capability"; result: CapabilityResult }
@@ -1273,4 +1275,14 @@ export interface GlmResult {
   adj_r_squared: number;
   pred_r_squared: number | null;
   means: { factor: number; level: string; mean: number; se: number }[];
+}
+
+// Kaynak: crates/engine/src/multivari.rs
+export interface MultiVariResult {
+  n: number;
+  factors: { name: string; levels: string[] }[];
+  /** means[d]: ilk d + 1 faktörün düzey kombinasyonlarının ortalamaları. */
+  means: { key: number[]; n: number; mean: number }[][];
+  grand_mean: number;
+  points: [number[], number][];
 }
