@@ -1325,3 +1325,21 @@ export interface MultiVariResult {
   grand_mean: number;
   points: [number[], number][];
 }
+
+export interface ImportOptions {
+  delimiter?: string | null;
+  decimal?: "auto" | "dot" | "comma";
+  header?: "auto" | "yes" | "no";
+}
+
+/** İçe aktarma sonucu ve motorun verdiği kararlar. */
+export interface ImportedFile {
+  worksheet: Worksheet;
+  rows: number;
+  header: boolean;
+  delimiter?: string;
+  decimal?: "auto" | "dot" | "comma";
+  encoding?: string;
+  file_name: string;
+  sheet?: string;
+}

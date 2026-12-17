@@ -27,7 +27,7 @@ import { OutputPane, type OutputEntry } from "./components/OutputPane";
 import { QualityDialog, type QualityKind } from "./components/QualityDialog";
 import { SAMPLES, sampleSheet } from "./samples";
 import { WorksheetGrid } from "./components/WorksheetGrid";
-import { clearAnalyses, createDesign, createRsmDesign, newProject, openProject, putWorksheet, runAnalysis, saveProject } from "./engine/api";
+import { clearAnalyses, createDesign, createRsmDesign, importWorksheet, newProject, openProject, putWorksheet, runAnalysis, saveProject } from "./engine/api";
 import type { AnalysisSpec, CommandError, DesignTable, HypothesisType } from "./engine/types";
 import { I18nContext, type Lang, type MessageKey, localeOf, makeTranslator, type Translate } from "./i18n";
 import { emptySheet, fromWorksheet, newColumnId, toWorksheet, type SheetState } from "./sheet";
@@ -311,6 +311,26 @@ export default function App() {
     window.addEventListener("mouseup", up);
   };
 
+  /** Dış dosyayı okur ve çalışma sayfasının yerine koyar. */
+  const importData = async () => {
+    try {
+      const r = await importWorksheet();
+      if (!r) return;
+      const parts = [
+        t("import.done", { file: r.file_name, rows: r.rows, cols: r.worksheet.columns.length }),
+      ];
+      if (r.sheet) parts.push(t("import.sheet", { name: r.sheet }));
+      if (r.delimiter) parts.push(t("import.delimiter", { d: r.delimiter === "\t" ? t("import.tab") : r.delimiter }));
+      if (r.decimal) parts.push(t(r.decimal === "comma" ? "import.decimalComma" : "import.decimalDot"));
+      if (r.encoding) parts.push(r.encoding);
+      if (!r.header) parts.push(t("import.noHeader"));
+      setSheet(fromWorksheet(r.worksheet, i18n.locale));
+      setNote(parts.join(" · "));
+    } catch (e) {
+      fileError(e);
+    }
+  };
+
   const loadSample = (id: string) => {
     const sample = SAMPLES.find((s) => s.id === id);
     if (!sample) return;
@@ -391,6 +411,7 @@ export default function App() {
                 { label: `${t("menu.open")}  ${shortcut("O")}`, onSelect: () => guard(open) },
                 { label: `${t("menu.save")}  ${shortcut("S")}`, onSelect: () => void save(false) },
                 { label: `${t("menu.saveAs")}  ${shortcut("S", true)}`, onSelect: () => void save(true) },
+                { label: t("menu.import"), onSelect: () => guard(() => void importData()) },
               ]}
             />
             <MenuButton
