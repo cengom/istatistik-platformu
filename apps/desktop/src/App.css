@@ -78,6 +78,7 @@ table.result thead th { color: var(--muted); font-weight: 500; }
 
 .dialog-backdrop { position: fixed; inset: 0; background: rgba(15, 20, 30, 0.35); display: grid; place-items: center; z-index: 100; }
 .dialog { background: var(--panel); border-radius: 10px; padding: 18px 22px; width: min(640px, 92vw); max-height: 88vh; overflow: auto; box-shadow: 0 10px 30px rgba(0,0,0,0.2); }
+.dialog.wide { width: min(820px, 94vw); }
 .dialog h2 { margin: 0 0 12px; font-size: 16px; }
 .dialog fieldset { border: 1px solid var(--line); border-radius: 6px; margin: 8px 0; padding: 8px 12px; }
 .dialog .check { display: flex; align-items: center; gap: 6px; padding: 2px 0; }
@@ -166,6 +167,7 @@ table.result td.cell-stack { line-height: 1.35; }
 .factor-table { border-collapse: collapse; margin: 6px 0 10px; }
 .factor-table th, .factor-table td { padding: 3px 6px; text-align: left; font-size: 13px; }
 .factor-table input { width: 100%; }
+.goal-table input.small { width: 76px; }
 table.result th.indent-1 { padding-left: 18px; font-weight: 500; }
 table.result th.indent-2 { padding-left: 32px; font-weight: 400; }
 table.result td.text { text-align: left; color: #4b5563; }

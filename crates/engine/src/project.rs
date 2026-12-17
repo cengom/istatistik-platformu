@@ -30,6 +30,7 @@ use crate::hypothesis::{self, Alternative, TestResult};
 use crate::linearity;
 use crate::logistic;
 use crate::nonparametric;
+use crate::optimize::{self, OptimizerResult, ResponseGoal};
 use crate::power;
 use crate::regression::{self, LinearModel, RegressionResult};
 use crate::rsm::{self, RsmResult};
@@ -412,6 +413,13 @@ pub enum AnalysisSpec {
         response: ColumnId,
         factors: Vec<ColumnId>,
     },
+    /// Her yanıt için ikinci derece model; `goals[i]` `responses[i]` içindir.
+    ResponseOptimizer {
+        worksheet: WorksheetId,
+        responses: Vec<ColumnId>,
+        goals: Vec<ResponseGoal>,
+        factors: Vec<ColumnId>,
+    },
     Factorial {
         worksheet: WorksheetId,
         response: ColumnId,
@@ -674,6 +682,9 @@ pub enum AnalysisOutput {
     },
     ResponseSurface {
         result: Box<RsmResult>,
+    },
+    ResponseOptimizer {
+        result: Box<OptimizerResult>,
     },
     Factorial {
         result: Box<FactorialResult>,
@@ -1386,6 +1397,43 @@ impl AnalysisSpec {
                     .collect();
                 Ok(AnalysisOutput::ResponseSurface {
                     result: Box::new(rsm::analyze_rsm(&yy, &data)?),
+                })
+            }
+            AnalysisSpec::ResponseOptimizer {
+                worksheet,
+                responses,
+                goals,
+                factors,
+            } => {
+                let ws = project.worksheet(worksheet)?;
+                let named = |ids: &[ColumnId]| {
+                    ids.iter()
+                        .map(|c| {
+                            let col = ws.column(c)?;
+                            Ok((col.name.clone(), col.as_numeric()?.to_vec()))
+                        })
+                        .collect::<StatResult<Vec<_>>>()
+                };
+                let ys = named(responses)?;
+                let xs = named(factors)?;
+                // Herhangi bir yanıtı ya da faktörü eksik olan satır atılır;
+                // tüm modeller aynı satırlarla kurulur.
+                let len = ys.iter().chain(&xs).map(|c| c.1.len()).min().unwrap_or(0);
+                let rows: Vec<usize> = (0..len)
+                    .filter(|&i| ys.iter().chain(&xs).all(|c| c.1[i].is_some()))
+                    .collect();
+                let pick = |cols: &[(String, Vec<Option<f64>>)]| -> Vec<(String, Vec<f64>)> {
+                    cols.iter()
+                        .map(|(n, v)| {
+                            (
+                                n.clone(),
+                                rows.iter().map(|&i| v[i].unwrap_or_default()).collect(),
+                            )
+                        })
+                        .collect()
+                };
+                Ok(AnalysisOutput::ResponseOptimizer {
+                    result: Box::new(optimize::optimize_responses(&pick(&ys), &pick(&xs), goals)?),
                 })
             }
             AnalysisSpec::Factorial {

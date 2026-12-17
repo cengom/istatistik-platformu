@@ -16,6 +16,7 @@ import { FactorDialog, type FactorKind } from "./components/FactorDialog";
 import { HYPOTHESIS_TYPES, HypothesisDialog } from "./components/HypothesisDialog";
 import { DesignDialog, FactorialDialog } from "./components/DoeDialog";
 import { RsmAnalyzeDialog, RsmDesignDialog } from "./components/RsmDialog";
+import { OptimizerDialog } from "./components/OptimizerDialog";
 import { CATEGORICAL_KINDS, type CategoricalKind, CategoricalDialog } from "./components/CategoricalDialog";
 import { MenuButton } from "./components/MenuButton";
 import { OutputPane, type OutputEntry } from "./components/OutputPane";
@@ -109,6 +110,8 @@ function specTitle(spec: AnalysisSpec): MessageKey {
       return "doe.title";
     case "response_surface":
       return "rsm.title";
+    case "response_optimizer":
+      return "opt.title";
   }
 }
 
@@ -123,7 +126,7 @@ export default function App() {
   const [hypothesis, setHypothesis] = useState<HypothesisType | null>(null);
   const [factorDialog, setFactorDialog] = useState<FactorKind | null>(null);
   const [categorical, setCategorical] = useState<CategoricalKind | null>(null);
-  const [doeDialog, setDoeDialog] = useState<"create" | "analyze" | "rsmCreate" | "rsmAnalyze" | null>(null);
+  const [doeDialog, setDoeDialog] = useState<"create" | "analyze" | "rsmCreate" | "rsmAnalyze" | "optimizer" | null>(null);
   const [attrOpen, setAttrOpen] = useState(false);
   const [attrCapOpen, setAttrCapOpen] = useState(false);
   const [paretoOpen, setParetoOpen] = useState(false);
@@ -426,6 +429,7 @@ export default function App() {
                 { label: t("menu.doeAnalyze"), onSelect: () => setDoeDialog("analyze") },
                 { label: t("menu.rsmCreate"), onSelect: () => setDoeDialog("rsmCreate") },
                 { label: t("menu.rsmAnalyze"), onSelect: () => setDoeDialog("rsmAnalyze") },
+                { label: t("menu.optimizer"), onSelect: () => setDoeDialog("optimizer") },
               ]}
             />
           </div>
@@ -564,6 +568,9 @@ export default function App() {
         )}
         {doeDialog === "rsmAnalyze" && (
           <RsmAnalyzeDialog worksheet={worksheet} onRun={run} onClose={() => setDoeDialog(null)} />
+        )}
+        {doeDialog === "optimizer" && (
+          <OptimizerDialog worksheet={worksheet} onRun={run} onClose={() => setDoeDialog(null)} />
         )}
         {categorical && (
           <CategoricalDialog
