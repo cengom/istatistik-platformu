@@ -17,6 +17,7 @@ import { CorrelationView } from "./CorrelationView";
 import { BoxPlotView } from "./BoxPlotView";
 import { FittedLineView } from "./FittedLineView";
 import { RunChartView } from "./RunChartView";
+import { CapabilityReportView } from "./CapabilityReportView";
 import { MultiVariView } from "./MultiVariView";
 import { ToleranceView } from "./ToleranceView";
 import { LogisticView } from "./LogisticView";
@@ -67,6 +68,8 @@ function observations(r: AnalysisRecord): number | null {
       const ns = r.output.result.pairs.map((p) => p.n);
       return ns.length > 0 && ns.every((n) => n === ns[0]) ? ns[0] : null;
     }
+    case "capability_report":
+      return r.output.capability.n;
     case "capability":
     case "distribution_capability":
     case "distribution_identification":
@@ -138,6 +141,7 @@ const TITLES: Record<AnalysisRecord["output"]["kind"], MessageKey> = {
   logistic_regression: "logit.title",
   control_chart: "chart.title",
   capability: "cap.title",
+  capability_report: "capr.title",
   distribution_capability: "cap.dist.title",
   distribution_identification: "distid.title",
   hypothesis_test: "hyp.title",
@@ -514,6 +518,15 @@ function Entry({ e, stale, onRerun }: { e: OutputEntry; stale: boolean; onRerun:
       )}
       {r.output.kind === "control_chart" && (
         <ControlChartView result={r.output.result} copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />} />
+      )}
+      {r.output.kind === "capability_report" && r.spec.kind === "capability_report" && (
+        <CapabilityReportView
+          control={r.output.control}
+          capability={r.output.capability}
+          probability={r.output.probability}
+          title={`${t("prob.title")}: ${e.names[r.spec.column] ?? r.spec.column}`}
+          copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />}
+        />
       )}
       {r.output.kind === "capability" && (
         <CapabilityView
