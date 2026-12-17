@@ -22,6 +22,7 @@ pub mod doe;
 pub mod error;
 pub mod fitted_line;
 pub mod gage_type1;
+pub mod glm;
 pub mod graphs;
 pub mod hypothesis;
 pub mod linearity;
