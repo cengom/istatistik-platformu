@@ -18,6 +18,7 @@ import { BoxPlotView } from "./BoxPlotView";
 import { FittedLineView } from "./FittedLineView";
 import { RunChartView } from "./RunChartView";
 import { LogisticView } from "./LogisticView";
+import { StepwiseSteps } from "./StepwiseView";
 import { Type1View } from "./Type1View";
 import { TimeWeightedView } from "./TimeWeightedView";
 import { EqualVariancesView, GageView, OneWayView, TwoWayView } from "./AnovaView";
@@ -46,6 +47,8 @@ function observations(r: AnalysisRecord): number | null {
     case "regression":
     case "logistic_regression":
       return r.output.result.n;
+    case "stepwise_regression":
+      return r.output.result.fit.n;
     case "fitted_line":
       return r.output.result.n;
     case "run_chart":
@@ -114,6 +117,7 @@ function observations(r: AnalysisRecord): number | null {
 const TITLES: Record<AnalysisRecord["output"]["kind"], MessageKey> = {
   descriptive: "desc.title",
   regression: "reg.title",
+  stepwise_regression: "step.title",
   correlation: "corr.title",
   box_plot: "box.title",
   fitted_line: "fit.title",
@@ -424,6 +428,21 @@ function Entry({ e, stale, onRerun }: { e: OutputEntry; stale: boolean; onRerun:
           copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />}
         />
       )}
+      {r.output.kind === "stepwise_regression" && r.spec.kind === "stepwise_regression" && (() => {
+        const names = r.spec.predictors.map((p) => e.names[p] ?? p);
+        const res = r.output.result;
+        return (
+          <>
+            <StepwiseSteps result={res} names={names} />
+            <RegressionView
+              result={res.fit}
+              response={e.names[r.spec.response] ?? r.spec.response}
+              terms={res.selected.map((i) => names[i])}
+              copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />}
+            />
+          </>
+        );
+      })()}
       {r.output.kind === "run_chart" && r.spec.kind === "run_chart" && (
         <RunChartView
           result={r.output.result}
