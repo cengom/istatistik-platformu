@@ -780,6 +780,9 @@ export interface OneWayResult {
   adj_r_squared: number;
   groups: GroupStats[];
   tukey?: PairComparison[];
+  /** Fisher LSD; `q` alanı |t|. */
+  fisher?: PairComparison[];
+  games_howell?: PairComparison[];
 }
 
 export interface KappaValue {

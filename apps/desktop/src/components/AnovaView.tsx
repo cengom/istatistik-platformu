@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import type {
   EqualVariancesResult,
   GageComponent,
@@ -70,7 +70,17 @@ export function SourceTable({ rows, factorName, names }: { rows: SourceRow[]; fa
 }
 
 /** Tukey çoklu karşılaştırma tablosu. */
-export function TukeyTable({ pairs, confidence }: { pairs: PairComparison[]; confidence: number }) {
+export function TukeyTable({
+  pairs,
+  confidence,
+  stat = "q",
+  pLabel,
+}: {
+  pairs: PairComparison[];
+  confidence: number;
+  stat?: string;
+  pLabel?: string;
+}) {
   const { t, locale } = useI18n();
   const f = (v: number) => formatNumber(v, locale);
   const level = formatNumber(confidence * 100, locale, 3);
@@ -81,8 +91,8 @@ export function TukeyTable({ pairs, confidence }: { pairs: PairComparison[]; con
           <th>{t("anova.pair")}</th>
           <th>{t("anova.diff")}</th>
           <th>{t("hyp.ci", { level })}</th>
-          <th>q</th>
-          <th>{t("anova.adjP")}</th>
+          <th>{stat}</th>
+          <th>{pLabel ?? t("anova.adjP")}</th>
         </tr>
       </thead>
       <tbody>
@@ -156,14 +166,46 @@ export function OneWayView({ result: r, factorName }: { result: OneWayResult; fa
         </tbody>
       </table>
       <p className="muted hint">{t("anova.ciNote")}</p>
-      {r.tukey && r.tukey.length > 0 && (
-        <>
-          <h4>{t("anova.tukey", { level })}</h4>
-          <TukeyTable pairs={r.tukey} confidence={r.confidence} />
-          <p className="muted hint">{t("anova.tukeyNote")}</p>
-        </>
-      )}
+      <Comparisons r={r} level={level} />
       {p !== null && <p className="conclusion">{t(p < 0.05 ? "anova.differ" : "anova.noDiffer")}</p>}
+    </>
+  );
+}
+
+type CompMethod = "tukey" | "fisher" | "games_howell";
+
+/** Çoklu karşılaştırma: motor üç yöntemi de hesaplar, burada biri seçilip gösterilir. */
+function Comparisons({ r, level }: { r: OneWayResult; level: string }) {
+  const { t } = useI18n();
+  const [method, setMethod] = useState<CompMethod>("tukey");
+  const available: CompMethod[] = (["tukey", "fisher", "games_howell"] as const).filter((m) => (r[m]?.length ?? 0) > 0);
+  if (available.length === 0) return null;
+  const m = available.includes(method) ? method : available[0];
+  const pairs = r[m] ?? [];
+  return (
+    <>
+      <div className="comp-head">
+        <h4>{t(`anova.comp.${m}` as MessageKey, { level })}</h4>
+        {available.length > 1 && (
+          <label className="inline-field">
+            <span>{t("anova.comp.method")}</span>
+            <select value={m} onChange={(e) => setMethod(e.target.value as CompMethod)}>
+              {available.map((x) => (
+                <option key={x} value={x}>
+                  {t(`anova.comp.name.${x}` as MessageKey)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
+      <TukeyTable
+        pairs={pairs}
+        confidence={r.confidence}
+        stat={m === "fisher" ? "|t|" : "q"}
+        pLabel={m === "fisher" ? t("anova.comp.individualP") : undefined}
+      />
+      <p className="muted hint">{t(`anova.comp.note.${m}` as MessageKey)}</p>
     </>
   );
 }
