@@ -118,6 +118,8 @@ export type AnalysisSpec =
   | { kind: "bar_chart"; worksheet: string; category: string; value?: string | null; statistic?: CategoryStatistic }
   | { kind: "pie_chart"; worksheet: string; category: string; value?: string | null }
   | { kind: "graphical_summary"; worksheet: string; column: string; confidence?: number }
+  | { kind: "time_series_plot"; worksheet: string; columns: string[]; time?: string | null }
+  | { kind: "distribution_plot"; distribution: CalcDistribution; shade?: Shade | null }
   | { kind: "run_chart"; worksheet: string; column: string; subgroup_size?: number }
   | { kind: "multi_vari"; worksheet: string; response: string; factors: string[] }
   | { kind: "tolerance_interval"; worksheet: string; column: string; proportion: number; confidence: number }
@@ -709,6 +711,8 @@ export type AnalysisOutput =
   | { kind: "bar_chart"; result: CategoryChart }
   | { kind: "pie_chart"; result: CategoryChart }
   | { kind: "graphical_summary"; result: GraphicalSummary }
+  | { kind: "time_series_plot"; result: TimeSeriesPlot }
+  | { kind: "distribution_plot"; result: DistPlot }
   | { kind: "power_sample_size"; result: PowerResult }
   | { kind: "gage_linearity"; result: LinearityResult }
   | { kind: "gage_type1"; result: Type1Result }
@@ -929,6 +933,26 @@ export interface CalcResult {
   mode: CalcMode;
   discrete: boolean;
   rows: { input: number; output: number; cumulative_at?: number }[];
+}
+
+/** Dağılım grafiğinde taranan bölge. */
+export type Shade =
+  | { type: "left"; x: number }
+  | { type: "right"; x: number }
+  | { type: "between"; lower: number; upper: number }
+  | { type: "outside"; lower: number; upper: number };
+export interface DistPlot {
+  distribution: CalcDistribution;
+  discrete: boolean;
+  /** (x, yoğunluk ya da P(X = x)). */
+  points: [number, number][];
+  shade?: Shade;
+  probability?: number;
+}
+
+export interface TimeSeriesPlot {
+  series: { name: string; values: (number | null)[] }[];
+  labels?: string[];
 }
 
 export type OutlierSide = "either" | "smallest" | "largest";

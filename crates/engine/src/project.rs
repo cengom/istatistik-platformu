@@ -398,6 +398,20 @@ pub enum AnalysisSpec {
         #[serde(default = "default_confidence")]
         confidence: f64,
     },
+    /// Zaman serisi grafiği: sütunlar satır sırasıyla, isteğe bağlı zaman
+    /// etiketi sütunu.
+    TimeSeriesPlot {
+        worksheet: WorksheetId,
+        columns: Vec<ColumnId>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        time: Option<ColumnId>,
+    },
+    /// Olasılık dağılım grafiği (çalışma sayfası gerekmez).
+    DistributionPlot {
+        distribution: calculator::CalcDistribution,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        shade: Option<calculator::Shade>,
+    },
     /// Grafiksel özet: tanımlayıcılar, histogram, kutu, normallik ve güven
     /// aralıkları tek çıktıda.
     GraphicalSummary {
@@ -940,6 +954,12 @@ pub enum AnalysisOutput {
     GraphicalSummary {
         result: Box<graphs::GraphicalSummary>,
     },
+    TimeSeriesPlot {
+        result: graphs::TimeSeriesPlot,
+    },
+    DistributionPlot {
+        result: calculator::DistPlot,
+    },
     PieChart {
         result: graphs::CategoryChart,
     },
@@ -1410,6 +1430,47 @@ impl AnalysisSpec {
                     result: graphs::interval_plot(&groups, *confidence)?,
                 })
             }
+            AnalysisSpec::TimeSeriesPlot {
+                worksheet,
+                columns,
+                time,
+            } => {
+                let ws = project.worksheet(worksheet)?;
+                if columns.is_empty() {
+                    return Err(StatError::NotEnoughData { needed: 1, got: 0 });
+                }
+                let series = columns
+                    .iter()
+                    .map(|id| {
+                        let c = ws.column(id)?;
+                        Ok(graphs::TimeSeries {
+                            name: c.name.clone(),
+                            values: c.as_numeric()?.to_vec(),
+                        })
+                    })
+                    .collect::<StatResult<Vec<_>>>()?;
+                if series.iter().all(|s| s.values.iter().all(Option::is_none)) {
+                    return Err(StatError::NotEnoughData { needed: 1, got: 0 });
+                }
+                let labels = match time {
+                    Some(t) => Some(
+                        labels(ws, t)?
+                            .into_iter()
+                            .map(Option::unwrap_or_default)
+                            .collect(),
+                    ),
+                    None => None,
+                };
+                Ok(AnalysisOutput::TimeSeriesPlot {
+                    result: graphs::TimeSeriesPlot { series, labels },
+                })
+            }
+            AnalysisSpec::DistributionPlot {
+                distribution,
+                shade,
+            } => Ok(AnalysisOutput::DistributionPlot {
+                result: calculator::distribution_plot(*distribution, *shade)?,
+            }),
             AnalysisSpec::GraphicalSummary {
                 worksheet,
                 column,
@@ -2675,6 +2736,43 @@ mod tests {
         };
         assert_eq!(columns[0].summary.n, 4);
         assert_eq!(columns[0].summary.n_missing, 1);
+    }
+
+    #[test]
+    fn time_series_spec_keeps_gaps_and_labels() {
+        // Eksik gözlem `None` olarak kalır (çizgi kesilir); etiket sütunu metne çevrilir.
+        let mut p = sample_project();
+        ws_text(&mut p, "t", ["Oca", "Şub", "Mar", "Nis", "May"]);
+        let json =
+            r#"{"kind":"time_series_plot","worksheet":"ws1","columns":["x","y"],"time":"t"}"#;
+        let spec: AnalysisSpec = serde_json::from_str(json).unwrap();
+        let AnalysisOutput::TimeSeriesPlot { result } = spec.run(&p).unwrap() else {
+            panic!("wrong output kind");
+        };
+        assert_eq!(result.series.len(), 2);
+        assert_eq!(result.series[1].name, "Ağırlık");
+        assert_eq!(result.series[1].values[4], None);
+        assert_eq!(result.labels.as_ref().unwrap()[1], "Şub");
+        let empty = AnalysisSpec::TimeSeriesPlot {
+            worksheet: WorksheetId("ws1".into()),
+            columns: vec![],
+            time: None,
+        };
+        assert!(empty.run(&p).is_err());
+    }
+
+    #[test]
+    fn distribution_plot_spec_from_json_runs() {
+        // P(Z ≥ 1,96) = 0,024997895148220435 (SciPy norm.sf(1.96)).
+        let p = sample_project();
+        let json = r#"{"kind":"distribution_plot","distribution":{"type":"normal","mean":0,"std_dev":1},
+            "shade":{"type":"right","x":1.96}}"#;
+        let spec: AnalysisSpec = serde_json::from_str(json).unwrap();
+        let AnalysisOutput::DistributionPlot { result } = spec.run(&p).unwrap() else {
+            panic!("wrong output kind");
+        };
+        assert!((result.probability.unwrap() - 0.024997895148220435).abs() < 1e-9);
+        assert_eq!(result.points.len(), 241);
     }
 
     #[test]

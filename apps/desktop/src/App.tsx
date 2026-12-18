@@ -7,6 +7,7 @@ import { LinearityDialog } from "./components/LinearityDialog";
 import { CorrelationDialog } from "./components/CorrelationDialog";
 import { BoxPlotDialog, type GroupGraphKind } from "./components/BoxPlotDialog";
 import { ScatterDialog } from "./components/ScatterDialog";
+import { TimeSeriesDialog } from "./components/TimeSeriesView";
 import { GraphicalSummaryDialog } from "./components/GraphicalSummaryView";
 import { CategoryChartDialog, type CategoryKind } from "./components/CategoryCharts";
 import { FittedLineDialog } from "./components/FittedLineDialog";
@@ -31,7 +32,7 @@ import { GageSheetDialog, type GageSheetKind } from "./components/GageSheetDialo
 import { useUndoable } from "./lib/history";
 import { TallyDialog } from "./components/TallyView";
 import { OutlierDialog } from "./components/OutlierView";
-import { CalculatorDialog } from "./components/CalculatorView";
+import { CalculatorDialog, DistPlotDialog } from "./components/CalculatorView";
 import { AcceptanceDialog, VarAcceptanceDialog } from "./components/AcceptanceView";
 import { CauseEffectDialog } from "./components/CauseEffectView";
 import { entryKey, isStale, OutputPane, type OutputEntry } from "./components/OutputPane";
@@ -117,6 +118,10 @@ function specTitle(spec: AnalysisSpec): MessageKey {
       return "ivl.title";
     case "scatter_plot":
       return "scatter.title";
+    case "time_series_plot":
+      return "ts.title";
+    case "distribution_plot":
+      return "dplot.title";
     case "bar_chart":
       return "bar.title";
     case "pie_chart":
@@ -200,6 +205,8 @@ export default function App() {
   const [boxOpen, setBoxOpen] = useState(false);
   const [groupGraph, setGroupGraph] = useState<GroupGraphKind | null>(null);
   const [scatterOpen, setScatterOpen] = useState(false);
+  const [tsOpen, setTsOpen] = useState(false);
+  const [dplotOpen, setDplotOpen] = useState(false);
   const [categoryChart, setCategoryChart] = useState<CategoryKind | null>(null);
   const [gsumOpen, setGsumOpen] = useState(false);
   const [mvOpen, setMvOpen] = useState(false);
@@ -349,6 +356,8 @@ export default function App() {
     setBoxOpen(false);
     setGroupGraph(null);
     setScatterOpen(false);
+    setTsOpen(false);
+    setDplotOpen(false);
     setCategoryChart(null);
     setGsumOpen(false);
     setMvOpen(false);
@@ -593,6 +602,7 @@ export default function App() {
         { label: `${t("ivp.title")}…`, onSelect: () => setGroupGraph("individual_value_plot") },
         { label: `${t("ivl.title")}…`, onSelect: () => setGroupGraph("interval_plot") },
         { label: `${t("scatter.title")}…`, onSelect: () => setScatterOpen(true) },
+        { label: `${t("ts.title")}…`, onSelect: () => setTsOpen(true) },
         { label: `${t("bar.title")}…`, onSelect: () => setCategoryChart("bar_chart") },
         { label: `${t("pie.title")}…`, onSelect: () => setCategoryChart("pie_chart") },
         { label: t("menu.probability"), onSelect: () => setDialog("probability_plot") },
@@ -627,6 +637,7 @@ export default function App() {
         })),
         { label: `${t("outlier.title")}…`, onSelect: () => setOutlierOpen(true) },
         { label: `${t("calc.title")}…`, onSelect: () => setCalcOpen(true) },
+        { label: `${t("dplot.title")}…`, onSelect: () => setDplotOpen(true) },
         { label: t("menu.power"), onSelect: () => setPowerOpen(true) },
       ],
     },
@@ -861,6 +872,7 @@ export default function App() {
         {groupGraph && <BoxPlotDialog key={groupGraph} kind={groupGraph} worksheet={worksheet} onRun={run} onClose={() => setGroupGraph(null)} />}
         {gsumOpen && <GraphicalSummaryDialog worksheet={worksheet} onRun={run} onClose={() => setGsumOpen(false)} />}
         {scatterOpen && <ScatterDialog worksheet={worksheet} onRun={run} onClose={() => setScatterOpen(false)} />}
+        {tsOpen && <TimeSeriesDialog worksheet={worksheet} onRun={run} onClose={() => setTsOpen(false)} />}
         {categoryChart && (
           <CategoryChartDialog key={categoryChart} kind={categoryChart} worksheet={worksheet} onRun={run} onClose={() => setCategoryChart(null)} />
         )}
@@ -873,6 +885,7 @@ export default function App() {
         {tallyOpen && <TallyDialog worksheet={worksheet} onRun={run} onClose={() => setTallyOpen(false)} />}
         {outlierOpen && <OutlierDialog worksheet={worksheet} onRun={run} onClose={() => setOutlierOpen(false)} />}
         {calcOpen && <CalculatorDialog onRun={run} onClose={() => setCalcOpen(false)} />}
+        {dplotOpen && <DistPlotDialog onRun={run} onClose={() => setDplotOpen(false)} />}
         {powerOpen && <PowerDialog onRun={run} onClose={() => setPowerOpen(false)} />}
         {npKind && <NonparametricDialog kind={npKind} worksheet={worksheet} onRun={run} onClose={() => setNpKind(null)} />}
         {attrOpen && <AttributeDialog worksheet={worksheet} onRun={run} onClose={() => setAttrOpen(false)} />}
