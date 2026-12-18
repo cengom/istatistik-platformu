@@ -26,6 +26,9 @@ pub enum NonparametricTest {
     MannWhitney,
     Wilcoxon,
     KruskalWallis,
+    Sign,
+    MoodMedian,
+    Friedman,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -37,7 +40,7 @@ pub enum PValueMethod {
 }
 
 /// Bir grubun özeti.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct RankGroup {
     pub label: String,
     pub n: usize,
@@ -46,6 +49,13 @@ pub struct RankGroup {
     pub mean_rank: Option<f64>,
     /// Kruskal-Wallis: (ortalama sıra − genel ortalama sıra) / SH.
     pub z: Option<f64>,
+    /// İşaret ve Mood medyan testlerinde ölçüt değerin altında kalan
+    /// (Mood'da altında ya da eşit) gözlem sayısı.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub below: Option<usize>,
+    /// İşaret ve Mood medyan testlerinde ölçüt değerin üstündeki gözlem sayısı.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub above: Option<usize>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -66,6 +76,13 @@ pub struct NonparametricResult {
     /// Wilcoxon'da atılan sıfır fark sayısı.
     pub zeros_dropped: usize,
     pub groups: Vec<RankGroup>,
+    /// Mood medyan testinde tüm verinin medyanı; Friedman'da blok sayısı
+    /// [`NonparametricResult::blocks`] ayrıca verilir.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grand_median: Option<f64>,
+    /// Friedman testinde blok sayısı.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blocks: Option<usize>,
 }
 
 fn median(v: &[f64]) -> f64 {
@@ -223,6 +240,8 @@ pub fn mann_whitney(
         estimate: Some(hl),
         hypothesized: 0.0,
         zeros_dropped: 0,
+        grand_median: None,
+        blocks: None,
         groups: vec![
             RankGroup {
                 label: labels[0].to_string(),
@@ -230,6 +249,7 @@ pub fn mann_whitney(
                 median: median(x),
                 mean_rank: Some(mean_rank(&ranks[..n1])),
                 z: None,
+                ..Default::default()
             },
             RankGroup {
                 label: labels[1].to_string(),
@@ -237,6 +257,7 @@ pub fn mann_whitney(
                 median: median(y),
                 mean_rank: Some(mean_rank(&ranks[n1..])),
                 z: None,
+                ..Default::default()
             },
         ],
     })
@@ -318,12 +339,15 @@ pub fn wilcoxon(
         estimate: Some(median(&walsh)),
         hypothesized: m0,
         zeros_dropped: zeros,
+        grand_median: None,
+        blocks: None,
         groups: vec![RankGroup {
             label: label.to_string(),
             n: d.len(),
             median: median(d),
             mean_rank: None,
             z: None,
+            ..Default::default()
         }],
     })
 }
@@ -370,6 +394,7 @@ pub fn kruskal_wallis(groups: &[(String, Vec<f64>)]) -> StatResult<Nonparametric
             } else {
                 None
             },
+            ..Default::default()
         });
     }
     let h = (12.0 / (nf * (nf + 1.0)) * h - 3.0 * (nf + 1.0)) / correction;
@@ -385,7 +410,191 @@ pub fn kruskal_wallis(groups: &[(String, Vec<f64>)]) -> StatResult<Nonparametric
         estimate: None,
         hypothesized: 0.0,
         zeros_dropped: 0,
+        grand_median: None,
+        blocks: None,
         groups: out,
+    })
+}
+
+/// İşaret testi: medyan = m0. m0'a eşit değerler atılır; p değeri
+/// Binom(n, 1/2) dağılımından kesin olarak (iki yönlü: olasılığı gözlenenden
+/// büyük olmayan sonuçların toplamı; p = 1/2'de simetri nedeniyle iki katı
+/// küçük kuyruk). İstatistik: m0'ın üstündeki gözlem sayısı.
+pub fn sign_test(
+    x: &[f64],
+    m0: f64,
+    label: &str,
+    alternative: Alternative,
+) -> StatResult<NonparametricResult> {
+    check_finite(x)?;
+    if x.is_empty() {
+        return Err(StatError::NotEnoughData { needed: 1, got: 0 });
+    }
+    let above = x.iter().filter(|v| **v > m0).count();
+    let below = x.iter().filter(|v| **v < m0).count();
+    let n = above + below;
+    if n == 0 {
+        return Err(StatError::InvalidArgument {
+            name: "all values equal the hypothesized median".into(),
+        });
+    }
+    let p = crate::categorical::exact_binomial_p(above as u64, n as u64, 0.5, alternative);
+    Ok(NonparametricResult {
+        test: NonparametricTest::Sign,
+        alternative,
+        statistic: above as f64,
+        z: None,
+        df: None,
+        p_value: p,
+        method: PValueMethod::Exact,
+        estimate: Some(median(x)),
+        hypothesized: m0,
+        zeros_dropped: x.len() - n,
+        grand_median: None,
+        blocks: None,
+        groups: vec![RankGroup {
+            label: label.to_string(),
+            n: x.len(),
+            median: median(x),
+            below: Some(below),
+            above: Some(above),
+            ..Default::default()
+        }],
+    })
+}
+
+/// Mood medyan testi: her grupta ortak medyanın üstündeki ve altında ya da
+/// ona eşit gözlemler sayılır; 2 × k tablosunda Pearson ki-kare (süreklilik
+/// düzeltmesi yok), serbestlik derecesi k − 1.
+pub fn mood_median(groups: &[(String, Vec<f64>)]) -> StatResult<NonparametricResult> {
+    let groups: Vec<&(String, Vec<f64>)> = groups.iter().filter(|g| !g.1.is_empty()).collect();
+    let k = groups.len();
+    if k < 2 {
+        return Err(StatError::NotEnoughData { needed: 2, got: k });
+    }
+    for g in &groups {
+        check_finite(&g.1)?;
+    }
+    let all: Vec<f64> = groups.iter().flat_map(|g| g.1.iter().copied()).collect();
+    let grand = median(&all);
+    let counts: Vec<(usize, usize)> = groups
+        .iter()
+        .map(|g| {
+            let above = g.1.iter().filter(|v| **v > grand).count();
+            (g.1.len() - above, above)
+        })
+        .collect();
+    let total_above: usize = counts.iter().map(|c| c.1).sum();
+    let nf = all.len() as f64;
+    let total_below = all.len() - total_above;
+    if total_above == 0 || total_below == 0 {
+        return Err(StatError::InvalidArgument {
+            name: "no observations above the grand median".into(),
+        });
+    }
+    let mut chi = 0.0;
+    for (g, (lo, hi)) in groups.iter().zip(&counts) {
+        let m = g.1.len() as f64;
+        for (obs, tot) in [(*lo, total_below), (*hi, total_above)] {
+            let e = m * tot as f64 / nf;
+            chi += (obs as f64 - e).powi(2) / e;
+        }
+    }
+    let df = k as f64 - 1.0;
+    Ok(NonparametricResult {
+        test: NonparametricTest::MoodMedian,
+        alternative: Alternative::TwoSided,
+        statistic: chi,
+        z: None,
+        df: Some(df),
+        p_value: chi_squared::sf(chi, df)?,
+        method: PValueMethod::ChiSquareApproximation,
+        estimate: None,
+        hypothesized: 0.0,
+        zeros_dropped: 0,
+        grand_median: Some(grand),
+        blocks: None,
+        groups: groups
+            .iter()
+            .zip(&counts)
+            .map(|(g, (lo, hi))| RankGroup {
+                label: g.0.clone(),
+                n: g.1.len(),
+                median: median(&g.1),
+                below: Some(*lo),
+                above: Some(*hi),
+                ..Default::default()
+            })
+            .collect(),
+    })
+}
+
+/// Friedman testi: `table[b][j]`, b. bloktaki j. işlemin yanıtı (her
+/// hücrede bir gözlem). Değerler blok içinde sıralanır (bağlarda ortalama
+/// sıra); S = 12/(b k (k+1)) ΣRⱼ² − 3b(k+1), bağ düzeltmesiyle
+/// S / (1 − Σ(t³ − t) / (b k (k² − 1))); ki-kare (k − 1) yaklaşımı.
+pub fn friedman(labels: &[String], table: &[Vec<f64>]) -> StatResult<NonparametricResult> {
+    let k = labels.len();
+    let b = table.len();
+    if k < 2 {
+        return Err(StatError::NotEnoughData { needed: 2, got: k });
+    }
+    if b < 2 {
+        return Err(StatError::NotEnoughData { needed: 2, got: b });
+    }
+    let mut sums = vec![0.0; k];
+    let mut ties = 0.0;
+    for row in table {
+        if row.len() != k {
+            return Err(StatError::InvalidArgument {
+                name: "each block needs one value per treatment".into(),
+            });
+        }
+        check_finite(row)?;
+        let (r, t) = rank(row);
+        for (s, v) in sums.iter_mut().zip(&r) {
+            *s += v;
+        }
+        ties += tie_sum(&t);
+    }
+    let (bf, kf) = (b as f64, k as f64);
+    let s = 12.0 / (bf * kf * (kf + 1.0)) * sums.iter().map(|r| r * r).sum::<f64>()
+        - 3.0 * bf * (kf + 1.0);
+    let c = 1.0 - ties / (bf * kf * (kf * kf - 1.0));
+    if c <= 0.0 {
+        return Err(StatError::InvalidArgument {
+            name: "all values equal within every block".into(),
+        });
+    }
+    let stat = s / c;
+    let df = kf - 1.0;
+    Ok(NonparametricResult {
+        test: NonparametricTest::Friedman,
+        alternative: Alternative::TwoSided,
+        statistic: stat,
+        z: None,
+        df: Some(df),
+        p_value: chi_squared::sf(stat, df)?,
+        method: PValueMethod::ChiSquareApproximation,
+        estimate: None,
+        hypothesized: 0.0,
+        zeros_dropped: 0,
+        grand_median: None,
+        blocks: Some(b),
+        groups: labels
+            .iter()
+            .enumerate()
+            .map(|(j, l)| {
+                let col: Vec<f64> = table.iter().map(|r| r[j]).collect();
+                RankGroup {
+                    label: l.clone(),
+                    n: b,
+                    median: median(&col),
+                    mean_rank: Some(sums[j] / bf),
+                    ..Default::default()
+                }
+            })
+            .collect(),
     })
 }
 
@@ -473,5 +682,68 @@ mod tests {
             .map(|g| g.mean_rank.unwrap() * g.n as f64)
             .sum();
         assert_eq!(total, 16.0 * 17.0 / 2.0);
+    }
+
+    /// Referans: SciPy 1.18 `binomtest(9, 10, 0.5)`; 12,0'a eşit gözlem atılır.
+    #[test]
+    fn sign_test_matches_binomial() {
+        let x = [
+            12.1, 14.3, 11.8, 15.2, 13.9, 12.7, 16.1, 13.0, 12.9, 14.8, 12.0,
+        ];
+        let r = sign_test(&x, 12.0, "x", Alternative::TwoSided).unwrap();
+        assert_eq!(r.statistic, 9.0);
+        assert_eq!(r.zeros_dropped, 1);
+        assert_eq!(r.groups[0].below, Some(1));
+        close(r.p_value, 0.021484375, 1e-12);
+        close(r.estimate.unwrap(), 13.0, 1e-12);
+        let r = sign_test(&x, 12.0, "x", Alternative::Less).unwrap();
+        close(r.p_value, 0.9990234375, 1e-12);
+        let r = sign_test(&x, 12.0, "x", Alternative::Greater).unwrap();
+        close(r.p_value, 0.0107421875, 1e-12);
+    }
+
+    /// Referans: SciPy 1.18 `median_test(g1, g2, g3, ties="below",
+    /// correction=False)`: ortak medyan 12,25, tablo [[2,5,2],[4,2,3]].
+    #[test]
+    fn mood_median_matches_scipy() {
+        let g = vec![
+            ("a".to_string(), vec![10.2, 11.9, 12.4, 10.8, 11.1, 13.0]),
+            (
+                "b".to_string(),
+                vec![12.1, 14.3, 11.8, 15.2, 13.9, 12.7, 16.1],
+            ),
+            ("c".to_string(), vec![11.5, 12.0, 13.3, 12.4, 11.0]),
+        ];
+        let r = mood_median(&g).unwrap();
+        assert_eq!(r.grand_median, Some(12.25));
+        let above: Vec<usize> = r.groups.iter().map(|g| g.above.unwrap()).collect();
+        let below: Vec<usize> = r.groups.iter().map(|g| g.below.unwrap()).collect();
+        assert_eq!(above, vec![2, 5, 2]);
+        assert_eq!(below, vec![4, 2, 3]);
+        close(r.statistic, 2.1523809523809527, 1e-12);
+        close(r.p_value, 0.34089169020281773, 1e-10);
+        assert_eq!(r.df, Some(2.0));
+    }
+
+    /// Referans: SciPy 1.18 `friedmanchisquare` (bağ düzeltmeli), 7 blok ×
+    /// 3 işlem; ortalama sıralar `rankdata` ile.
+    #[test]
+    fn friedman_matches_scipy() {
+        let t = vec![
+            vec![7.0, 9.0, 8.0],
+            vec![6.0, 5.0, 7.0],
+            vec![9.0, 7.0, 6.0],
+            vec![8.0, 5.0, 6.0],
+            vec![7.0, 7.0, 9.0],
+            vec![6.0, 8.0, 8.0],
+            vec![5.0, 6.0, 9.0],
+        ];
+        let labels = vec!["A".to_string(), "B".to_string(), "C".to_string()];
+        let r = friedman(&labels, &t).unwrap();
+        close(r.statistic, 1.4615384615384506, 1e-12);
+        close(r.p_value, 0.48153843340713176, 1e-10);
+        assert_eq!(r.blocks, Some(7));
+        close(r.groups[0].mean_rank.unwrap(), 12.5 / 7.0, 1e-12);
+        close(r.groups[2].mean_rank.unwrap(), 16.5 / 7.0, 1e-12);
     }
 }

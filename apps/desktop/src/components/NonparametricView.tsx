@@ -13,12 +13,20 @@ export function NonparametricView({ result: r }: { result: NonparametricResult }
   const { t, locale } = useI18n();
   const f = (v: number | null) => formatNumber(v, locale, 5);
   const kw = r.test === "kruskal_wallis";
-  const wil = r.test === "wilcoxon";
+  const mood = r.test === "mood_median";
+  const fr = r.test === "friedman";
+  const sign = r.test === "sign";
+  const wil = r.test === "wilcoxon" || sign;
+  const counts = sign || mood;
   const param = wil ? t("np.medianSym") : t("np.medianDiff");
-  const hyp = kw
+  const hyp = kw || mood
     ? t("np.kwHyp")
-    : `H₀: ${param} = ${f(r.hypothesized)} · H₁: ${param} ${SIGN[r.alternative]} ${f(r.hypothesized)}`;
-  const statName = r.test === "mann_whitney" ? "U" : wil ? "W⁺" : "H";
+    : fr
+      ? t("np.frHyp")
+      : `H₀: ${param} = ${f(r.hypothesized)} · H₁: ${param} ${SIGN[r.alternative]} ${f(r.hypothesized)}`;
+  const statName = r.test === "mann_whitney" ? "U" : r.test === "wilcoxon" ? "W⁺" : sign ? t("np.signStat") : mood ? "χ²" : fr ? "S" : "H";
+  const cut = sign ? f(r.hypothesized) : f(r.grand_median ?? null);
+  const method = mood ? t("np.method.moodChi") : t(`np.method.${r.method}` as MessageKey);
   return (
     <>
       <p className="equation">{hyp}</p>
@@ -28,8 +36,10 @@ export function NonparametricView({ result: r }: { result: NonparametricResult }
             <th>{t("np.group")}</th>
             <th>N</th>
             <th>{t("cap.dist.median")}</th>
-            {!wil && <th>{t("np.meanRank")}</th>}
+            {!wil && !mood && <th>{t("np.meanRank")}</th>}
             {kw && <th>z</th>}
+            {counts && <th>{mood ? t("np.atOrBelow", { m: cut }) : t("np.below", { m: cut })}</th>}
+            {counts && <th>{t("np.above", { m: cut })}</th>}
           </tr>
         </thead>
         <tbody>
@@ -38,8 +48,10 @@ export function NonparametricView({ result: r }: { result: NonparametricResult }
               <th>{g.label}</th>
               <td>{g.n}</td>
               <td>{f(g.median)}</td>
-              {!wil && <td>{f(g.mean_rank)}</td>}
+              {!wil && !mood && <td>{f(g.mean_rank)}</td>}
               {kw && <td>{g.z === null ? "" : formatNumber(g.z, locale, 3)}</td>}
+              {counts && <td>{g.below ?? ""}</td>}
+              {counts && <td>{g.above ?? ""}</td>}
             </tr>
           ))}
         </tbody>
@@ -47,7 +59,8 @@ export function NonparametricView({ result: r }: { result: NonparametricResult }
       <table className="result">
         <thead>
           <tr>
-            {r.estimate !== null && <th>{t("np.estimate")}</th>}
+            {r.estimate !== null && <th>{sign ? t("np.sampleMedian") : t("np.estimate")}</th>}
+            {fr && <th>{t("np.blocks")}</th>}
             <th>{statName}</th>
             {r.z !== null && <th>z</th>}
             {r.df !== null && <th>{t("reg.df")}</th>}
@@ -58,11 +71,12 @@ export function NonparametricView({ result: r }: { result: NonparametricResult }
         <tbody>
           <tr>
             {r.estimate !== null && <td>{f(r.estimate)}</td>}
+            {fr && <td>{r.blocks}</td>}
             <td>{f(r.statistic)}</td>
             {r.z !== null && <td>{formatNumber(r.z, locale, 4)}</td>}
             {r.df !== null && <td>{r.df}</td>}
             <td className={r.p_value < 0.05 ? "signal" : ""}>{formatP(r.p_value, locale)}</td>
-            <td className="text">{t(`np.method.${r.method}` as MessageKey)}</td>
+            <td className="text">{method}</td>
           </tr>
         </tbody>
       </table>
