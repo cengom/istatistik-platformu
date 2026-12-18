@@ -33,6 +33,7 @@ use crate::logistic;
 use crate::multivari::{self, MultiVariResult};
 use crate::nonparametric;
 use crate::optimize::{self, OptimizerResult, ResponseGoal};
+use crate::outlier;
 use crate::power;
 use crate::regression::{self, LinearModel, RegressionResult};
 use crate::rsm::{self, RsmResult};
@@ -312,6 +313,15 @@ pub enum AnalysisSpec {
         column: ColumnId,
         subgroup: SubgroupSpec,
         spec: SpecLimits,
+    },
+    /// Grubbs aykırı değer testi.
+    OutlierTest {
+        worksheet: WorksheetId,
+        column: ColumnId,
+        #[serde(default)]
+        side: outlier::OutlierSide,
+        #[serde(default = "default_alpha")]
+        alpha: f64,
     },
     /// Dağılım tanılama: normal, lognormal ve Weibull uyumu yan yana.
     DistributionIdentification {
@@ -810,6 +820,14 @@ pub enum AnalysisOutput {
     },
     Nonparametric {
         result: nonparametric::NonparametricResult,
+    },
+    OutlierTest {
+        result: outlier::GrubbsResult,
+        /// Sınanan değerin çalışma sayfasındaki satırı (0'dan).
+        row: usize,
+        /// Nokta grafiği için kullanılan değerler.
+        #[serde(default)]
+        values: Vec<f64>,
     },
     PowerSampleSize {
         result: power::PowerResult,
@@ -1541,6 +1559,28 @@ impl AnalysisSpec {
                     }
                 };
                 Ok(AnalysisOutput::Nonparametric { result })
+            }
+            AnalysisSpec::OutlierTest {
+                worksheet,
+                column,
+                side,
+                alpha,
+            } => {
+                let ws = project.worksheet(worksheet)?;
+                let (rows, x): (Vec<usize>, Vec<f64>) = ws
+                    .column(column)?
+                    .as_numeric()?
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, v)| v.map(|v| (i, v)))
+                    .unzip();
+                let result = outlier::grubbs(&x, *side, *alpha)?;
+                let row = rows[result.index];
+                Ok(AnalysisOutput::OutlierTest {
+                    result,
+                    row,
+                    values: x,
+                })
             }
             AnalysisSpec::DistributionIdentification { worksheet, column } => {
                 let ws = project.worksheet(worksheet)?;
@@ -2466,6 +2506,34 @@ mod tests {
         )
         .unwrap();
         assert!(spec.run(&p).is_ok());
+    }
+
+    /// Aykırı değer testi eksik satırları atlar ama sonuçta gerçek satırı
+    /// verir (NIST örneği, başa bir boş hücre eklenmiş).
+    #[test]
+    fn outlier_test_reports_worksheet_row() {
+        let mut v = vec![None];
+        v.extend(
+            [
+                199.31, 199.53, 200.19, 200.82, 201.92, 201.95, 202.18, 245.57,
+            ]
+            .iter()
+            .map(|x| Some(*x)),
+        );
+        let mut p = Project::new("O", "t");
+        let mut ws = Worksheet::new("ws1", "Sayfa 1");
+        ws.columns.push(Column::numeric("x", "Kütle", v));
+        p.worksheets.push(ws);
+        let spec: AnalysisSpec = serde_json::from_str(
+            r#"{"kind":"outlier_test","worksheet":"ws1","column":"x","side":"largest"}"#,
+        )
+        .unwrap();
+        let AnalysisOutput::OutlierTest { result, row, .. } = spec.run(&p).unwrap() else {
+            panic!("wrong output kind");
+        };
+        assert_eq!(result.index, 7);
+        assert_eq!(row, 8);
+        assert_eq!(result.alpha, 0.05);
     }
 
     /// Dunnett: kontrol "K" (n = 6), işlemler 5, 4, 5 gözlem. Kritik değer ve

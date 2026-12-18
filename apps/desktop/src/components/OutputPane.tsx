@@ -5,6 +5,7 @@ import { type ResultSummary, type Tone, summarize } from "../lib/summary";
 import { CapabilityView, DistributionCapabilityView } from "./CapabilityView";
 import { IdentificationView } from "./IdentificationView";
 import { NonparametricView, nonparametricTitle } from "./NonparametricView";
+import { OutlierView } from "./OutlierView";
 import { PowerView } from "./PowerView";
 import { AttributeChartView, BetweenWithinView, ControlChartView, type CopyFactory } from "./ControlChartView";
 import { HistogramView } from "./HistogramView";
@@ -86,6 +87,8 @@ function observations(r: AnalysisRecord): number | null {
       return r.output.result.n;
     case "nonparametric":
       return r.output.result.groups.reduce((a, g) => a + g.n, 0);
+    case "outlier_test":
+      return r.output.result.n;
     case "power_sample_size":
       return null;
     case "histogram":
@@ -165,6 +168,7 @@ const TITLES: Record<AnalysisRecord["output"]["kind"], MessageKey> = {
   two_way_anova: "anova2.title",
   equal_variances: "eqvar.title",
   nonparametric: "np.title",
+  outlier_test: "outlier.title",
   power_sample_size: "power.title",
   attribute_chart: "attr.title",
   attribute_capability: "acap.title",
@@ -650,6 +654,14 @@ const Entry = memo(function Entry({ e, stale, onRerun }: { e: OutputEntry; stale
         <OneWayView result={r.output.result} factorName={e.names[r.spec.factor] ?? r.spec.factor} />
       )}
       {r.output.kind === "nonparametric" && <NonparametricView result={r.output.result} />}
+      {r.output.kind === "outlier_test" && (
+        <OutlierView
+          result={r.output.result}
+          row={r.output.row}
+          values={r.output.values}
+          copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />}
+        />
+      )}
       {r.output.kind === "power_sample_size" && (
         <PowerView
           result={r.output.result}

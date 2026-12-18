@@ -196,6 +196,7 @@ export type AnalysisSpec =
   | { kind: "one_way_anova"; worksheet: string; response: string; factor: string; confidence?: number; control?: string }
   | { kind: "equal_variances"; worksheet: string; response: string; factor: string; confidence?: number }
   | { kind: "nonparametric"; worksheet: string; test: NonparametricSpec; alternative?: Alternative }
+  | { kind: "outlier_test"; worksheet: string; column: string; side?: OutlierSide; alpha?: number }
   | {
       kind: "power_sample_size";
       test: PowerTest;
@@ -693,6 +694,7 @@ export type AnalysisOutput =
   | { kind: "one_way_anova"; result: OneWayResult }
   | { kind: "equal_variances"; result: EqualVariancesResult }
   | { kind: "nonparametric"; result: NonparametricResult }
+  | { kind: "outlier_test"; result: GrubbsResult; row: number; values?: number[] }
   | { kind: "power_sample_size"; result: PowerResult }
   | { kind: "gage_linearity"; result: LinearityResult }
   | { kind: "gage_type1"; result: Type1Result }
@@ -860,6 +862,25 @@ export interface PowerResult {
   levels?: number | null;
   rows: PowerRow[];
   curves: { sample_size: number; points: [number, number][] }[];
+}
+
+export type OutlierSide = "either" | "smallest" | "largest";
+
+/** Grubbs aykırı değer testi sonucu. */
+export interface GrubbsResult {
+  n: number;
+  mean: number;
+  std_dev: number;
+  min: number;
+  max: number;
+  side: OutlierSide;
+  statistic: number;
+  p_value: number;
+  alpha: number;
+  critical: number;
+  value: number;
+  index: number;
+  is_smallest: boolean;
 }
 
 export type NonparametricSpec =
