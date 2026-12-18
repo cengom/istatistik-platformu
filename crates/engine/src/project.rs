@@ -398,6 +398,14 @@ pub enum AnalysisSpec {
         #[serde(default = "default_confidence")]
         confidence: f64,
     },
+    /// Grafiksel özet: tanımlayıcılar, histogram, kutu, normallik ve güven
+    /// aralıkları tek çıktıda.
+    GraphicalSummary {
+        worksheet: WorksheetId,
+        column: ColumnId,
+        #[serde(default = "default_confidence")]
+        confidence: f64,
+    },
     /// Çubuk grafiği: kategori başına sayı, toplam ya da ortalama.
     BarChart {
         worksheet: WorksheetId,
@@ -929,6 +937,9 @@ pub enum AnalysisOutput {
     BarChart {
         result: graphs::CategoryChart,
     },
+    GraphicalSummary {
+        result: Box<graphs::GraphicalSummary>,
+    },
     PieChart {
         result: graphs::CategoryChart,
     },
@@ -1397,6 +1408,23 @@ impl AnalysisSpec {
                 let groups = column_groups(ws, columns, group.as_ref())?;
                 Ok(AnalysisOutput::IntervalPlot {
                     result: graphs::interval_plot(&groups, *confidence)?,
+                })
+            }
+            AnalysisSpec::GraphicalSummary {
+                worksheet,
+                column,
+                confidence,
+            } => {
+                let ws = project.worksheet(worksheet)?;
+                let x: Vec<f64> = ws
+                    .column(column)?
+                    .as_numeric()?
+                    .iter()
+                    .flatten()
+                    .copied()
+                    .collect();
+                Ok(AnalysisOutput::GraphicalSummary {
+                    result: Box::new(graphs::graphical_summary(&x, *confidence)?),
                 })
             }
             AnalysisSpec::BarChart {

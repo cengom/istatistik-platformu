@@ -424,6 +424,95 @@ pub fn category_chart(
     })
 }
 
+// ---------------------------------------------------------- grafiksel özet
+
+/// Medyanın sıra istatistiği güven aralığı [x₍k₎, x₍n−k+1₎]; gerçekleşen
+/// güven düzeyi istenen düzeyden düşük olmayan en dar aralık.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct MedianInterval {
+    pub lower: f64,
+    pub upper: f64,
+    /// 1 − 2·P(B ≤ k − 1), B ~ Binom(n, 1/2).
+    pub achieved: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct GraphicalSummary {
+    pub confidence: f64,
+    pub summary: crate::descriptive::Summary,
+    pub histogram: crate::descriptive::Histogram,
+    pub box_plot: BoxStats,
+    /// Anderson-Darling normallik testi.
+    pub normality: TestResult,
+    /// x̄ ± t·s/√n.
+    pub mean_interval: [f64; 2],
+    /// √((n − 1)s²/χ²) aralığı.
+    pub std_dev_interval: [f64; 2],
+    /// Çok küçük örneklemde (n < 6, %95) yok.
+    pub median_interval: Option<MedianInterval>,
+}
+
+/// Bir sütunun grafiksel özeti: tanımlayıcı istatistikler, histogram, kutu
+/// grafiği, normallik testi ve ortalama, std sapma, medyan güven aralıkları.
+pub fn graphical_summary(x: &[f64], confidence: f64) -> StatResult<GraphicalSummary> {
+    if !(confidence > 0.0 && confidence < 1.0) {
+        return Err(StatError::InvalidArgument {
+            name: "confidence".into(),
+        });
+    }
+    let n = x.len();
+    if n < 3 {
+        return Err(StatError::NotEnoughData { needed: 3, got: n });
+    }
+    let summary = crate::descriptive::summarize_complete(x)?;
+    let s = summary
+        .std_dev
+        .ok_or(StatError::NotEnoughData { needed: 2, got: n })?;
+    let alpha = 1.0 - confidence;
+    let df = (n - 1) as f64;
+    let h =
+        crate::distributions::students_t::quantile(1.0 - alpha / 2.0, df)? * s / (n as f64).sqrt();
+    let chi = crate::distributions::chi_squared::quantile;
+    let ss = df * s * s;
+    let std_dev_interval = [
+        (ss / chi(1.0 - alpha / 2.0, df)?).sqrt(),
+        (ss / chi(alpha / 2.0, df)?).sqrt(),
+    ];
+    let mut sorted = x.to_vec();
+    sorted.sort_by(f64::total_cmp);
+    // k: P(B ≤ k − 1) ≤ α/2 olan en büyük k (1'den).
+    let mut cum = 0.0;
+    let mut k = 0usize;
+    let ln_half_n = -(n as f64) * std::f64::consts::LN_2;
+    let ln_n1 = crate::distributions::special::ln_gamma(n as f64 + 1.0);
+    for j in 0..n / 2 {
+        let lp = ln_n1
+            - crate::distributions::special::ln_gamma(j as f64 + 1.0)
+            - crate::distributions::special::ln_gamma((n - j) as f64 + 1.0)
+            + ln_half_n;
+        if cum + lp.exp() > alpha / 2.0 {
+            break;
+        }
+        cum += lp.exp();
+        k = j + 1;
+    }
+    let median_interval = (k >= 1).then(|| MedianInterval {
+        lower: sorted[k - 1],
+        upper: sorted[n - k],
+        achieved: 1.0 - 2.0 * cum,
+    });
+    Ok(GraphicalSummary {
+        confidence,
+        mean_interval: [summary.mean - h, summary.mean + h],
+        std_dev_interval,
+        median_interval,
+        histogram: crate::descriptive::histogram(x, None)?,
+        box_plot: box_stats("", x)?,
+        normality: hypothesis::anderson_darling(x)?,
+        summary,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -638,5 +727,28 @@ mod cause_effect_tests {
         assert_eq!(r.categories[1].value, 3.0);
         assert!(r.categories[0].percent.is_none());
         assert!(category_chart(&l, None, CategoryStatistic::Mean).is_err());
+    }
+
+    /// Referans: SciPy 1.18 `t.ppf`, `chi2.ppf` ve medyan için
+    /// `binom.cdf(k − 1; n; 0,5) ≤ α/2` koşuluyla sıra istatistikleri
+    /// (Conover, Practical Nonparametric Statistics, 3.2).
+    #[test]
+    fn graphical_summary_intervals() {
+        let x = [
+            12.1, 14.3, 11.8, 15.2, 13.9, 12.7, 16.1, 13.0, 12.9, 14.8, 12.0, 13.6, 14.1, 12.4,
+            15.5,
+        ];
+        let r = graphical_summary(&x, 0.95).unwrap();
+        assert!((r.mean_interval[0] - 12.874470602673554).abs() < 1e-10);
+        assert!((r.mean_interval[1] - 14.37886273065978).abs() < 1e-10);
+        assert!((r.std_dev_interval[0] - 0.9944403957814882).abs() < 1e-9);
+        assert!((r.std_dev_interval[1] - 2.1421581987911105).abs() < 1e-9);
+        let m = r.median_interval.unwrap();
+        assert_eq!((m.lower, m.upper), (12.4, 14.8));
+        assert!((m.achieved - 0.96484375).abs() < 1e-12);
+        assert!((r.normality.statistic - 0.25491142953125134).abs() < 1e-9);
+        // n = 5'te %95 için sıra istatistiği aralığı kurulamaz.
+        let small = graphical_summary(&[1.0, 2.0, 3.0, 4.0, 5.0], 0.95).unwrap();
+        assert!(small.median_interval.is_none());
     }
 }

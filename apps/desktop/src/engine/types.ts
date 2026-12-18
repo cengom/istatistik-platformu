@@ -117,6 +117,7 @@ export type AnalysisSpec =
   | { kind: "scatter_plot"; worksheet: string; x: string; y: string; group?: string | null; fit_line?: boolean }
   | { kind: "bar_chart"; worksheet: string; category: string; value?: string | null; statistic?: CategoryStatistic }
   | { kind: "pie_chart"; worksheet: string; category: string; value?: string | null }
+  | { kind: "graphical_summary"; worksheet: string; column: string; confidence?: number }
   | { kind: "run_chart"; worksheet: string; column: string; subgroup_size?: number }
   | { kind: "multi_vari"; worksheet: string; response: string; factors: string[] }
   | { kind: "tolerance_interval"; worksheet: string; column: string; proportion: number; confidence: number }
@@ -707,6 +708,7 @@ export type AnalysisOutput =
   | { kind: "scatter_plot"; result: ScatterPlot }
   | { kind: "bar_chart"; result: CategoryChart }
   | { kind: "pie_chart"; result: CategoryChart }
+  | { kind: "graphical_summary"; result: GraphicalSummary }
   | { kind: "power_sample_size"; result: PowerResult }
   | { kind: "gage_linearity"; result: LinearityResult }
   | { kind: "gage_type1"; result: Type1Result }
@@ -883,6 +885,17 @@ export interface IntervalPlot {
   confidence: number;
   groups: { label: string; n: number; mean: number; std_dev: number | null; lower: number | null; upper: number | null }[];
 }
+export interface GraphicalSummary {
+  confidence: number;
+  summary: Summary;
+  histogram: Histogram;
+  box_plot: BoxStats;
+  normality: TestResult;
+  mean_interval: [number, number];
+  std_dev_interval: [number, number];
+  median_interval: { lower: number; upper: number; achieved: number } | null;
+}
+
 export type CategoryStatistic = "count" | "sum" | "mean";
 export interface CategoryChart {
   statistic: CategoryStatistic;

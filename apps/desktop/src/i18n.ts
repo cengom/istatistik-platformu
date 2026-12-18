@@ -1305,6 +1305,13 @@ const tr = {
   "bar.stat.mean": "Ortalama",
   "bar.hint": "Değer sütunu seçilmezse her kategorideki gözlem sayısı çizilir; seçilirse kategori başına toplam ya da ortalama.",
   "pie.hint": "Değer sütunu seçilmezse dilimler kategorideki gözlem sayısıdır; seçilirse kategori başına değer toplamı (negatif olmamalı).",
+  "gsum.title": "Grafiksel özet",
+  "gsum.about": "Bir sütunun dağılımını tek bakışta gösterir: histogram, kutu grafiği, normallik testi, tanımlayıcı istatistikler ve ortalama, medyan, standart sapma güven aralıkları.",
+  "gsum.normality": "Anderson-Darling normallik testi",
+  "gsum.intervals": "Kutu grafiği ve %{level} güven aralıkları",
+  "gsum.ciHead": "%{level} güven aralıkları",
+  "gsum.medianNote": "Medyan aralığı sıra istatistiklerinden; gerçekleşen güven düzeyi %{achieved}.",
+  "gsum.medianNone": "Örneklem bu güven düzeyinde medyan aralığı için çok küçük.",
 };
 
 export type MessageKey = keyof typeof tr;
@@ -2611,6 +2618,13 @@ const en: Record<MessageKey, string> = {
   "bar.stat.mean": "Mean",
   "bar.hint": "Without a value column each bar is the number of observations in the category; with one, the per-category sum or mean.",
   "pie.hint": "Without a value column slices are category counts; with one, the per-category sum of values (must be non-negative).",
+  "gsum.title": "Graphical summary",
+  "gsum.about": "Shows a column's distribution at a glance: histogram, box plot, normality test, descriptive statistics and confidence intervals for the mean, median and standard deviation.",
+  "gsum.normality": "Anderson-Darling normality test",
+  "gsum.intervals": "Box plot and {level}% confidence intervals",
+  "gsum.ciHead": "{level}% confidence intervals",
+  "gsum.medianNote": "The median interval uses order statistics; achieved confidence {achieved}%.",
+  "gsum.medianNone": "The sample is too small for a median interval at this confidence level.",
 };
 
 export type Lang = "tr" | "en";
