@@ -76,6 +76,15 @@ export function CapabilityView({ result: r, copyButton }: { result: CapabilityRe
           </tr>
         </tbody>
       </table>
+      {r.between_within && (
+        <p className="muted hint">
+          {t("cap.bwNote", {
+            within: formatNumber(r.between_within.within, locale),
+            between: formatNumber(r.between_within.between, locale),
+            total: formatNumber(r.between_within.total, locale),
+          })}
+        </p>
+      )}
       <div className="side-by-side">
         <div>
           <h4>{t("cap.within")}</h4>

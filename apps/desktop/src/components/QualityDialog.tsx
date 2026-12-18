@@ -39,6 +39,7 @@ export function QualityDialog({ kind, worksheet, onRun, onClose }: Props) {
   const [transform, setTransform] = useRemembered<"none" | "auto" | "fixed">(`quality:${kind}`, "transform", "none");
   const [lambda, setLambda] = useRemembered(`quality:${kind}`, "lambda", "0");
   const [distribution, setDistribution] = useRemembered<"normal" | "weibull" | "lognormal">(`quality:${kind}`, "distribution", "normal");
+  const [bwSigma, setBwSigma] = useRemembered(`quality:${kind}`, "betweenWithin", false);
   const [twChart, setTwChart] = useRemembered<"ewma" | "cusum">(`quality:${kind}`, "twChart", "ewma");
   const [ewmaLambda, setEwmaLambda] = useRemembered(`quality:${kind}`, "ewmaLambda", "0,2");
   const [ewmaL, setEwmaL] = useRemembered(`quality:${kind}`, "ewmaL", "3");
@@ -106,6 +107,7 @@ export function QualityDialog({ kind, worksheet, onRun, onClose }: Props) {
         column,
         subgroup,
         spec: { lsl: l, usl: u, target: tg },
+        ...(bwSigma && !(subgroup.by === "size" && subgroup.size === 1) ? { within_method: "between_within" as const } : {}),
         ...(transform === "none"
           ? {}
           : { transform: { type: "box_cox", ...(transform === "fixed" ? { lambda: lam as number } : {}) } }),
@@ -267,6 +269,12 @@ export function QualityDialog({ kind, worksheet, onRun, onClose }: Props) {
                   </label>
                 )}
               </div>
+            )}
+            {kind === "capability" && distribution === "normal" && (
+              <label className="check">
+                <input type="checkbox" checked={bwSigma} onChange={(e) => setBwSigma(e.target.checked)} />
+                {t("cap.betweenWithin")}
+              </label>
             )}
             {/* Yer tutucu satır: uyarı çıkıp kaybolunca diyalog kaymasın. */}
             {kind === "capability_report" && <p className="muted hint">{t("capr.hint")}</p>}

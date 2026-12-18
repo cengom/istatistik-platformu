@@ -80,7 +80,7 @@ export interface Diagnostics {
   histogram?: Histogram | null;
 }
 
-export type SigmaMethod = "average_moving_range" | "r_bar" | "s_bar" | "pooled";
+export type SigmaMethod = "average_moving_range" | "r_bar" | "s_bar" | "pooled" | "between_within";
 export type ChartType = "i_mr" | "xbar_r" | "xbar_s";
 export type SubgroupSpec = { by: "size"; size: number } | { by: "column"; column: string };
 
@@ -551,6 +551,8 @@ export interface CapabilityResult {
   sigma_within: number;
   sigma_within_method: SigmaMethod;
   sigma_overall: number;
+  /** Gruplar arası/içi yönteminde σ bileşenleri (sigma_within toplamdır). */
+  between_within?: { means: number; within: number; between: number; total: number };
   spec: SpecLimits;
   cp: number | null;
   cpl: number | null;

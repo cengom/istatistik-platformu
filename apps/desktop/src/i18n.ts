@@ -1139,6 +1139,8 @@ const tr = {
   "bw.note": "Ortalamaların sınırları alt grup içi yayılımdan değil, ortalamaların kendi hareketli açıklığından hesaplanır. Partiler, kalıplar ya da günler arasında doğal bir fark varsa X̄ grafiği yanlış alarm verir; bu grafik o farkı süreç değişkenliğinin parçası sayar.",
   "dialog.chart.imr_r": "Gruplar arası/içi, iç açıklık (I-MR-R)",
   "dialog.chart.imr_s": "Gruplar arası/içi, iç standart sapma (I-MR-S)",
+  "cap.betweenWithin": "Gruplar arası/içi σ kullan (alt gruplar arasında kalıcı fark varsa)",
+  "cap.bwNote": "Gruplar arası/içi: σ iç {within}, σ arası {between}; Cp ve Cpk σ toplam = {total} ile hesaplandı.",
 };
 
 export type MessageKey = keyof typeof tr;
@@ -2279,6 +2281,8 @@ const en: Record<MessageKey, string> = {
   "bw.note": "Limits for the means come from the moving range of the means themselves, not from within-subgroup variation. When batches, cavities or days differ naturally, the X̄ chart gives false alarms; this chart treats that difference as part of process variation.",
   "dialog.chart.imr_r": "Between/within, within range (I-MR-R)",
   "dialog.chart.imr_s": "Between/within, within standard deviation (I-MR-S)",
+  "cap.betweenWithin": "Use between/within σ (when subgroups differ persistently)",
+  "cap.bwNote": "Between/within: σ within {within}, σ between {between}; Cp and Cpk use σ total = {total}.",
 };
 
 export type Lang = "tr" | "en";
