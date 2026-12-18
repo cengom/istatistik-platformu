@@ -422,6 +422,9 @@ pub enum AnalysisSpec {
         factor: ColumnId,
         #[serde(default = "default_confidence")]
         confidence: f64,
+        /// Dunnett karşılaştırmaları için kontrol düzeyi.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        control: Option<String>,
     },
     /// k grubun varyans eşitliği (Bartlett, Levene); yanıt ve faktör sütunları.
     EqualVariances {
@@ -1570,11 +1573,14 @@ impl AnalysisSpec {
                 response,
                 factor,
                 confidence,
+                control,
             } => {
                 let groups = grouped(project.worksheet(worksheet)?, response, factor)?;
-                Ok(AnalysisOutput::OneWayAnova {
-                    result: anova::one_way(&groups, *confidence)?,
-                })
+                let mut result = anova::one_way(&groups, *confidence)?;
+                if let Some(c) = control {
+                    anova::add_dunnett(&mut result, &groups, c)?;
+                }
+                Ok(AnalysisOutput::OneWayAnova { result })
             }
             AnalysisSpec::EqualVariances {
                 worksheet,
@@ -2460,6 +2466,56 @@ mod tests {
         )
         .unwrap();
         assert!(spec.run(&p).is_ok());
+    }
+
+    /// Dunnett: kontrol "K" (n = 6), işlemler 5, 4, 5 gözlem. Kritik değer ve
+    /// p'ler `dunnett_matches_direct_integration` ile aynı (SciPy `quad`);
+    /// aralıklar SciPy 1.18 `dunnett(...).confidence_interval(0,95)` ile
+    /// 1e-4 içinde (SciPy QMC kullanır).
+    #[test]
+    fn one_way_dunnett_against_control() {
+        let data = [
+            ("K", vec![17.6, 17.8, 18.0, 17.5, 17.9, 17.7]),
+            ("A", vec![18.2, 17.9, 18.5, 18.1, 18.4]),
+            ("B", vec![18.9, 19.2, 18.7, 19.0]),
+            ("C", vec![17.4, 17.9, 17.6, 17.3, 17.8]),
+        ];
+        let (mut y, mut g) = (Vec::new(), Vec::new());
+        for (l, v) in &data {
+            for x in v {
+                y.push(Some(*x));
+                g.push(Some(l.to_string()));
+            }
+        }
+        let mut p = Project::new("D", "t");
+        let mut ws = Worksheet::new("ws1", "Sayfa 1");
+        ws.columns.push(Column::numeric("y", "Yanıt", y));
+        ws.columns.push(Column::text("g", "Grup", g));
+        p.worksheets.push(ws);
+        let spec: AnalysisSpec = serde_json::from_str(
+            r#"{"kind":"one_way_anova","worksheet":"ws1","response":"y","factor":"g","control":"K"}"#,
+        )
+        .unwrap();
+        let AnalysisOutput::OneWayAnova { result } = spec.run(&p).unwrap() else {
+            panic!("wrong output kind");
+        };
+        let d = result.dunnett.unwrap();
+        assert_eq!(d.control, "K");
+        assert!((d.critical - 2.607069291163757).abs() < 1e-8);
+        let c = &d.comparisons;
+        assert_eq!((c[0].a.as_str(), c[0].b.as_str()), ("A", "K"));
+        assert!((c[0].q - 3.4864668514515595).abs() < 1e-10);
+        assert!((c[0].p_value - 0.008394872772307327).abs() < 1e-9);
+        assert!((c[2].p_value - 0.5738580371027522).abs() < 1e-9);
+        assert!((c[0].ci_lower - 0.1185489123934112).abs() < 1e-8);
+        assert!((c[1].ci_upper - 1.5746481182084064).abs() < 1e-8);
+        assert!((c[0].ci_lower - 0.11850429864373607).abs() < 1e-4);
+        // Kontrol düzeyi veride yoksa hata.
+        let bad: AnalysisSpec = serde_json::from_str(
+            r#"{"kind":"one_way_anova","worksheet":"ws1","response":"y","factor":"g","control":"Z"}"#,
+        )
+        .unwrap();
+        assert!(bad.run(&p).is_err());
     }
 
     /// Uzun biçimli Friedman verisi `friedman_matches_scipy` ile aynı tabloya

@@ -172,20 +172,23 @@ export function OneWayView({ result: r, factorName }: { result: OneWayResult; fa
   );
 }
 
-type CompMethod = "tukey" | "fisher" | "games_howell";
+type CompMethod = "tukey" | "fisher" | "games_howell" | "dunnett";
 
 /** Çoklu karşılaştırma: motor üç yöntemi de hesaplar, burada biri seçilip gösterilir. */
 function Comparisons({ r, level }: { r: OneWayResult; level: string }) {
   const { t } = useI18n();
-  const [method, setMethod] = useState<CompMethod>("tukey");
-  const available: CompMethod[] = (["tukey", "fisher", "games_howell"] as const).filter((m) => (r[m]?.length ?? 0) > 0);
+  const list = (x: CompMethod) => (x === "dunnett" ? (r.dunnett?.comparisons ?? []) : (r[x] ?? []));
+  // Kontrol seçildiyse Dunnett önce gelir.
+  const order: CompMethod[] = r.dunnett ? ["dunnett", "tukey", "fisher", "games_howell"] : ["tukey", "fisher", "games_howell"];
+  const available = order.filter((x) => list(x).length > 0);
+  const [method, setMethod] = useState<CompMethod>(available[0] ?? "tukey");
   if (available.length === 0) return null;
   const m = available.includes(method) ? method : available[0];
-  const pairs = r[m] ?? [];
+  const pairs = list(m);
   return (
     <>
       <div className="comp-head">
-        <h4>{t(`anova.comp.${m}` as MessageKey, { level })}</h4>
+        <h4>{t(`anova.comp.${m}` as MessageKey, { level, control: r.dunnett?.control ?? "" })}</h4>
         {available.length > 1 && (
           <label className="inline-field">
             <span>{t("anova.comp.method")}</span>
@@ -202,7 +205,7 @@ function Comparisons({ r, level }: { r: OneWayResult; level: string }) {
       <TukeyTable
         pairs={pairs}
         confidence={r.confidence}
-        stat={m === "fisher" ? "|t|" : "q"}
+        stat={m === "fisher" || m === "dunnett" ? "|t|" : "q"}
         pLabel={m === "fisher" ? t("anova.comp.individualP") : undefined}
       />
       <p className="muted hint">{t(`anova.comp.note.${m}` as MessageKey)}</p>

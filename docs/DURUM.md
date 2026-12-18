@@ -72,8 +72,9 @@ mimari `docs/MIMARI.md`, sayısal doğrulama ve tanımlar
   uyuşma çalışma sayfası oluşturma), 65 (üstel, en küçük ve en büyük
   uç değer dağılımları: uydurma, tanılama ve normal dışı yeterlilik), 66
   (yeterlilik özet raporuna son 25 alt grup ve süreç yayılımı grafikleri),
-  67 (işaret, Mood medyan ve Friedman testleri), son PR (tek yönlü
-  ANOVA'da Fisher LSD ve Games-Howell karşılaştırmaları).
+  67 (işaret, Mood medyan ve Friedman testleri), 68 (tek yönlü
+  ANOVA'da Fisher LSD ve Games-Howell), son PR (Dunnett: kontrole karşı
+  karşılaştırma).
 - Görünüm ve hız işi ayrı yürüyor (koyu tema, kenar çubuğu, lib/plot ile
   hızlı çizim). Yeni grafiklerde `lib/plot.ts` (`linePath`, `maxOf`,
   `circlesPath`) kullanılır; App.css'te renk yerine değişkenler.
@@ -82,7 +83,7 @@ mimari `docs/MIMARI.md`, sayısal doğrulama ve tanımlar
 
 1. Temel grafikler ve testler (serpme, aralık, bireysel değer, çubuk,
    pasta, zaman serisi, olasılık dağılım grafiği, grafiksel özet, aykırı
-   değer testi, Dunnett,
+   değer testi,
    olasılık dağılımı hesaplayıcı); sonra Ö2 ve Ö3 dalgaları.
 
 ## Hız ve arayüz (18 Aralık 2026)
