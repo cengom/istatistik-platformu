@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emptySheet, fromWorksheet, mergeTransformed, parseRowList, pasteBlock, splitHeader, toColumn, toWorksheet } from "./sheet";
+import { emptySheet, fromWorksheet, mergeTransformed, parseRowList, pasteBlock, splitHeader, toColumn, toWorksheet, worksheetKey } from "./sheet";
 import type { Worksheet } from "./engine/types";
 
 describe("toColumn", () => {
@@ -97,5 +97,17 @@ describe("parseRowList", () => {
     expect(parseRowList("5-3")).toBeNull();
     expect(parseRowList("a")).toBeNull();
     expect(parseRowList("")).toBeNull();
+  });
+});
+
+describe("worksheetKey", () => {
+  it("JSON.stringify(toWorksheet(...)) ile aynı metni verir ve sütun değişince güncellenir", () => {
+    const sheet = emptySheet(3, 5, "C");
+    sheet.columns[0].cells[0] = "1,5";
+    sheet.columns[1].cells[1] = "metin";
+    expect(worksheetKey(sheet)).toBe(JSON.stringify(toWorksheet(sheet)));
+    const next = { ...sheet, columns: sheet.columns.map((c, j) => (j === 0 ? { ...c, cells: ["2", ...c.cells.slice(1)] } : c)) };
+    expect(worksheetKey(next)).toBe(JSON.stringify(toWorksheet(next)));
+    expect(worksheetKey(next)).not.toBe(worksheetKey(sheet));
   });
 });

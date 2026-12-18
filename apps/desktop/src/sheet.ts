@@ -50,12 +50,39 @@ export function toColumn(col: SheetColumn): Column | null {
   };
 }
 
+// Sütun dönüşümü ve JSON metni sütun nesnesine göre önbelleğe alınır.
+// Durum değişmez nesnelerle tutulduğu için bir hücre değişince yalnız o
+// sütun yeniden çevrilir; büyük tabloda her tuşta bütün sayfa işlenmez.
+const columnCache = new WeakMap<SheetColumn, { column: Column | null; json: string }>();
+
+function cachedColumn(col: SheetColumn): { column: Column | null; json: string } {
+  let hit = columnCache.get(col);
+  if (!hit) {
+    const column = toColumn(col);
+    hit = { column, json: column ? JSON.stringify(column) : "" };
+    columnCache.set(col, hit);
+  }
+  return hit;
+}
+
 export function toWorksheet(sheet: SheetState): Worksheet {
   return {
     id: sheet.id,
     name: sheet.name,
-    columns: sheet.columns.map(toColumn).filter((c): c is Column => c !== null),
+    columns: sheet.columns.map((c) => cachedColumn(c).column).filter((c): c is Column => c !== null),
   };
+}
+
+/**
+ * Sayfanın içerik anahtarı: `JSON.stringify(toWorksheet(sheet))` ile aynı
+ * metin, ama değişmeyen sütunların önbellekteki JSON'u kullanılır.
+ */
+export function worksheetKey(sheet: SheetState): string {
+  const cols = sheet.columns
+    .map((c) => cachedColumn(c).json)
+    .filter((j) => j !== "")
+    .join(",");
+  return `{"id":${JSON.stringify(sheet.id)},"name":${JSON.stringify(sheet.name)},"columns":[${cols}]}`;
 }
 
 /** `block` tablosunu (row, col) hücresinden başlayarak yazar; gerekirse büyütür. */

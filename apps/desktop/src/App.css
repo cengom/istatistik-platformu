@@ -180,3 +180,6 @@ table.result td.text { text-align: left; color: #4b5563; }
 .dialog table.rules td { padding: 2px 4px; }
 .dialog table.rules input { width: 100%; box-sizing: border-box; }
 .dialog textarea { font: inherit; padding: 4px 6px; border: 1px solid var(--line); border-radius: 4px; resize: vertical; }
+/* Sanal tablo: satır yüksekliği sabit tutulur, boşluk satırları kenarlıksız. */
+table.grid tbody tr:not(.spacer) { height: 24px; }
+table.grid tr.spacer td { border: none; padding: 0; }
