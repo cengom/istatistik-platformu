@@ -25,6 +25,12 @@ pub enum Distribution {
     Normal,
     Lognormal,
     Weibull,
+    /// Üstel (konum 0).
+    Exponential,
+    /// En küçük uç değer (Gumbel, sola çarpık).
+    SmallestExtremeValue,
+    /// En büyük uç değer (Gumbel, sağa çarpık).
+    LargestExtremeValue,
 }
 
 /// Uydurulmuş dağılımın parametreleri.
@@ -42,6 +48,17 @@ pub enum DistParams {
     },
     Weibull {
         shape: f64,
+        scale: f64,
+    },
+    Exponential {
+        scale: f64,
+    },
+    SmallestExtremeValue {
+        location: f64,
+        scale: f64,
+    },
+    LargestExtremeValue {
+        location: f64,
         scale: f64,
     },
 }
@@ -84,6 +101,19 @@ impl DistParams {
                     -(-(x / scale).powf(shape)).exp_m1()
                 }
             }
+            DistParams::Exponential { scale } => {
+                if x <= 0.0 {
+                    0.0
+                } else {
+                    -(-x / scale).exp_m1()
+                }
+            }
+            DistParams::SmallestExtremeValue { location, scale } => {
+                -(-((x - location) / scale).exp()).exp_m1()
+            }
+            DistParams::LargestExtremeValue { location, scale } => {
+                (-(-(x - location) / scale).exp()).exp()
+            }
         }
     }
 
@@ -104,6 +134,19 @@ impl DistParams {
                 } else {
                     (-(x / scale).powf(shape)).exp()
                 }
+            }
+            DistParams::Exponential { scale } => {
+                if x <= 0.0 {
+                    1.0
+                } else {
+                    (-x / scale).exp()
+                }
+            }
+            DistParams::SmallestExtremeValue { location, scale } => {
+                (-((x - location) / scale).exp()).exp()
+            }
+            DistParams::LargestExtremeValue { location, scale } => {
+                -(-(-(x - location) / scale).exp()).exp_m1()
             }
         }
     }
@@ -126,6 +169,21 @@ impl DistParams {
                     shape / scale * z.powf(shape - 1.0) * (-z.powf(shape)).exp()
                 }
             }
+            DistParams::Exponential { scale } => {
+                if x < 0.0 {
+                    0.0
+                } else {
+                    (-x / scale).exp() / scale
+                }
+            }
+            DistParams::SmallestExtremeValue { location, scale } => {
+                let z = (x - location) / scale;
+                (z - z.exp()).exp() / scale
+            }
+            DistParams::LargestExtremeValue { location, scale } => {
+                let z = (x - location) / scale;
+                (-z - (-z).exp()).exp() / scale
+            }
         }
     }
 
@@ -142,6 +200,13 @@ impl DistParams {
                 (location + scale * normal::quantile(p)?).exp()
             }
             DistParams::Weibull { shape, scale } => scale * (-(-p).ln_1p()).powf(1.0 / shape),
+            DistParams::Exponential { scale } => -scale * (-p).ln_1p(),
+            DistParams::SmallestExtremeValue { location, scale } => {
+                location + scale * (-(-p).ln_1p()).ln()
+            }
+            DistParams::LargestExtremeValue { location, scale } => {
+                location - scale * (-p.ln()).ln()
+            }
         })
     }
 }
@@ -151,28 +216,100 @@ impl DistParams {
 const GUMBEL_CRITICAL: [f64; 5] = [0.474, 0.637, 0.757, 0.877, 1.038];
 const GUMBEL_SIGNIFICANCE: [f64; 5] = [0.25, 0.10, 0.05, 0.025, 0.01];
 
+/// Stephens (1974): üstel, ölçek kestirilmiş; A²(1 + 0,6/n) için.
+const EXPON_CRITICAL: [f64; 5] = [0.916, 1.062, 1.321, 1.591, 1.959];
+const EXPON_SIGNIFICANCE: [f64; 5] = [0.15, 0.10, 0.05, 0.025, 0.01];
+
 /// Tablo ara değerlemesi (SciPy ile aynı: kritik değerler 3 basamağa yuvarlanır).
-fn gumbel_p_value(a2: f64, n: usize) -> (f64, Option<PBound>) {
-    let factor = 1.0 + 0.2 / (n as f64).sqrt();
-    let crit: Vec<f64> = GUMBEL_CRITICAL
+fn table_p_value(
+    a2: f64,
+    critical: &[f64; 5],
+    sig: &[f64; 5],
+    factor: f64,
+) -> (f64, Option<PBound>) {
+    let crit: Vec<f64> = critical
         .iter()
         .map(|c| (c / factor * 1000.0).round() / 1000.0)
         .collect();
     if a2 <= crit[0] {
-        return (GUMBEL_SIGNIFICANCE[0], Some(PBound::AtLeast));
+        return (sig[0], Some(PBound::AtLeast));
     }
     if a2 >= crit[4] {
-        return (GUMBEL_SIGNIFICANCE[4], Some(PBound::AtMost));
+        return (sig[4], Some(PBound::AtMost));
     }
     for i in 0..4 {
         if a2 <= crit[i + 1] {
             let t = (a2 - crit[i]) / (crit[i + 1] - crit[i]);
-            let p =
-                GUMBEL_SIGNIFICANCE[i] + t * (GUMBEL_SIGNIFICANCE[i + 1] - GUMBEL_SIGNIFICANCE[i]);
-            return (p, None);
+            return (sig[i] + t * (sig[i + 1] - sig[i]), None);
         }
     }
-    (GUMBEL_SIGNIFICANCE[4], Some(PBound::AtMost))
+    (sig[4], Some(PBound::AtMost))
+}
+
+fn gumbel_p_value(a2: f64, n: usize) -> (f64, Option<PBound>) {
+    table_p_value(
+        a2,
+        &GUMBEL_CRITICAL,
+        &GUMBEL_SIGNIFICANCE,
+        1.0 + 0.2 / (n as f64).sqrt(),
+    )
+}
+
+/// A² = −n − (1/n) Σ (2i − 1)[ln F(x₍ᵢ₎) + ln(1 − F(x₍ₙ₊₁₋ᵢ₎))].
+fn ad_statistic(sorted: &[f64], d: &DistParams) -> f64 {
+    let n = sorted.len();
+    let mut acc = NeumaierSum::new();
+    for i in 0..n {
+        let lc = d.cdf(sorted[i]).ln();
+        let ls = d.sf(sorted[n - 1 - i]).ln();
+        acc.add((2.0 * i as f64 + 1.0) * (lc + ls));
+    }
+    -(n as f64) - acc.value() / n as f64
+}
+
+/// En büyük uç değer (Gumbel) EÇO: β = x̄ − Σxe^{−x/β}/Σe^{−x/β},
+/// μ = −β·ln(ort e^{−x/β}). Taşmayı önlemek için en küçük değerden
+/// kaydırılır.
+fn largest_ev_mle(x: &[f64]) -> StatResult<(f64, f64)> {
+    let n = x.len() as f64;
+    let xmin = x.iter().copied().fold(f64::INFINITY, f64::min);
+    let y: Vec<f64> = x.iter().map(|v| v - xmin).collect();
+    let mean = sum(y.iter().copied()) / n;
+    let g = |b: f64| {
+        let mut num = NeumaierSum::new();
+        let mut den = NeumaierSum::new();
+        for &v in &y {
+            let w = (-v / b).exp();
+            num.add(v * w);
+            den.add(w);
+        }
+        b - mean + num.value() / den.value()
+    };
+    let sd = (sum(y.iter().map(|v| (v - mean) * (v - mean))) / n).sqrt();
+    if sd <= 0.0 {
+        return Err(StatError::InvalidArgument {
+            name: "extreme value: no variation".into(),
+        });
+    }
+    // g(0+) = −x̄ + min = −x̄ < 0, g(b) → b büyüdükçe pozitif.
+    let (mut lo, mut hi) = (sd * 1e-6, sd);
+    while g(hi) < 0.0 {
+        hi *= 2.0;
+    }
+    for _ in 0..200 {
+        let mid = 0.5 * (lo + hi);
+        if g(mid) < 0.0 {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+        if hi - lo <= 1e-15 * hi {
+            break;
+        }
+    }
+    let b = 0.5 * (lo + hi);
+    let m = sum(y.iter().map(|v| (-v / b).exp())) / n;
+    Ok((xmin - b * m.ln(), b))
 }
 
 /// Weibull EÇO: g(k) = Σxᵏ ln x / Σxᵏ − 1/k − ort(ln x) = 0 (k'da artan).
@@ -228,7 +365,11 @@ pub fn fit(x: &[f64], distribution: Distribution) -> StatResult<FittedDistributi
             name: "non-finite value".into(),
         });
     }
-    if distribution != Distribution::Normal && x.iter().any(|v| *v <= 0.0) {
+    let needs_positive = matches!(
+        distribution,
+        Distribution::Lognormal | Distribution::Weibull | Distribution::Exponential
+    );
+    if needs_positive && x.iter().any(|v| *v <= 0.0) {
         return Err(StatError::InvalidArgument {
             name: "values must be positive".into(),
         });
@@ -289,6 +430,54 @@ pub fn fit(x: &[f64], distribution: Distribution) -> StatResult<FittedDistributi
                 p_bound: bound,
             })
         }
+        Distribution::Exponential => {
+            let params = DistParams::Exponential {
+                scale: sum(x.iter().copied()) / n as f64,
+            };
+            let mut s = x.to_vec();
+            s.sort_by(f64::total_cmp);
+            let a2 = ad_statistic(&s, &params);
+            let (p, bound) = table_p_value(
+                a2,
+                &EXPON_CRITICAL,
+                &EXPON_SIGNIFICANCE,
+                1.0 + 0.6 / n as f64,
+            );
+            Ok(FittedDistribution {
+                distribution,
+                params,
+                n,
+                ad_statistic: a2,
+                p_value: p,
+                p_bound: bound,
+            })
+        }
+        Distribution::SmallestExtremeValue | Distribution::LargestExtremeValue => {
+            let largest = distribution == Distribution::LargestExtremeValue;
+            let params = if largest {
+                let (location, scale) = largest_ev_mle(x)?;
+                DistParams::LargestExtremeValue { location, scale }
+            } else {
+                let neg: Vec<f64> = x.iter().map(|v| -v).collect();
+                let (location, scale) = largest_ev_mle(&neg)?;
+                DistParams::SmallestExtremeValue {
+                    location: -location,
+                    scale,
+                }
+            };
+            let mut s = x.to_vec();
+            s.sort_by(f64::total_cmp);
+            let a2 = ad_statistic(&s, &params);
+            let (p, bound) = gumbel_p_value(a2, n);
+            Ok(FittedDistribution {
+                distribution,
+                params,
+                n,
+                ad_statistic: a2,
+                p_value: p,
+                p_bound: bound,
+            })
+        }
     }
 }
 
@@ -325,17 +514,21 @@ pub struct Identification {
     pub best: Distribution,
 }
 
+/// Yatay eksen logaritmik mi (lognormal ve Weibull).
+fn log_axis(d: Distribution) -> bool {
+    matches!(d, Distribution::Lognormal | Distribution::Weibull)
+}
+
 fn u_of(d: Distribution, x: f64) -> f64 {
-    match d {
-        Distribution::Normal => x,
-        _ => x.ln(),
-    }
+    if log_axis(d) { x.ln() } else { x }
 }
 
 fn v_of(d: Distribution, p: f64) -> StatResult<f64> {
     Ok(match d {
-        Distribution::Weibull => (-(-p).ln_1p()).ln(),
-        _ => normal::quantile(p)?,
+        Distribution::Weibull | Distribution::SmallestExtremeValue => (-(-p).ln_1p()).ln(),
+        Distribution::Exponential => -(-p).ln_1p(),
+        Distribution::LargestExtremeValue => -(-p.ln()).ln(),
+        Distribution::Normal | Distribution::Lognormal => normal::quantile(p)?,
     })
 }
 
@@ -400,7 +593,7 @@ fn plot_data(x: &[f64], fit: &FittedDistribution) -> StatResult<ProbabilityPlotD
     ];
     let (xmin, xmax) = (sorted[0], sorted[sorted.len() - 1]);
     let x_ticks = match d {
-        Distribution::Normal => linear_ticks(xmin, xmax),
+        _ if !log_axis(d) => linear_ticks(xmin, xmax),
         _ => {
             let t = log_ticks(xmin, xmax);
             if t.len() >= 2 { t } else { vec![xmin, xmax] }
@@ -430,9 +623,16 @@ pub fn identify(x: &[f64]) -> StatResult<Identification> {
             Distribution::Normal,
             Distribution::Lognormal,
             Distribution::Weibull,
+            Distribution::Exponential,
+            Distribution::SmallestExtremeValue,
+            Distribution::LargestExtremeValue,
         ]
     } else {
-        &[Distribution::Normal]
+        &[
+            Distribution::Normal,
+            Distribution::SmallestExtremeValue,
+            Distribution::LargestExtremeValue,
+        ]
     };
     let mut rows = Vec::new();
     for &d in dists {
@@ -537,7 +737,7 @@ pub(crate) mod tests {
     #[test]
     fn identification_rows_and_plot_positions() {
         let r = identify(&X).unwrap();
-        assert_eq!(r.rows.len(), 3);
+        assert_eq!(r.rows.len(), 6);
         // Weibull'dan üretilmiş veri: Weibull p ≥ 0,25, lognormal p ≈ 0,014.
         assert_eq!(r.best, Distribution::Weibull);
         let w = &r.rows[2].plot;
@@ -552,9 +752,59 @@ pub(crate) mod tests {
         };
         let slope = (w.line[1].1 - w.line[0].1) / (w.line[1].0 - w.line[0].0);
         close(slope, shape, 1e-12);
-        // Pozitif olmayan veride yalnız normal
+        // Pozitif olmayan veride normal ve uç değer dağılımları
         let r = identify(&[-1.0, 0.5, 2.0, 3.0]).unwrap();
-        assert_eq!(r.rows.len(), 1);
+        assert_eq!(r.rows.len(), 3);
+    }
+
+    /// Üstel ve uç değer uyumları; referans SciPy 1.18
+    /// `anderson(X, d, method="interpolate")` ve `gumbel_r/gumbel_l.fit`.
+    #[test]
+    fn exponential_and_extreme_value() {
+        let e = fit(&X, Distribution::Exponential).unwrap();
+        let DistParams::Exponential { scale } = e.params else {
+            panic!()
+        };
+        close(scale, 2.3552333333333335, 1e-15);
+        close(e.ad_statistic, 2.242547863741933, 1e-12);
+        assert_eq!((e.p_value, e.p_bound), (0.01, Some(PBound::AtMost)));
+
+        let l = fit(&X, Distribution::LargestExtremeValue).unwrap();
+        let DistParams::LargestExtremeValue { location, scale } = l.params else {
+            panic!()
+        };
+        // SciPy fit sayısal eniyileme ile (yaklaşık 1e-7 duyarlık).
+        close(location, 1.7096121796918529, 1e-6);
+        close(scale, 1.1161806286439138, 1e-6);
+        close(l.ad_statistic, 0.2038823428452261, 1e-5);
+        assert_eq!((l.p_value, l.p_bound), (0.25, Some(PBound::AtLeast)));
+
+        let s = fit(&X, Distribution::SmallestExtremeValue).unwrap();
+        let DistParams::SmallestExtremeValue { location, scale } = s.params else {
+            panic!()
+        };
+        close(location, 3.128000426720346, 1e-6);
+        close(scale, 1.694287935874298, 1e-6);
+        close(s.ad_statistic, 1.7541389774703369, 1e-5);
+        // Uç değer dağılımları negatif veriyi kabul eder, üstel etmez.
+        assert!(fit(&[-1.0, 0.5, 2.0, 3.0], Distribution::LargestExtremeValue).is_ok());
+        assert!(fit(&[-1.0, 0.5, 2.0, 3.0], Distribution::Exponential).is_err());
+        for d in [
+            DistParams::Exponential { scale: 2.0 },
+            DistParams::SmallestExtremeValue {
+                location: 1.0,
+                scale: 0.5,
+            },
+            DistParams::LargestExtremeValue {
+                location: 1.0,
+                scale: 0.5,
+            },
+        ] {
+            for q in [0.001, 0.3, 0.5, 0.9, 0.999] {
+                close(d.cdf(d.quantile(q).unwrap()), q, 1e-12);
+                close(d.sf(d.quantile(q).unwrap()), 1.0 - q, 1e-11);
+            }
+        }
     }
 
     #[test]

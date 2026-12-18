@@ -486,12 +486,21 @@ export interface BetweenWithinResult {
   within: ChartSeries;
 }
 
-export type FitDistribution = "normal" | "lognormal" | "weibull";
+export type FitDistribution =
+  | "normal"
+  | "lognormal"
+  | "weibull"
+  | "exponential"
+  | "smallest_extreme_value"
+  | "largest_extreme_value";
 
 export type DistParams =
   | { type: "normal"; mean: number; std_dev: number }
   | { type: "lognormal"; location: number; scale: number }
-  | { type: "weibull"; shape: number; scale: number };
+  | { type: "weibull"; shape: number; scale: number }
+  | { type: "exponential"; scale: number }
+  | { type: "smallest_extreme_value"; location: number; scale: number }
+  | { type: "largest_extreme_value"; location: number; scale: number };
 
 export interface FittedDistribution {
   distribution: FitDistribution;

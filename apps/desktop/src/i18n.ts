@@ -350,8 +350,8 @@ const tr = {
   "menu.distid": "Dağılım tanılama…",
   "distid.title": "Dağılım tanılama",
   "distid.params": "Parametreler (EÇO)",
-  "distid.note": "Anderson-Darling p değeri büyük olan dağılım veriye daha iyi uyar; p < 0,05 o dağılımı reddeder. Olasılık grafiğinde noktalar doğruya yakınsa uyum iyidir. Weibull p değeri tablodan ara değerlemeyle bulunur.",
-  "distid.onlyNormal": "Veride sıfır ya da negatif değer olduğu için yalnız normal dağılım denendi.",
+  "distid.note": "Anderson-Darling p değeri büyük olan dağılım veriye daha iyi uyar; p < 0,05 o dağılımı reddeder. Olasılık grafiğinde noktalar doğruya yakınsa uyum iyidir. Weibull, üstel ve uç değer p değerleri tablodan ara değerlemeyle bulunur; tablo sınırındaysa ≥ ya da ≤ ile gösterilir.",
+  "distid.onlyNormal": "Veride sıfır ya da negatif değer olduğu için lognormal, Weibull ve üstel dağılımlar denenmedi.",
   "distid.plots": "Olasılık grafikleri",
   "distid.percent": "Yüzde",
   "distid.data": "Veri (lognormal ve Weibull'da logaritmik eksen)",
@@ -1187,6 +1187,11 @@ const tr = {
   "gsheet.colOperator": "Operatör",
   "gsheet.colMeasurement": "Ölçüm",
   "gsheet.colRating": "Değerlendirme",
+  "cap.dist.exponential": "Üstel",
+  "cap.dist.smallest_extreme_value": "En küçük uç değer",
+  "cap.dist.largest_extreme_value": "En büyük uç değer",
+  "cap.dist.exponentialParams": "ölçek (ortalama) {scale}",
+  "cap.dist.evParams": "konum {location}, ölçek {scale}",
 };
 
 export type MessageKey = keyof typeof tr;
@@ -1538,8 +1543,8 @@ const en: Record<MessageKey, string> = {
   "menu.distid": "Distribution identification…",
   "distid.title": "Distribution identification",
   "distid.params": "Parameters (MLE)",
-  "distid.note": "The distribution with the larger Anderson-Darling p-value fits better; p < 0.05 rejects it. Points close to the line on the probability plot indicate a good fit. The Weibull p-value is interpolated from a table.",
-  "distid.onlyNormal": "The data contain zero or negative values, so only the normal distribution was tried.",
+  "distid.note": "The distribution with the larger Anderson-Darling p-value fits better; p < 0.05 rejects it. Points close to the line on the probability plot indicate a good fit. Weibull, exponential and extreme value p-values are interpolated from tables; values at the table limit are shown with ≥ or ≤.",
+  "distid.onlyNormal": "The data contain zero or negative values, so the lognormal, Weibull and exponential distributions were not tried.",
   "distid.plots": "Probability plots",
   "distid.percent": "Percent",
   "distid.data": "Data (log axis for lognormal and Weibull)",
@@ -2375,6 +2380,11 @@ const en: Record<MessageKey, string> = {
   "gsheet.colOperator": "Operator",
   "gsheet.colMeasurement": "Measurement",
   "gsheet.colRating": "Rating",
+  "cap.dist.exponential": "Exponential",
+  "cap.dist.smallest_extreme_value": "Smallest extreme value",
+  "cap.dist.largest_extreme_value": "Largest extreme value",
+  "cap.dist.exponentialParams": "scale (mean) {scale}",
+  "cap.dist.evParams": "location {location}, scale {scale}",
 };
 
 export type Lang = "tr" | "en";

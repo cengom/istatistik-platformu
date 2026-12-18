@@ -1,3 +1,4 @@
+import { distParamsText } from "./CapabilityView";
 import { useRef } from "react";
 import type { Identification, IdentificationRow } from "../engine/types";
 import { type MessageKey, useI18n } from "../i18n";
@@ -20,6 +21,16 @@ function Panel({ row, x0, y0, w, h, title }: { row: IdentificationRow; x0: numbe
   const [vl, vh] = pad(minOf(vs), maxOf(vs));
   const X = (u: number) => x0 + ((u - ul) / (uh - ul)) * w;
   const Y = (v: number) => y0 + h - ((v - vl) / (vh - vl)) * h;
+  // Üstel eksende düşük yüzdeler üst üste biner: yukarıdan inerek
+  // önceki etiketten 9 pikselden yakın olanların yazısı atlanır.
+  const labelled = new Set<number>();
+  let lastY = -Infinity;
+  for (const [pct, v] of [...pl.p_ticks].sort((a, b) => b[1] - a[1])) {
+    if (Y(v) - lastY >= 9) {
+      labelled.add(pct);
+      lastY = Y(v);
+    }
+  }
   return (
     <g>
       <defs>
@@ -34,9 +45,11 @@ function Panel({ row, x0, y0, w, h, title }: { row: IdentificationRow; x0: numbe
       {pl.p_ticks.map(([pct, v]) => (
         <g key={pct}>
           <line x1={x0} x2={x0 + w} y1={Y(v)} y2={Y(v)} stroke="#f0eee9" />
-          <text x={x0 - 4} y={Y(v) + 3} fontSize={9} fill="#6b7280" fontFamily={FONT} textAnchor="end">
-            {formatNumber(pct, locale)}
-          </text>
+          {labelled.has(pct) && (
+            <text x={x0 - 4} y={Y(v) + 3} fontSize={9} fill="#6b7280" fontFamily={FONT} textAnchor="end">
+              {formatNumber(pct, locale)}
+            </text>
+          )}
         </g>
       ))}
       {pl.x_ticks
@@ -65,8 +78,11 @@ export function IdentificationView({ result: r, copyButton }: { result: Identifi
   const pw = 230;
   const ph = 200;
   const gap = 56;
-  const W = 50 + r.rows.length * pw + (r.rows.length - 1) * gap + 16;
-  const H = 30 + ph + 46;
+  // En çok üç panel yan yana; fazlası alt satıra.
+  const cols = Math.min(3, r.rows.length);
+  const panelRows = Math.ceil(r.rows.length / cols);
+  const W = 50 + cols * pw + (cols - 1) * gap + 16;
+  const H = 30 + panelRows * ph + (panelRows - 1) * gap + 46;
   const name = (d: string) => t(`cap.dist.${d}` as MessageKey);
   const pText = (row: IdentificationRow) =>
     row.fit.p_bound === "at_least"
@@ -78,11 +94,7 @@ export function IdentificationView({ result: r, copyButton }: { result: Identifi
   const params = (row: IdentificationRow) => {
     const p = row.fit.params;
     const f = (v: number) => formatNumber(v, locale, 5);
-    return p.type === "weibull"
-      ? t("cap.dist.weibullParams", { shape: f(p.shape), scale: f(p.scale) })
-      : p.type === "lognormal"
-        ? t("cap.dist.lognormalParams", { location: f(p.location), scale: f(p.scale) })
-        : t("cap.dist.normalParams", { mean: f(p.mean), sd: f(p.std_dev) });
+    return distParamsText(p, t, f);
   };
   const best = r.rows.find((x) => x.fit.distribution === r.best);
   return (
@@ -107,7 +119,7 @@ export function IdentificationView({ result: r, copyButton }: { result: Identifi
           ))}
         </tbody>
       </table>
-      <p className="muted hint">{r.rows.length === 1 ? t("distid.onlyNormal") : t("distid.note")}</p>
+      <p className="muted hint">{r.rows.some((x) => x.fit.distribution === "lognormal") ? t("distid.note") : t("distid.onlyNormal")}</p>
       <figure className="chart">
         <figcaption>
           {t("distid.plots")}
@@ -116,9 +128,17 @@ export function IdentificationView({ result: r, copyButton }: { result: Identifi
         <svg ref={ref} xmlns="http://www.w3.org/2000/svg" width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t("distid.plots")}>
           <rect width={W} height={H} fill="#ffffff" />
           {r.rows.map((row, i) => (
-            <Panel key={row.fit.distribution} row={row} x0={50 + i * (pw + gap)} y0={30} w={pw} h={ph} title={name(row.fit.distribution)} />
+            <Panel
+              key={row.fit.distribution}
+              row={row}
+              x0={50 + (i % cols) * (pw + gap)}
+              y0={30 + Math.floor(i / cols) * (ph + gap)}
+              w={pw}
+              h={ph}
+              title={name(row.fit.distribution)}
+            />
           ))}
-          <text x={14} y={30 + ph / 2} fontSize={10} fill="#6b7280" fontFamily={FONT} textAnchor="middle" transform={`rotate(-90 14 ${30 + ph / 2})`}>
+          <text x={14} y={(H - 16) / 2} fontSize={10} fill="#6b7280" fontFamily={FONT} textAnchor="middle" transform={`rotate(-90 14 ${(H - 16) / 2})`}>
             {t("distid.percent")}
           </text>
           <text x={W / 2} y={H - 8} fontSize={10} fill="#6b7280" fontFamily={FONT} textAnchor="middle">

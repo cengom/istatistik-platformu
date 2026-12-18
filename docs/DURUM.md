@@ -67,15 +67,17 @@ mimari `docs/MIMARI.md`, sayısal doğrulama ve tanımlar
   kapatılıyor. Birleşenler: PR 48 ve 50 (veri işleme: sıralama, alt küme,
   yığma, yeniden kodlama, formüller, CSV/Excel dışa aktarma, sayım tablosu,
   geri al), PR 53 (balık kılçığı, nitelik kabul örneklemesi), PR 55
-  (değişkenlere göre kabul örneklemesi), son PR (Laney P′/U′, gruplar
-  arası/içi motoru).
+  (değişkenlere göre kabul örneklemesi), 57–59 (Laney P′/U′, I-MR-R/S,
+  arası/içi yeterlilik), 61 (Johnson dönüşümü), 63 (Gage R&R / öznitelik
+  uyuşma çalışma sayfası oluşturma), son PR (üstel, en küçük ve en büyük
+  uç değer dağılımları: uydurma, tanılama ve normal dışı yeterlilik).
 - Görünüm ve hız işi ayrı yürüyor (koyu tema, kenar çubuğu, lib/plot ile
   hızlı çizim). Yeni grafiklerde `lib/plot.ts` (`linePath`, `maxOf`,
   `circlesPath`) kullanılır; App.css'te renk yerine değişkenler.
 
 ## Sıradaki iş (kaldığı yerden)
 
-1. Yeterlilik: sixpack; daha çok normal olmayan dağılım.
+1. Yeterlilik: sixpack.
 2. Temel grafikler ve testler (serpme, aralık, bireysel değer, çubuk,
    pasta, zaman serisi, olasılık dağılım grafiği, grafiksel özet, aykırı
    değer testi, işaret/Mood/Friedman, Fisher/Dunnett/Games-Howell,

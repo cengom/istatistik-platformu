@@ -1,5 +1,5 @@
 import { useRemembered, existing } from "../lib/remember";
-import type { AnalysisSpec, ChartType, SubgroupSpec, Worksheet } from "../engine/types";
+import type { AnalysisSpec, ChartType, FitDistribution, SubgroupSpec, Worksheet } from "../engine/types";
 import { useI18n } from "../i18n";
 import { parseCell } from "../lib/numbers";
 import { VariablePicker } from "./VariablePicker";
@@ -38,7 +38,7 @@ export function QualityDialog({ kind, worksheet, onRun, onClose }: Props) {
   const [target, setTarget] = useRemembered(`quality:${kind}`, "target", "");
   const [transform, setTransform] = useRemembered<"none" | "auto" | "fixed" | "johnson">(`quality:${kind}`, "transform", "none");
   const [lambda, setLambda] = useRemembered(`quality:${kind}`, "lambda", "0");
-  const [distribution, setDistribution] = useRemembered<"normal" | "weibull" | "lognormal">(`quality:${kind}`, "distribution", "normal");
+  const [distribution, setDistribution] = useRemembered<FitDistribution>(`quality:${kind}`, "distribution", "normal");
   const [bwSigma, setBwSigma] = useRemembered(`quality:${kind}`, "betweenWithin", false);
   const [twChart, setTwChart] = useRemembered<"ewma" | "cusum">(`quality:${kind}`, "twChart", "ewma");
   const [ewmaLambda, setEwmaLambda] = useRemembered(`quality:${kind}`, "ewmaLambda", "0,2");
@@ -252,6 +252,9 @@ export function QualityDialog({ kind, worksheet, onRun, onClose }: Props) {
                     <option value="normal">{t("cap.dist.normal")}</option>
                     <option value="weibull">{t("cap.dist.weibull")}</option>
                     <option value="lognormal">{t("cap.dist.lognormal")}</option>
+                    <option value="exponential">{t("cap.dist.exponential")}</option>
+                    <option value="smallest_extreme_value">{t("cap.dist.smallest_extreme_value")}</option>
+                    <option value="largest_extreme_value">{t("cap.dist.largest_extreme_value")}</option>
                   </select>
                 </label>
                 {distribution === "normal" && (
