@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emptySheet, fromWorksheet, pasteBlock, splitHeader, toColumn, toWorksheet } from "./sheet";
+import { emptySheet, fromWorksheet, mergeTransformed, parseRowList, pasteBlock, splitHeader, toColumn, toWorksheet } from "./sheet";
 import type { Worksheet } from "./engine/types";
 
 describe("toColumn", () => {
@@ -51,5 +51,51 @@ describe("fromWorksheet", () => {
       const back = toWorksheet(fromWorksheet(ws, locale));
       expect(back).toEqual(ws);
     }
+  });
+});
+
+describe("mergeTransformed", () => {
+  const base = () => ({
+    id: "ws1",
+    name: "S",
+    rows: 4,
+    columns: [
+      { id: "a", name: "A", cells: ["3", "1", "", ""] },
+      { id: "e1", name: "Boş", cells: ["", "", "", ""] },
+      { id: "b", name: "B", cells: ["x", "y", "", ""] },
+      { id: "e2", name: "D4", cells: ["", "", "", ""] },
+      { id: "e3", name: "D5", cells: ["", "", "", ""] },
+    ],
+  });
+  it("yeni sütunu sağdaki boş sütuna yazar, aradaki boş sütunu korur", () => {
+    const ws: Worksheet = {
+      id: "ws1",
+      name: "S",
+      columns: [
+        { id: "a", name: "A", data: { type: "numeric", values: [1, 3] } },
+        { id: "b", name: "B", data: { type: "text", values: ["y", "x"] } },
+        { id: "n_1", name: "Sıra", data: { type: "numeric", values: [2, 1] } },
+      ],
+    };
+    const out = mergeTransformed(base(), ws, "tr-TR");
+    expect(out.columns.map((c) => c.id)).toEqual(["a", "e1", "b", "n_1", "e3"]);
+    expect(out.columns[0].cells.slice(0, 2)).toEqual(["1", "3"]);
+    expect(out.columns[3].cells.length).toBe(out.rows);
+  });
+  it("silinen sütun kalkar", () => {
+    const ws: Worksheet = { id: "ws1", name: "S", columns: [{ id: "b", name: "B", data: { type: "text", values: ["x", "y"] } }] };
+    expect(mergeTransformed(base(), ws, "tr-TR").columns.map((c) => c.id)).toEqual(["e1", "b", "e2", "e3"]);
+  });
+});
+
+describe("parseRowList", () => {
+  it("tek satır ve aralıkları 0 tabanlı sıraya çevirir", () => {
+    expect(parseRowList("3, 5-7; 3")).toEqual([2, 4, 5, 6]);
+  });
+  it("geçersiz girişte null", () => {
+    expect(parseRowList("0")).toBeNull();
+    expect(parseRowList("5-3")).toBeNull();
+    expect(parseRowList("a")).toBeNull();
+    expect(parseRowList("")).toBeNull();
   });
 });

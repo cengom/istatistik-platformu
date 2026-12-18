@@ -5,7 +5,8 @@ import { pasteBlock, splitHeader, type SheetState } from "../sheet";
 
 interface Props {
   sheet: SheetState;
-  onChange: (sheet: SheetState) => void;
+  /** `tag`: art arda gelen aynı etiketli değişiklikler tek geri alma adımıdır. */
+  onChange: (sheet: SheetState, tag?: string) => void;
 }
 
 const letter = (i: number): string =>
@@ -18,11 +19,11 @@ export function WorksheetGrid({ sheet, onChange }: Props) {
     const columns = sheet.columns.map((c, j) =>
       j === col ? { ...c, cells: c.cells.map((v, i) => (i === row ? value : v)) } : c,
     );
-    onChange({ ...sheet, columns });
+    onChange({ ...sheet, columns }, `cell:${col}:${row}`);
   };
 
   const setName = (col: number, name: string) => {
-    onChange({ ...sheet, columns: sheet.columns.map((c, j) => (j === col ? { ...c, name } : c)) });
+    onChange({ ...sheet, columns: sheet.columns.map((c, j) => (j === col ? { ...c, name } : c)) }, `name:${col}`);
   };
 
   const onPaste = (e: ClipboardEvent, col: number, row: number) => {
