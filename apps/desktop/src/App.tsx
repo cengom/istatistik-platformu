@@ -176,6 +176,8 @@ export default function App() {
   const dirty = contentKey !== savedKey;
   const [pending, setPending] = useState<null | (() => void)>(null);
   const [flash, setFlash] = useState<string | null>(null);
+  /** Süren analiz sayısı; hesap arka planda yapıldığı için arayüz bu sırada kullanılabilir. */
+  const [running, setRunning] = useState(0);
 
   const fileError = (e: unknown) => {
     const message = describeError(e, t);
@@ -284,6 +286,7 @@ export default function App() {
     setNpKind(null);
     setPowerOpen(false);
     const names = Object.fromEntries(worksheet.columns.map((c) => [c.id, c.name]));
+    setRunning((n) => n + 1);
     try {
       await putWorksheet(worksheet);
       const record = await runAnalysis(spec);
@@ -291,6 +294,8 @@ export default function App() {
     } catch (e) {
       const message = t("output.errorIn", { title: t(specTitle(spec)), message: describeError(e, t) });
       setEntries((es) => [{ error: message, names, dataKey }, ...es]);
+    } finally {
+      setRunning((n) => n - 1);
     }
   };
 
@@ -585,6 +590,11 @@ export default function App() {
             <section className="pane output-pane">
               <div className="pane-header">
                 <h2>{t("output.title")}</h2>
+                {running > 0 && (
+                  <span className="running" role="status">
+                    {t("output.running")}
+                  </span>
+                )}
                 {entries.length > 0 && (
                   <button
                     onClick={() => {

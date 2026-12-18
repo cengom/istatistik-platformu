@@ -20,6 +20,10 @@ use tauri_plugin_dialog::DialogExt;
 /// Proje dosyası uzantısı (ürün adı kesinleşince değişebilir).
 const EXTENSION: &str = "istp";
 
+// Eşzamanlı (async olmayan) komutlar Tauri'de pencerenin ana iş parçacığında
+// çalışır ve hesap sürerken arayüzü dondurur. Bu yüzden hesap ya da veri
+// taşıyan bütün komutlar `#[tauri::command(async)]` ile arka planda çalışır.
+
 struct AppState {
     project: Mutex<Project>,
     next_analysis: Mutex<u64>,
@@ -47,13 +51,13 @@ fn lock_err<T>(_: T) -> CommandError {
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn project_get(state: State<'_, AppState>) -> Result<Project, CommandError> {
     Ok(state.project.lock().map_err(lock_err)?.clone())
 }
 
 /// Çalışma sayfasını (arayüzdeki tablonun güncel hali) projeye yazar.
-#[tauri::command]
+#[tauri::command(async)]
 fn worksheet_put(
     state: State<'_, AppState>,
     worksheet: Worksheet,
@@ -69,7 +73,7 @@ fn worksheet_put(
 }
 
 /// Bir analiz tanımını çalıştırır, sonucu projeye ekler ve döndürür.
-#[tauri::command]
+#[tauri::command(async)]
 fn analysis_run(
     state: State<'_, AppState>,
     spec: AnalysisSpec,
@@ -92,13 +96,13 @@ fn analysis_run(
 
 /// Faktöriyel tasarım oluşturur. Proje durumuna dokunmaz; arayüz sonucu
 /// çalışma sayfasına yazar.
-#[tauri::command]
+#[tauri::command(async)]
 fn design_create(spec: FactorialDesignSpec) -> Result<DesignTable, CommandError> {
     Ok(doe::full_factorial(&spec)?)
 }
 
 /// Yanıt yüzeyi tasarımı (merkez bileşik ya da Box-Behnken) oluşturur.
-#[tauri::command]
+#[tauri::command(async)]
 fn rsm_design_create(spec: RsmDesignSpec) -> Result<DesignTable, CommandError> {
     Ok(rsm::rsm_design(&spec)?)
 }
@@ -106,7 +110,7 @@ fn rsm_design_create(spec: RsmDesignSpec) -> Result<DesignTable, CommandError> {
 /// Çalışma sayfasına veri işlemi uygular (sırala, süz, yığ, yeniden kodla...).
 /// Proje durumuna dokunmaz; arayüz dönen sayfayı tabloya yazar, geri alma
 /// için eskisini saklar.
-#[tauri::command]
+#[tauri::command(async)]
 fn worksheet_transform(
     worksheet: Worksheet,
     transform: Transform,
@@ -135,7 +139,7 @@ fn file_name(path: &std::path::Path) -> String {
 }
 
 /// Boş bir projeyle baştan başlar.
-#[tauri::command]
+#[tauri::command(async)]
 fn project_new(state: State<'_, AppState>, now: String) -> Result<Project, CommandError> {
     let project = Project::new("Adsız proje", now);
     *state.project.lock().map_err(lock_err)? = project.clone();
@@ -352,7 +356,7 @@ async fn report_save(
 }
 
 /// Projedeki analiz kayıtlarını siler ("Çıktıyı temizle").
-#[tauri::command]
+#[tauri::command(async)]
 fn analyses_clear(state: State<'_, AppState>) -> Result<(), CommandError> {
     state.project.lock().map_err(lock_err)?.analyses.clear();
     Ok(())
