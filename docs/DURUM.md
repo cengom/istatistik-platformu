@@ -54,7 +54,8 @@ mimari `docs/MIMARI.md`, sayısal doğrulama ve tanımlar
   testler, eşit varyans testi, tek yönlü ANOVA, güç ve örneklem büyüklüğü.
 - **Kalite araçları:** kontrol grafikleri (I-MR, X̄-R, X̄-S), nitelik kontrol
   grafikleri (P, NP, C, U), EWMA/CUSUM, süreç yeterliliği, yeterlilik özet
-  raporu, nitelik yeterliliği, Pareto, Gage R&R (çaprazlı ve iç içe), tip 1
+  raporu, nitelik yeterliliği, Pareto, neden-sonuç (balık kılçığı),
+  nitelik kabul örneklemesi (plan oluşturma/karşılaştırma, OC ve AOQ), Gage R&R (çaprazlı ve iç içe), tip 1
   ölçüm sistemi çalışması, doğrusallık ve sapma, öznitelik uyuşma analizi.
 - **Deney tasarımı:** faktöriyel tasarım oluşturma/analiz, yanıt yüzeyi
   (CCD, Box–Behnken) oluşturma/analiz, yanıt optimizasyonu.

@@ -10,6 +10,7 @@
 //! - Regresyon normal denklemlerle değil, Householder QR ayrıştırmasıyla çözülür.
 //! - Her yöntem NIST StRD sertifikalı değerleriyle otomatik test edilir.
 
+pub mod acceptance;
 pub mod agreement;
 pub mod anova;
 pub mod categorical;
