@@ -130,6 +130,8 @@ function specTitle(spec: AnalysisSpec): MessageKey {
       return "t1.title";
     case "time_weighted_chart":
       return spec.chart.type === "ewma" ? "tw.ewma" : "tw.cusum";
+    case "between_within_chart":
+      return "bw.title";
     case "attribute_capability":
       return spec.distribution === "binomial" ? "acap.titleBinomial" : "acap.titlePoisson";
     case "proportion_test":

@@ -205,6 +205,13 @@ export type AnalysisSpec =
   | { kind: "two_way_anova"; worksheet: string; response: string; factor_a: string; factor_b: string; interaction?: boolean }
   | { kind: "gage_type1"; worksheet: string; measurement: string; options: Type1Options }
   | {
+      kind: "between_within_chart";
+      worksheet: string;
+      column: string;
+      subgroup: SubgroupSpec;
+      within: "range" | "std_dev";
+    }
+  | {
       kind: "time_weighted_chart";
       worksheet: string;
       column: string;
@@ -466,6 +473,19 @@ export interface ControlChartResult {
   dispersion: ChartSeries;
 }
 
+// Gruplar arası/içi grafikler. Kaynak: crates/engine/src/spc/charts.rs
+export interface BetweenWithinResult {
+  mean: number;
+  sigma_means: number;
+  sigma_within: number;
+  sigma_between: number;
+  sigma_total: number;
+  sigma_method: SigmaMethod;
+  means: ChartSeries;
+  moving_range: ChartSeries;
+  within: ChartSeries;
+}
+
 export type FitDistribution = "normal" | "lognormal" | "weibull";
 
 export type DistParams =
@@ -640,6 +660,7 @@ export type AnalysisOutput =
   | { kind: "gage_linearity"; result: LinearityResult }
   | { kind: "gage_type1"; result: Type1Result }
   | { kind: "time_weighted_chart"; result: TimeWeightedResult }
+  | { kind: "between_within_chart"; result: BetweenWithinResult }
   | { kind: "two_way_anova"; result: TwoWayResult }
   | { kind: "attribute_agreement"; result: AttributeAgreementResult }
   | { kind: "attribute_chart"; result: AttributeChartResult }

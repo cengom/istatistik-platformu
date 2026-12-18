@@ -6,6 +6,9 @@ import { VariablePicker } from "./VariablePicker";
 
 export type QualityKind = "control_chart" | "capability" | "capability_report" | "time_weighted";
 
+/** Kontrol grafiği seçimi: motorun ChartType'ı ya da gruplar arası/içi. */
+type ChartChoice = ChartType | "imr_r" | "imr_s";
+
 interface Props {
   kind: QualityKind;
   worksheet: Worksheet;
@@ -22,7 +25,7 @@ export function QualityDialog({ kind, worksheet, onRun, onClose }: Props) {
   const [pickedRaw, setPicked] = useRemembered<string[]>(`quality:${kind}`, "picked", []);
   const picked = existing(pickedRaw, numeric);
   const column = picked[0] ?? "";
-  const [chart, setChart] = useRemembered<ChartType>(`quality:${kind}`, "chart", "i_mr");
+  const [chart, setChart] = useRemembered<ChartChoice>(`quality:${kind}`, "chart", "i_mr");
   const [by, setBy] = useRemembered<"size" | "column">(`quality:${kind}`, "by", "size");
   const [size, setSize] = useRemembered(`quality:${kind}`, "size", "1");
   const [groupColRaw, setGroupCol] = useRemembered(`quality:${kind}`, "groupCol", "");
@@ -42,7 +45,8 @@ export function QualityDialog({ kind, worksheet, onRun, onClose }: Props) {
   const [cusumK, setCusumK] = useRemembered(`quality:${kind}`, "cusumK", "0,5");
   const [cusumH, setCusumH] = useRemembered(`quality:${kind}`, "cusumH", "4");
   const timeWeighted = kind === "time_weighted";
-  const known = kind === "control_chart" || timeWeighted;
+  const betweenWithin = kind === "control_chart" && (chart === "imr_r" || chart === "imr_s");
+  const known = (kind === "control_chart" && !betweenWithin) || timeWeighted;
 
   const sizeNum = Number(size);
   const subgroup: SubgroupSpec | null =
@@ -57,7 +61,7 @@ export function QualityDialog({ kind, worksheet, onRun, onClose }: Props) {
   const values = [mean, sigma, lsl, usl, target].map(num);
   const allValid = values.every((v) => v !== undefined);
   const [m, s, l, u, tg] = values as (number | null)[];
-  const specOk = known || l !== null || u !== null;
+  const specOk = known || betweenWithin || l !== null || u !== null;
   const twParams = (twChart === "ewma" ? [ewmaLambda, ewmaL] : [cusumK, cusumH]).map(num);
   const twOk =
     !timeWeighted ||
@@ -81,8 +85,16 @@ export function QualityDialog({ kind, worksheet, onRun, onClose }: Props) {
         chart: twChart === "ewma" ? { type: "ewma", lambda: a, l: b } : { type: "cusum", k: a, h: b },
         known: { mean: m, sigma: s },
       });
+    } else if (kind === "control_chart" && (chart === "imr_r" || chart === "imr_s")) {
+      onRun({
+        kind: "between_within_chart",
+        worksheet: worksheet.id,
+        column,
+        subgroup,
+        within: chart === "imr_r" ? "range" : "std_dev",
+      });
     } else if (kind === "control_chart") {
-      onRun({ kind, worksheet: worksheet.id, column, chart, subgroup, known: { mean: m, sigma: s } });
+      onRun({ kind, worksheet: worksheet.id, column, chart: chart as ChartType, subgroup, known: { mean: m, sigma: s } });
     } else if (kind === "capability_report") {
       onRun({ kind, worksheet: worksheet.id, column, subgroup, spec: { lsl: l, usl: u, target: tg } });
     } else if (distribution !== "normal") {
@@ -101,7 +113,7 @@ export function QualityDialog({ kind, worksheet, onRun, onClose }: Props) {
     }
   };
 
-  const chooseChart = (c: ChartType) => {
+  const chooseChart = (c: ChartChoice) => {
     setChart(c);
     if (c === "i_mr") {
       setBy("size");
@@ -132,10 +144,12 @@ export function QualityDialog({ kind, worksheet, onRun, onClose }: Props) {
             {kind === "control_chart" && (
               <label className="field">
                 <span>{t("dialog.chartType")}</span>
-                <select value={chart} onChange={(e) => chooseChart(e.target.value as ChartType)}>
+                <select value={chart} onChange={(e) => chooseChart(e.target.value as ChartChoice)}>
                   <option value="i_mr">{t("dialog.chart.i_mr")}</option>
                   <option value="xbar_r">{t("dialog.chart.xbar_r")}</option>
                   <option value="xbar_s">{t("dialog.chart.xbar_s")}</option>
+                  <option value="imr_r">{t("dialog.chart.imr_r")}</option>
+                  <option value="imr_s">{t("dialog.chart.imr_s")}</option>
                 </select>
               </label>
             )}
@@ -196,7 +210,7 @@ export function QualityDialog({ kind, worksheet, onRun, onClose }: Props) {
                 </select>
               </div>
             )}
-            {known ? (
+            {betweenWithin ? null : known ? (
               <fieldset>
                 <legend>{t("dialog.known")}</legend>
                 <div className="field-row">

@@ -52,7 +52,7 @@ mimari `docs/MIMARI.md`, sayısal doğrulama ve tanımlar
   lojistik regresyon, çalışma grafiği, çok değişkenli grafik, tolerans aralığı.
 - **Temel testler:** t testleri, oran testleri, ki-kare, parametrik olmayan
   testler, eşit varyans testi, tek yönlü ANOVA, güç ve örneklem büyüklüğü.
-- **Kalite araçları:** kontrol grafikleri (I-MR, X̄-R, X̄-S), nitelik kontrol
+- **Kalite araçları:** kontrol grafikleri (I-MR, X̄-R, X̄-S, gruplar arası/içi I-MR-R/S), nitelik kontrol
   grafikleri (P, NP, C, U, Laney P′ ve U′), EWMA/CUSUM, süreç yeterliliği, yeterlilik özet
   raporu, nitelik yeterliliği, Pareto, neden-sonuç (balık kılçığı),
   nitelik ve değişken kabul örneklemesi (plan oluşturma/karşılaştırma, OC
@@ -75,13 +75,10 @@ mimari `docs/MIMARI.md`, sayısal doğrulama ve tanımlar
 
 ## Sıradaki iş (kaldığı yerden)
 
-1. I-MR-R/S arayüzü: motor hazır (`spc::charts::between_within`);
-   `AnalysisSpec` türü, iletişim kutusu (Kontrol grafikleri) ve üç
-   grafikli görünüm eklenecek; `lib/summary.ts`'e özel neden sayımı.
-2. Yeterlilik: gruplar arası/içi (σ_toplam yukarıdaki fonksiyondan) ve
+1. Yeterlilik: gruplar arası/içi (σ_toplam `spc::charts::between_within`) ve
    sixpack; Johnson dönüşümü; daha çok normal olmayan dağılım.
-3. Gage R&R ve öznitelik uyuşma çalışma sayfası oluşturma.
-4. Temel grafikler ve testler (serpme, aralık, bireysel değer, çubuk,
+2. Gage R&R ve öznitelik uyuşma çalışma sayfası oluşturma.
+3. Temel grafikler ve testler (serpme, aralık, bireysel değer, çubuk,
    pasta, zaman serisi, olasılık dağılım grafiği, grafiksel özet, aykırı
    değer testi, işaret/Mood/Friedman, Fisher/Dunnett/Games-Howell,
    olasılık dağılımı hesaplayıcı); sonra Ö2 ve Ö3 dalgaları.

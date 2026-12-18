@@ -1,5 +1,5 @@
 import { useRef, type ReactNode } from "react";
-import type { AttributeChartResult, ChartSeries, ControlChartResult } from "../engine/types";
+import type { AttributeChartResult, BetweenWithinResult, ChartSeries, ControlChartResult } from "../engine/types";
 import { type MessageKey, useI18n } from "../i18n";
 import { formatNumber } from "../lib/numbers";
 import { circlesPath, linePath, MARKER_LIMIT, stepPath } from "../lib/plot";
@@ -169,6 +169,31 @@ export function ControlChartView({ result, copyButton }: { result: ControlChartR
       ) : (
         <p>{t("chart.noFailures")}</p>
       )}
+    </>
+  );
+}
+
+/** Gruplar arası/içi (I-MR-R/S): ortalamaların I ve MR grafikleri, iç R/S grafiği. */
+export function BetweenWithinView({ result: r, copyButton }: { result: BetweenWithinResult; copyButton?: CopyFactory }) {
+  const { t, locale } = useI18n();
+  const f = (v: number) => formatNumber(v, locale);
+  const series = [r.means, r.moving_range, r.within];
+  const anyFail = series.some((s) => s.points.some((p) => p.failed_tests.length));
+  return (
+    <>
+      <p className="muted">
+        x̿ = {f(r.mean)} · {t("bw.sigmaWithin")} = {f(r.sigma_within)} · {t("bw.sigmaBetween")} = {f(r.sigma_between)} ·{" "}
+        {t("bw.sigmaTotal")} = {f(r.sigma_total)}
+      </p>
+      <h4>{t("bw.meansChart")}</h4>
+      <SeriesPlot series={r.means} copyButton={copyButton} />
+      <h4>{t("bw.mrChart")}</h4>
+      <SeriesPlot series={r.moving_range} copyButton={copyButton} />
+      <h4>{t(r.within.kind === "range" ? "bw.withinR" : "bw.withinS")}</h4>
+      <SeriesPlot series={r.within} copyButton={copyButton} />
+      <p className="muted hint">{t("bw.note")}</p>
+      <h4>{t("chart.failures")}</h4>
+      {anyFail ? series.map((s, i) => <Failures key={i} series={s} />) : <p>{t("chart.noFailures")}</p>}
     </>
   );
 }
