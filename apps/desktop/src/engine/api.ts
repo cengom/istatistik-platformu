@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { expandAllSeries } from "../lib/series";
 import type { AnalysisRecord, Transform, TransformResult, ImportedFile, ImportOptions, AnalysisSpec, DesignTable, FactorialDesignSpec, RsmDesignSpec, Worksheet } from "./types";
 
 const now = () => new Date().toISOString();
@@ -8,7 +9,7 @@ export function putWorksheet(worksheet: Worksheet): Promise<void> {
 }
 
 export function runAnalysis(spec: AnalysisSpec): Promise<AnalysisRecord> {
-  return invoke("analysis_run", { spec, now: now() });
+  return invoke<AnalysisRecord>("analysis_run", { spec, now: now() }).then(expandAllSeries);
 }
 
 export interface Project {
@@ -21,7 +22,7 @@ export interface Project {
 }
 
 export function newProject(): Promise<Project> {
-  return invoke("project_new", { now: now() });
+  return invoke<Project>("project_new", { now: now() }).then(expandAllSeries);
 }
 
 /** Kaydedilen dosyanın adı; kullanıcı vazgeçerse `null`. */
@@ -31,7 +32,7 @@ export function saveProject(saveAs: boolean): Promise<string | null> {
 
 /** Açılan proje ve dosya adı; kullanıcı vazgeçerse `null`. */
 export function openProject(): Promise<{ project: Project; file_name: string } | null> {
-  return invoke("project_open");
+  return invoke<{ project: Project; file_name: string } | null>("project_open").then(expandAllSeries);
 }
 
 export function clearAnalyses(): Promise<void> {
