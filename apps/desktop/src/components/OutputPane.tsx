@@ -690,26 +690,31 @@ function Entry({ e, stale, onRerun }: { e: OutputEntry; stale: boolean; onRerun:
   );
 }
 
+/** Çıktı kaydının sayfadaki kimliği (hata kayıtlarında sıra numarası). */
+export const entryKey = (e: OutputEntry, i: number) => e.record?.id ?? `err${i}`;
+
+/** Analizden sonra veri değişti mi? Özet veriyle çalışan oran testi ve güç analizi sayfaya bağlı değil; eskimez. */
+export const isStale = (e: OutputEntry, currentDataKey: string) =>
+  !!e.record &&
+  e.record.spec.kind !== "proportion_test" &&
+  e.record.spec.kind !== "power_sample_size" &&
+  e.dataKey !== currentDataKey;
+
 export function OutputPane({ entries, currentDataKey, onRerun }: PaneProps) {
   const { t } = useI18n();
   if (entries.length === 0) return <p className="muted">{t("output.empty")}</p>;
   return (
     <div className="output-list">
-      {entries.map((e, i) =>
-        e.error ? (
-          <section key={i} className="output-entry error">
-            {e.error}
-          </section>
-        ) : (
-          <Entry
-            key={e.record!.id}
-            e={e}
-            // Özet veriyle çalışan oran testi çalışma sayfasına bağlı değil; eskimez.
-            stale={e.record!.spec.kind !== "proportion_test" && e.record!.spec.kind !== "power_sample_size" && e.dataKey !== currentDataKey}
-            onRerun={onRerun}
-          />
-        ),
-      )}
+      {entries.map((e, i) => (
+        // `data-entry`: kenar çubuğundaki sonuç listesi bu kimlikle kaydırır.
+        <div key={entryKey(e, i)} data-entry={entryKey(e, i)}>
+          {e.error ? (
+            <section className="output-entry error">{e.error}</section>
+          ) : (
+            <Entry e={e} stale={isStale(e, currentDataKey)} onRerun={onRerun} />
+          )}
+        </div>
+      ))}
     </div>
   );
 }
