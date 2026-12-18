@@ -34,6 +34,7 @@ import { clearAnalyses, createDesign, createRsmDesign, importWorksheet, newProje
 import type { AnalysisSpec, CommandError, DataOp, DesignTable, HypothesisType } from "./engine/types";
 import { I18nContext, type Lang, type MessageKey, localeOf, makeTranslator, type Translate } from "./i18n";
 import { emptySheet, fromWorksheet, mergeTransformed, newColumnId, toWorksheet, worksheetKey, type SheetState } from "./sheet";
+import { THEME_CHOICES, type ThemeChoice, useTheme } from "./lib/theme";
 import "./App.css";
 
 /** Kısayol gösterimi: macOS'ta ⌘, diğerlerinde Ctrl. */
@@ -140,6 +141,7 @@ function specTitle(spec: AnalysisSpec): MessageKey {
 
 export default function App() {
   const [lang, setLang] = useState<Lang>("tr");
+  const [theme, setTheme] = useTheme();
   const i18n = useMemo(() => ({ lang, t: makeTranslator(lang), locale: localeOf[lang] }), [lang]);
   const { t } = i18n;
 
@@ -612,6 +614,13 @@ export default function App() {
           <span className="file-state" title={dirty ? t("file.unsaved") : undefined}>
             {flash ?? `${fileName ?? t("file.untitled")}${dirty ? " •" : ""}`}
           </span>
+          <select className="theme" value={theme} onChange={(e) => setTheme(e.target.value as ThemeChoice)} aria-label={t("theme.label")}>
+            {THEME_CHOICES.map((c) => (
+              <option key={c} value={c}>
+                {t(`theme.${c}`)}
+              </option>
+            ))}
+          </select>
           <button className="lang" onClick={() => setLang(lang === "tr" ? "en" : "tr")}>
             {t("menu.language")}
           </button>
