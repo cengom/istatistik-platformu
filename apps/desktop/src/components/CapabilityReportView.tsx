@@ -1,9 +1,10 @@
-import type { CapabilityResult, ControlChartResult, ProbabilityPlot } from "../engine/types";
+import type { CapabilityResult, CapabilitySpread, ControlChartResult, LastSubgroup, ProbabilityPlot } from "../engine/types";
 import { useI18n } from "../i18n";
 import { formatP } from "../lib/numbers";
 import { CapabilityView } from "./CapabilityView";
 import { ControlChartView, type CopyFactory } from "./ControlChartView";
 import { ProbabilityView } from "./GraphViews";
+import { LastSubgroupsView, SpreadView } from "./ReportPlots";
 
 /** Kontrol grafiğinde en az bir testi başarısız olan nokta sayısı (iki seri). */
 export function signalCount(c: ControlChartResult): number {
@@ -15,12 +16,16 @@ export function CapabilityReportView({
   control,
   capability,
   probability,
+  lastSubgroups,
+  spread,
   title,
   copyButton,
 }: {
   control: ControlChartResult;
   capability: CapabilityResult;
   probability: ProbabilityPlot;
+  lastSubgroups?: LastSubgroup[];
+  spread?: CapabilitySpread | null;
   title: string;
   copyButton?: CopyFactory;
 }) {
@@ -34,12 +39,14 @@ export function CapabilityReportView({
         {signals > 0 ? t("capr.unstable", { n: signals }) : t("capr.stable")}
       </p>
       <ControlChartView result={control} copyButton={copyButton} />
+      {lastSubgroups && <LastSubgroupsView groups={lastSubgroups} copyButton={copyButton} />}
       <h4>{t("capr.section.normal")}</h4>
       <p className={p < 0.05 ? "conclusion" : "muted"}>
         {t(p < 0.05 ? "capr.normalBad" : "capr.normalOk", { p: formatP(p, locale) })}
       </p>
       <ProbabilityView result={probability} title={title} copyButton={copyButton} />
       <h4>{t("capr.section.capability")}</h4>
+      {spread && <SpreadView spread={spread} spec={capability.spec} copyButton={copyButton} />}
       <CapabilityView result={capability} copyButton={copyButton} />
     </>
   );

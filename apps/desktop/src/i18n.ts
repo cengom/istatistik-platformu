@@ -1192,6 +1192,14 @@ const tr = {
   "cap.dist.largest_extreme_value": "En büyük uç değer",
   "cap.dist.exponentialParams": "ölçek (ortalama) {scale}",
   "cap.dist.evParams": "konum {location}, ölçek {scale}",
+  "capr.lastTitle": "Son {n} alt grup",
+  "capr.lastAxis": "Alt grup",
+  "capr.spreadTitle": "Süreç yayılımı ve spesifikasyon (ortalama ± 3σ)",
+  "capr.spreadWithin": "Grup içi",
+  "capr.spreadOverall": "Genel",
+  "capr.lsl": "AŞS",
+  "capr.usl": "ÜŞS",
+  "capr.target": "Hedef",
 };
 
 export type MessageKey = keyof typeof tr;
@@ -2385,6 +2393,14 @@ const en: Record<MessageKey, string> = {
   "cap.dist.largest_extreme_value": "Largest extreme value",
   "cap.dist.exponentialParams": "scale (mean) {scale}",
   "cap.dist.evParams": "location {location}, scale {scale}",
+  "capr.lastTitle": "Last {n} subgroups",
+  "capr.lastAxis": "Subgroup",
+  "capr.spreadTitle": "Process spread and specification (mean ± 3σ)",
+  "capr.spreadWithin": "Within",
+  "capr.spreadOverall": "Overall",
+  "capr.lsl": "LSL",
+  "capr.usl": "USL",
+  "capr.target": "Target",
 };
 
 export type Lang = "tr" | "en";

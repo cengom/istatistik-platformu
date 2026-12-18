@@ -581,6 +581,8 @@ const Entry = memo(function Entry({ e, stale, onRerun }: { e: OutputEntry; stale
           control={r.output.control}
           capability={r.output.capability}
           probability={r.output.probability}
+          lastSubgroups={r.output.last_subgroups}
+          spread={r.output.spread}
           title={`${t("prob.title")}: ${e.names[r.spec.column] ?? r.spec.column}`}
           copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />}
         />

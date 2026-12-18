@@ -36,6 +36,26 @@ pub struct SpecLimits {
     pub target: Option<f64>,
 }
 
+/// Yeterlilik grafiği için süreç yayılımı: ortalama ± 3σ aralıkları.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct CapabilitySpread {
+    pub mean: f64,
+    /// σ_içi ile [ortalama − 3σ, ortalama + 3σ].
+    pub within: [f64; 2],
+    /// σ_genel ile [ortalama − 3σ, ortalama + 3σ].
+    pub overall: [f64; 2],
+}
+
+/// Yeterlilik sonucundan ±3σ yayılım aralıkları.
+pub fn capability_spread(r: &CapabilityResult) -> CapabilitySpread {
+    let span = |s: f64| [r.mean - 3.0 * s, r.mean + 3.0 * s];
+    CapabilitySpread {
+        mean: r.mean,
+        within: span(r.sigma_within),
+        overall: span(r.sigma_overall),
+    }
+}
+
 /// Beklenen ve gözlenen spesifikasyon dışı oranlar, milyonda parça (ppm).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Ppm {
