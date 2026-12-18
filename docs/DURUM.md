@@ -56,7 +56,7 @@ mimari `docs/MIMARI.md`, sayısal doğrulama ve tanımlar
   grafikleri (P, NP, C, U, Laney P′ ve U′), EWMA/CUSUM, süreç yeterliliği (gruplar arası/içi σ, Box-Cox ve Johnson dönüşümü), yeterlilik özet
   raporu, nitelik yeterliliği, Pareto, neden-sonuç (balık kılçığı),
   nitelik ve değişken kabul örneklemesi (plan oluşturma/karşılaştırma, OC
-  ve AOQ, ölçülen lotun kararı), Gage R&R (çaprazlı ve iç içe), tip 1
+  ve AOQ, ölçülen lotun kararı), Gage R&R (çaprazlı ve iç içe; çalışma sayfası oluşturma), tip 1
   ölçüm sistemi çalışması, doğrusallık ve sapma, öznitelik uyuşma analizi.
 - **Deney tasarımı:** faktöriyel tasarım oluşturma/analiz, yanıt yüzeyi
   (CCD, Box–Behnken) oluşturma/analiz, yanıt optimizasyonu.
@@ -76,8 +76,7 @@ mimari `docs/MIMARI.md`, sayısal doğrulama ve tanımlar
 ## Sıradaki iş (kaldığı yerden)
 
 1. Yeterlilik: sixpack; daha çok normal olmayan dağılım.
-2. Gage R&R ve öznitelik uyuşma çalışma sayfası oluşturma.
-3. Temel grafikler ve testler (serpme, aralık, bireysel değer, çubuk,
+2. Temel grafikler ve testler (serpme, aralık, bireysel değer, çubuk,
    pasta, zaman serisi, olasılık dağılım grafiği, grafiksel özet, aykırı
    değer testi, işaret/Mood/Friedman, Fisher/Dunnett/Games-Howell,
    olasılık dağılımı hesaplayıcı); sonra Ö2 ve Ö3 dalgaları.

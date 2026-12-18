@@ -1429,6 +1429,16 @@ export type DataOp =
   | { op: "concatenate"; columns: string[]; separator: string; name: string }
   | { op: "sequence"; name: string; from: number; to: number; step: number; each: number; times: number }
   | { op: "text_pattern"; name: string; values: string[]; each: number; times: number }
+  | {
+      op: "gage_worksheet";
+      parts: number;
+      operators: string[];
+      replicates: number;
+      randomize: boolean;
+      seed: number;
+      names: { run: string; part: string; operator: string; response: string };
+      text_response: boolean;
+    }
   | { op: "row_statistic"; columns: string[]; statistic: RowStatisticKind; name: string }
   | { op: "standardize"; column: string; method: Standardization; name: string }
   | { op: "indicators"; column: string }
