@@ -1,6 +1,7 @@
 import type { AnalysisRecord, AnalysisSpec, RegressionResult, Summary } from "../engine/types";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { copySection, copySvgImage } from "../lib/clipboard";
+import { type ResultSummary, type Tone, summarize } from "../lib/summary";
 import { CapabilityView, DistributionCapabilityView } from "./CapabilityView";
 import { IdentificationView } from "./IdentificationView";
 import { NonparametricView, nonparametricTitle } from "./NonparametricView";
@@ -438,12 +439,40 @@ function CopyButton({ action, label }: { action: () => Promise<void>; label: str
   );
 }
 
+const TONE_ICON: Record<Tone, string> = { good: "✓", warn: "!", bad: "✕", signal: "●", neutral: "○" };
+
+/** Kartın başı: önce karar cümlesi, sonra ana değerler. */
+function SummaryCard({ summary }: { summary: ResultSummary }) {
+  const { t } = useI18n();
+  return (
+    <div className={`summary tone-${summary.tone}`} role="group" aria-label={t("sum.label")}>
+      <p className="verdict">
+        <span className="tone-icon" aria-hidden>
+          {TONE_ICON[summary.tone]}
+        </span>
+        {summary.verdict}
+      </p>
+      {summary.kpis.length > 0 && (
+        <dl className="kpis">
+          {summary.kpis.map((k) => (
+            <div key={k.label} className={k.tone ? `kpi tone-${k.tone}` : "kpi"}>
+              <dt>{k.label}</dt>
+              <dd>{k.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </div>
+  );
+}
+
 function Entry({ e, stale, onRerun }: { e: OutputEntry; stale: boolean; onRerun: (spec: AnalysisSpec) => void }) {
   const { t, locale } = useI18n();
   const ref = useRef<HTMLElement>(null);
   const r = e.record!;
   const when = new Date(r.created_at).toLocaleString(locale);
   const n = observations(r);
+  const summary = useMemo(() => summarize(r, t, locale), [r, t, locale]);
   return (
     <section ref={ref} className={stale ? "output-entry stale" : "output-entry"}>
       <header>
@@ -458,6 +487,7 @@ function Entry({ e, stale, onRerun }: { e: OutputEntry; stale: boolean; onRerun:
           {t("output.stale")} <button onClick={() => onRerun(r.spec)}>{t("output.rerun")}</button>
         </p>
       )}
+      {summary && <SummaryCard summary={summary} />}
       {r.output.kind === "descriptive" && <DescriptiveTable columns={r.output.columns} />}
       {r.output.kind === "regression" && r.spec.kind === "regression" && (
         <RegressionView
