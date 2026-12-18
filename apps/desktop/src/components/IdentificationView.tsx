@@ -3,6 +3,7 @@ import type { Identification, IdentificationRow } from "../engine/types";
 import { type MessageKey, useI18n } from "../i18n";
 import { formatNumber, formatP } from "../lib/numbers";
 import type { CopyFactory } from "./ControlChartView";
+import { minOf, maxOf } from "../lib/plot";
 
 const FONT = "-apple-system, Segoe UI, sans-serif";
 const DOT = "#1f2a44";
@@ -15,8 +16,8 @@ function Panel({ row, x0, y0, w, h, title }: { row: IdentificationRow; x0: numbe
   const us = [...pl.points.map((p) => p[0]), pl.line[0][0], pl.line[1][0]];
   const vs = [...pl.points.map((p) => p[1]), ...pl.p_ticks.map((p) => p[1])];
   const pad = (lo: number, hi: number) => [lo - (hi - lo) * 0.04, hi + (hi - lo) * 0.04];
-  const [ul, uh] = pad(Math.min(...us), Math.max(...us));
-  const [vl, vh] = pad(Math.min(...vs), Math.max(...vs));
+  const [ul, uh] = pad(minOf(us), maxOf(us));
+  const [vl, vh] = pad(minOf(vs), maxOf(vs));
   const X = (u: number) => x0 + ((u - ul) / (uh - ul)) * w;
   const Y = (v: number) => y0 + h - ((v - vl) / (vh - vl)) * h;
   return (

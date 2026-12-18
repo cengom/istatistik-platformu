@@ -3,6 +3,7 @@ import type { Diagnostics } from "../engine/types";
 import { useI18n } from "../i18n";
 import { formatNumber } from "../lib/numbers";
 import type { CopyFactory } from "./ControlChartView";
+import { circlesPath, linePath, MARKER_LIMIT, maxOf, minOf } from "../lib/plot";
 
 const FONT = "-apple-system, Segoe UI, sans-serif";
 const DOT = "#1f2a44";
@@ -33,8 +34,8 @@ function scales(p: Panel, xs: number[], ys: number[]) {
     const d = (hi - lo) * 0.08 || 1;
     return [lo - d, hi + d];
   };
-  const [xl, xh] = pad(Math.min(...xs), Math.max(...xs));
-  const [yl, yh] = pad(Math.min(...ys), Math.max(...ys));
+  const [xl, xh] = pad(minOf(xs), maxOf(xs));
+  const [yl, yh] = pad(minOf(ys), maxOf(ys));
   return {
     x: (v: number) => p.x0 + ((v - xl) / (xh - xl)) * p.w,
     y: (v: number) => p.y0 + p.h - ((v - yl) / (yh - yl)) * p.h,
@@ -115,7 +116,12 @@ export function ResidualPlots({
   );
 
   const scatter = (xs: number[], ys: number[], s: ReturnType<typeof scales>) =>
-    xs.map((x, i) => (
+    xs.length > MARKER_LIMIT ? (
+      <>
+        <path d={circlesPath(xs.flatMap((x, i) => (big(i) ? [] : [[s.x(x), s.y(ys[i])] as [number, number]])), 2)} fill={DOT} />
+        <path d={circlesPath(xs.flatMap((x, i) => (big(i) ? [[s.x(x), s.y(ys[i])] as [number, number]] : [])), 3)} fill={SIGNAL} />
+      </>
+    ) : xs.map((x, i) => (
       <circle key={i} cx={s.x(x)} cy={s.y(ys[i])} r={big(i) ? 3.4 : 2.6} fill={big(i) ? SIGNAL : DOT}>
         <title>
           {t("reg.obs")} {i + 1}: {formatNumber(ys[i], locale, 4)}
@@ -134,7 +140,7 @@ export function ResidualPlots({
   // 3) Histogram
   const hist = d.histogram;
   const p3 = panels[2];
-  const maxCount = hist ? Math.max(...hist.counts, 1) : 1;
+  const maxCount = hist ? Math.max(maxOf(hist.counts), 1) : 1;
   const e0 = hist ? hist.edges[0] : 0;
   const e1 = hist ? hist.edges[hist.edges.length - 1] : 1;
   const hx = (v: number) => p3.x0 + ((v - e0) / (e1 - e0 || 1)) * p3.w;
@@ -193,8 +199,8 @@ export function ResidualPlots({
 
         {frame(panels[3], t("reg.plot.order"), t("reg.obsOrder"), t("reg.stdResidual"), s4)}
         <line x1={panels[3].x0} x2={panels[3].x0 + pw} y1={s4.y(0)} y2={s4.y(0)} stroke="#9ca3af" strokeDasharray="3 3" />
-        <polyline
-          points={order.map((o, i) => `${s4.x(o)},${s4.y(sr[i])}`).join(" ")}
+        <path
+          d={linePath(order.map((o) => s4.x(o)), sr.map((v) => s4.y(v)), pw)}
           fill="none"
           stroke="#9ca3af"
           strokeWidth={0.8}

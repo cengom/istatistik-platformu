@@ -4,6 +4,7 @@ import { useI18n } from "../i18n";
 import { formatNumber, formatP } from "../lib/numbers";
 import type { CopyFactory } from "./ControlChartView";
 import { niceTicks } from "./ResidualPlots";
+import { circlesPath, MARKER_LIMIT, maxOf, minOf } from "../lib/plot";
 
 const FONT = "-apple-system, Segoe UI, sans-serif";
 
@@ -36,8 +37,8 @@ export function FittedLineView({
   const H = 360;
   const P = { l: 62, r: 16, t: 14, b: 66 };
   const pad = (v: number[]) => {
-    const lo = Math.min(...v);
-    const hi = Math.max(...v);
+    const lo = minOf(v);
+    const hi = maxOf(v);
     const d = (hi - lo) * 0.05 || 1;
     return [lo - d, hi + d];
   };
@@ -102,9 +103,11 @@ export function FittedLineView({
           <polyline points={line("pi_upper")} fill="none" stroke="#7a5c00" strokeDasharray="2 3" strokeWidth={1.2} />
           <polyline points={line("ci_lower")} fill="none" stroke="#b42318" strokeDasharray="5 4" strokeWidth={1.2} />
           <polyline points={line("ci_upper")} fill="none" stroke="#b42318" strokeDasharray="5 4" strokeWidth={1.2} />
-          {r.points.map(([px, py], i) => (
-            <circle key={i} cx={x(px)} cy={y(py)} r={3} fill="#6b7280" fillOpacity={0.75} />
-          ))}
+          {r.points.length > MARKER_LIMIT ? (
+            <path d={circlesPath(r.points.map(([px, py]) => [x(px), y(py)]), 2.2)} fill="#6b7280" fillOpacity={0.75} />
+          ) : (
+            r.points.map(([px, py], i) => <circle key={i} cx={x(px)} cy={y(py)} r={3} fill="#6b7280" fillOpacity={0.75} />)
+          )}
           <polyline points={line("fit")} fill="none" stroke="#1f4e8c" strokeWidth={2} />
           {legend.map(([color, label, dash], i) => (
             <g key={label} transform={`translate(${P.l + i * 185}, ${H - 12})`}>

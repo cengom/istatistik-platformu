@@ -102,10 +102,33 @@ export function stepPath(
 }
 
 /** Birçok küçük daireyi tek bir yol olarak çizer (her daire ayrı öğe olmaz). */
+// Aynı yarım piksele düşen daireler bir kez çizilir: çok sayıda örtüşen
+// noktada yol kısalır, görüntü değişmez.
 export function circlesPath(points: [number, number][], r: number): string {
-  return points
-    .map(([cx, cy]) => `M${round(cx - r)},${round(cy)}a${r},${r} 0 1,0 ${2 * r},0a${r},${r} 0 1,0 ${-2 * r},0`)
-    .join("");
+  const seen = new Set<number>();
+  let d = "";
+  for (const [cx, cy] of points) {
+    const key = Math.round(cx * 2) * 100_000 + Math.round(cy * 2);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    d += `M${round(cx - r)},${round(cy)}a${r},${r} 0 1,0 ${2 * r},0a${r},${r} 0 1,0 ${-2 * r},0`;
+  }
+  return d;
 }
 
 const round = (v: number) => Math.round(v * 100) / 100;
+
+// `Math.min(...dizi)` büyük dizilerde (WebKit'te 65.536, V8'de ~125.000
+// öğenin üstünde) yığın taşırır. Bunlar döngüyle çalışır; boş dizide
+// `Math.min()`/`Math.max()` gibi Infinity / -Infinity döner.
+export function minOf(values: readonly number[]): number {
+  let m = Infinity;
+  for (const v of values) if (v < m) m = v;
+  return m;
+}
+
+export function maxOf(values: readonly number[]): number {
+  let m = -Infinity;
+  for (const v of values) if (v > m) m = v;
+  return m;
+}

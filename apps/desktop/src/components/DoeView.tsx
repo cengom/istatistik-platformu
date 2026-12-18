@@ -3,6 +3,7 @@ import type { DoeSource, FactorialResult } from "../engine/types";
 import { type MessageKey, useI18n } from "../i18n";
 import { formatNumber, formatP } from "../lib/numbers";
 import type { CopyFactory } from "./ControlChartView";
+import { minOf, maxOf } from "../lib/plot";
 
 const FONT = "-apple-system, Segoe UI, sans-serif";
 const SIGNAL = "#b42318";
@@ -42,7 +43,7 @@ function EffectsPareto({ r, copyButton }: { r: FactorialResult; copyButton?: Cop
   const value = (i: number) => Math.abs(lenth ? r.effects[i].effect : (r.effects[i].t_value ?? 0));
   const order = r.effects.map((_, i) => i).sort((a, b) => value(b) - value(a));
   const limit = r.pareto_limit;
-  const max = Math.max(...order.map(value), limit ?? 0) * 1.08 || 1;
+  const max = Math.max(maxOf(order.map(value)), limit ?? 0) * 1.08 || 1;
   const rowH = 18;
   const P = { l: 64, r: 24, t: 10, b: 30 };
   const W = 560;
@@ -104,11 +105,11 @@ function EffectsNormalPlot({ r, copyButton }: { r: FactorialResult; copyButton?:
   const P = { l: 40, r: 24, t: 14, b: 30 };
   const xs = r.effects.map((e) => e.effect);
   const zs = r.normal_scores;
-  const xLo = Math.min(...xs, 0);
-  const xHi = Math.max(...xs, 0);
+  const xLo = Math.min(minOf(xs), 0);
+  const xHi = Math.max(maxOf(xs), 0);
   const pad = (xHi - xLo) * 0.08 || 1;
-  const zLo = Math.min(...zs) - 0.3;
-  const zHi = Math.max(...zs) + 0.3;
+  const zLo = minOf(zs) - 0.3;
+  const zHi = maxOf(zs) + 0.3;
   const x = (v: number) => P.l + ((v - (xLo - pad)) / (xHi - xLo + 2 * pad)) * (W - P.l - P.r);
   const y = (z: number) => P.t + ((zHi - z) / (zHi - zLo)) * (H - P.t - P.b);
   // Referans doğrusu: anlamlı olmayan etkilerin yayılımıyla (Lenth PSE ya da
@@ -167,8 +168,8 @@ function MainEffectsPlot({ r, copyButton }: { r: FactorialResult; copyButton?: C
   const W = P.l + P.r + cell * k;
   const H = 220;
   const vals = r.main_effects.flatMap((m) => [m.low_mean, m.high_mean]).concat(r.center_mean ?? []);
-  const lo = Math.min(...vals);
-  const hi = Math.max(...vals);
+  const lo = minOf(vals);
+  const hi = maxOf(vals);
   const pad = (hi - lo) * 0.1 || 1;
   const y = (v: number) => P.t + ((hi + pad - v) / (hi - lo + 2 * pad)) * (H - P.t - P.b);
   return (
@@ -234,8 +235,8 @@ function InteractionPlot({ r, copyButton }: { r: FactorialResult; copyButton?: C
   const W = P.l + P.r + cols * cell.w;
   const H = P.t + P.b + rowsN * cell.h;
   const vals = pairs.flatMap((p) => p.means);
-  const lo = Math.min(...vals);
-  const hi = Math.max(...vals);
+  const lo = minOf(vals);
+  const hi = maxOf(vals);
   const pad = (hi - lo) * 0.1 || 1;
   return (
     <figure className="chart">

@@ -4,6 +4,7 @@ import { useI18n } from "../i18n";
 import { formatNumber, formatP } from "../lib/numbers";
 import type { CopyFactory } from "./ControlChartView";
 import { niceTicks } from "./ResidualPlots";
+import { minOf, maxOf } from "../lib/plot";
 
 const FONT = "-apple-system, Segoe UI, sans-serif";
 
@@ -20,8 +21,8 @@ function LinearityPlot({ r, copyButton }: { r: LinearityResult; copyButton?: Cop
     const d = (hi - lo) * 0.08 || 1;
     return [lo - d, hi + d];
   };
-  const [xl, xh] = pad(Math.min(...xs), Math.max(...xs));
-  const [yl, yh] = pad(Math.min(...ys), Math.max(...ys));
+  const [xl, xh] = pad(minOf(xs), maxOf(xs));
+  const [yl, yh] = pad(minOf(ys), maxOf(ys));
   const x = (v: number) => P.l + ((v - xl) / (xh - xl)) * (W - P.l - P.r);
   const y = (v: number) => P.t + (1 - (v - yl) / (yh - yl)) * (H - P.t - P.b);
   const line = (k: 1 | 2 | 3) => r.band.map((b) => `${x(b[0])},${y(b[k])}`).join(" ");

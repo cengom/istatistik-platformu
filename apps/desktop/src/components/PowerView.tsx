@@ -4,6 +4,7 @@ import { type MessageKey, useI18n } from "../i18n";
 import { formatNumber } from "../lib/numbers";
 import type { CopyFactory } from "./ControlChartView";
 import { isPerGroup, isProportion } from "./PowerDialog";
+import { minOf, maxOf } from "../lib/plot";
 
 /** Etki sütununun ve eksenin adı. */
 function effectLabel(r: PowerResult, t: (k: MessageKey) => string): string {
@@ -36,8 +37,8 @@ function PowerCurves({ r, copyButton }: { r: PowerResult; copyButton?: CopyFacto
   const H = 300 + legendRows * 16;
   const P = { l: 56, r: 20, t: 14, b: 56 + legendRows * 16 };
   const xs = r.curves.flatMap((c) => c.points.map((p) => p[0]));
-  const lo = Math.min(...xs);
-  const hi = Math.max(...xs);
+  const lo = minOf(xs);
+  const hi = maxOf(xs);
   const x = (v: number) => P.l + ((v - lo) / (hi - lo || 1)) * (W - P.l - P.r);
   const y = (v: number) => P.t + (1 - v) * (H - P.t - P.b);
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((q) => lo + q * (hi - lo));

@@ -2,6 +2,7 @@
 
 import type { Column, Worksheet } from "./engine/types";
 import { parseCell } from "./lib/numbers";
+import { maxOf } from "./lib/plot";
 
 export interface SheetColumn {
   id: string;
@@ -93,7 +94,7 @@ export function pasteBlock(
   block: string[][],
   defaultName: string,
 ): SheetState {
-  const width = Math.max(...block.map((r) => r.length));
+  const width = maxOf(block.map((r) => r.length));
   const columns = sheet.columns.map((c) => ({ ...c, cells: [...c.cells] }));
   while (columns.length < col + width) {
     columns.push({

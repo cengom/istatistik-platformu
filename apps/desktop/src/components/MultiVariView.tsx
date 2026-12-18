@@ -4,6 +4,7 @@ import { useI18n } from "../i18n";
 import { formatNumber } from "../lib/numbers";
 import type { CopyFactory } from "./ControlChartView";
 import { niceTicks } from "./ResidualPlots";
+import { minOf, maxOf } from "../lib/plot";
 
 const FONT = "-apple-system, Segoe UI, sans-serif";
 /** Derinlik başına ortalama çizgisi rengi: dıştan içe. */
@@ -18,7 +19,7 @@ export function meanRanges(r: MultiVariResult): number[] {
     const parents = d === 0 ? [[]] : r.means[d - 1].map((g) => g.key);
     for (const pk of parents) {
       const kids = level.filter((g) => same(g.key.slice(0, d), pk)).map((g) => g.mean);
-      if (kids.length > 1) best = Math.max(best, Math.max(...kids) - Math.min(...kids));
+      if (kids.length > 1) best = Math.max(best, maxOf(kids) - minOf(kids));
     }
     return best;
   });
@@ -56,8 +57,8 @@ export function MultiVariView({
     return x + slotW / 2;
   };
   const ys = r.points.map((p) => p[1]);
-  const lo = Math.min(...ys);
-  const hi = Math.max(...ys);
+  const lo = minOf(ys);
+  const hi = maxOf(ys);
   const pad = (hi - lo) * 0.06 || 1;
   const y = (v: number) => P.t + (1 - (v - (lo - pad)) / (hi - lo + 2 * pad)) * (H - P.t - P.b);
   const title = `${t("mv.title")}: ${response}`;

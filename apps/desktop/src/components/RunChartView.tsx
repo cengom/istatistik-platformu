@@ -4,6 +4,7 @@ import { type MessageKey, useI18n } from "../i18n";
 import { formatNumber, formatP } from "../lib/numbers";
 import type { CopyFactory } from "./ControlChartView";
 import { niceTicks } from "./ResidualPlots";
+import { linePath, MARKER_LIMIT, maxOf, minOf } from "../lib/plot";
 
 const FONT = "-apple-system, Segoe UI, sans-serif";
 
@@ -24,8 +25,8 @@ export function RunChartView({ result: r, title, copyButton }: { result: RunChar
   const H = 300;
   const P = { l: 64, r: 96, t: 14, b: 40 };
   const n = r.values.length;
-  const lo = Math.min(...r.values);
-  const hi = Math.max(...r.values);
+  const lo = minOf(r.values);
+  const hi = maxOf(r.values);
   const d = (hi - lo) * 0.08 || 1;
   const [yl, yh] = [lo - d, hi + d];
   const x = (i: number) => P.l + (n === 1 ? 0.5 : i / (n - 1)) * (W - P.l - P.r);
@@ -77,14 +78,15 @@ export function RunChartView({ result: r, title, copyButton }: { result: RunChar
           <text x={W - P.r + 4} y={y(r.median) + 3} fontSize={9.5} fill="#1f7a4c" fontFamily={FONT}>
             {t("run.median")} = {formatNumber(r.median, locale, 6)}
           </text>
-          <polyline points={r.values.map((v, i) => `${x(i)},${y(v)}`).join(" ")} fill="none" stroke="#1f4e8c" strokeWidth={1.2} />
-          {r.values.map((v, i) => (
-            <circle key={i} cx={x(i)} cy={y(v)} r={2.6} fill="#1f4e8c">
-              <title>
-                {i + 1}: {formatNumber(v, locale)}
-              </title>
-            </circle>
-          ))}
+          <path d={linePath(r.values.map((_, i) => x(i)), r.values.map(y), W)} fill="none" stroke="#1f4e8c" strokeWidth={1.2} />
+          {r.values.length <= MARKER_LIMIT &&
+            r.values.map((v, i) => (
+              <circle key={i} cx={x(i)} cy={y(v)} r={2.6} fill="#1f4e8c">
+                <title>
+                  {i + 1}: {formatNumber(v, locale)}
+                </title>
+              </circle>
+            ))}
         </svg>
       </figure>
       <h4>{t("run.tests")}</h4>

@@ -4,6 +4,7 @@ import { useI18n } from "../i18n";
 import { formatNumber, formatP } from "../lib/numbers";
 import type { CopyFactory } from "./ControlChartView";
 import { niceTicks } from "./ResidualPlots";
+import { minOf, maxOf } from "../lib/plot";
 
 const FONT = "-apple-system, Segoe UI, sans-serif";
 
@@ -27,8 +28,8 @@ function ProbabilityCurve({
   const H = 320;
   const P = { l: 56, r: 20, t: 14, b: 46 };
   const xs = [...curve.map((c) => c[0]), ...points.map((p) => p[0])];
-  const lo = Math.min(...xs);
-  const hi = Math.max(...xs);
+  const lo = minOf(xs);
+  const hi = maxOf(xs);
   const d = (hi - lo) * 0.04 || 1;
   const [xl, xh] = [lo - d, hi + d];
   const x = (v: number) => P.l + ((v - xl) / (xh - xl)) * (W - P.l - P.r);

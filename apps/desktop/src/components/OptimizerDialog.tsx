@@ -3,6 +3,7 @@ import { useI18n } from "../i18n";
 import { formatNumber, parseCell } from "../lib/numbers";
 import { existing, useRemembered } from "../lib/remember";
 import { VariablePicker } from "./VariablePicker";
+import { minOf, maxOf } from "../lib/plot";
 
 interface GoalRow {
   goal: OptimizeGoal;
@@ -16,8 +17,8 @@ interface GoalRow {
 /** Sütunun gözlenen aralığından başlangıç sınırları. */
 export function defaultGoal(values: (number | null)[], goal: OptimizeGoal, fmt: (v: number) => string): GoalRow {
   const v = values.filter((x): x is number => x !== null);
-  const lo = v.length ? Math.min(...v) : 0;
-  const hi = v.length ? Math.max(...v) : 1;
+  const lo = v.length ? minOf(v) : 0;
+  const hi = v.length ? maxOf(v) : 1;
   const mid = (lo + hi) / 2;
   const base = { goal, weight: "1", importance: "1" };
   if (goal === "maximize") return { ...base, lower: fmt(lo), target: fmt(hi), upper: "" };

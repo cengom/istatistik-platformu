@@ -3,6 +3,7 @@ import type { Histogram, SpecLimits } from "../engine/types";
 import { useI18n } from "../i18n";
 import { formatNumber } from "../lib/numbers";
 import type { CopyFactory } from "./ControlChartView";
+import { minOf, maxOf } from "../lib/plot";
 
 const W = 640;
 const H = 240;
@@ -32,9 +33,9 @@ export function HistogramView({
     : [];
   const xs = [h.edges[0], h.edges[h.edges.length - 1], ...marks.map(([v]) => v)];
   if (h.normal_curve.length) xs.push(h.normal_curve[0][0], h.normal_curve[h.normal_curve.length - 1][0]);
-  const lo = Math.min(...xs);
-  const hi = Math.max(...xs);
-  const top = Math.max(...h.counts, ...h.normal_curve.map((p) => p[1])) * 1.1 || 1;
+  const lo = minOf(xs);
+  const hi = maxOf(xs);
+  const top = Math.max(maxOf(h.counts), maxOf(h.normal_curve.map((p) => p[1]))) * 1.1 || 1;
   const x = (v: number) => PAD.l + ((v - lo) / (hi - lo || 1)) * (W - PAD.l - PAD.r);
   const y = (v: number) => H - PAD.b - (v / top) * (H - PAD.t - PAD.b);
   const curve = h.normal_curve.map(([a, b], i) => `${i ? "L" : "M"}${x(a)},${y(b)}`).join(" ");
@@ -64,7 +65,7 @@ export function HistogramView({
             </text>
           </g>
         ))}
-        {[...new Set([0, Math.round(Math.max(...h.counts) / 2), Math.max(...h.counts)])].map((v) => (
+        {[...new Set([0, Math.round(maxOf(h.counts) / 2), maxOf(h.counts)])].map((v) => (
           <text key={v} x={PAD.l - 6} y={y(v) + 4} fontSize={10} fill="#6b7280" fontFamily={FONT} textAnchor="end">
             {v}
           </text>

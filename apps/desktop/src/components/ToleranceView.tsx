@@ -4,6 +4,7 @@ import { useI18n } from "../i18n";
 import { formatNumber, formatP } from "../lib/numbers";
 import type { CopyFactory } from "./ControlChartView";
 import { niceTicks } from "./ResidualPlots";
+import { minOf, maxOf } from "../lib/plot";
 
 const FONT = "-apple-system, Segoe UI, sans-serif";
 
@@ -27,8 +28,8 @@ export function ToleranceView({
   const H = 170;
   const P = { l: 130, r: 20, t: 14, b: 28 };
   const all = [...data, r.normal.lower, r.normal.upper, np.lower, np.upper];
-  const lo = Math.min(...all);
-  const hi = Math.max(...all);
+  const lo = minOf(all);
+  const hi = maxOf(all);
   const pad = (hi - lo) * 0.05 || 1;
   const x = (v: number) => P.l + ((v - (lo - pad)) / (hi - lo + 2 * pad)) * (W - P.l - P.r);
   const rows: [string, number, number, string][] = [
