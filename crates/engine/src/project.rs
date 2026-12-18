@@ -741,6 +741,16 @@ pub struct ColumnSummary {
     pub summary: Summary,
 }
 
+/// Yeterlilik raporunun "son alt gruplar" grafiğinde gösterilen alt grup sayısı.
+pub const REPORT_LAST_SUBGROUPS: usize = 25;
+
+/// Raporda bir alt grubun sırası (1'den) ve değerleri.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LastSubgroup {
+    pub index: usize,
+    pub values: Vec<f64>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum AnalysisOutput {
@@ -788,6 +798,12 @@ pub enum AnalysisOutput {
         control: ControlChartResult,
         capability: Box<CapabilityResult>,
         probability: ProbabilityPlot,
+        /// Son (en çok [`REPORT_LAST_SUBGROUPS`]) alt grubun değerleri.
+        #[serde(default)]
+        last_subgroups: Vec<LastSubgroup>,
+        /// Yeterlilik grafiği: σ_içi ve σ_genel ile ±3σ aralıkları.
+        #[serde(default)]
+        spread: Option<capability::CapabilitySpread>,
     },
     Nonparametric {
         result: nonparametric::NonparametricResult,
@@ -1155,11 +1171,18 @@ impl AnalysisSpec {
                 spec,
             } => {
                 let ws = project.worksheet(worksheet)?;
-                let size = subgroups(ws, column, subgroup)?
-                    .iter()
-                    .map(|g| g.len())
-                    .max()
-                    .unwrap_or(1);
+                let groups = subgroups(ws, column, subgroup)?;
+                let size = groups.iter().map(|g| g.len()).max().unwrap_or(1);
+                let skip = groups.len().saturating_sub(REPORT_LAST_SUBGROUPS);
+                let last_subgroups = groups
+                    .into_iter()
+                    .enumerate()
+                    .skip(skip)
+                    .map(|(i, values)| LastSubgroup {
+                        index: i + 1,
+                        values,
+                    })
+                    .collect();
                 let (chart, method) = match size {
                     1 => (ChartType::IMr, SigmaMethod::AverageMovingRange),
                     2..=8 => (ChartType::XbarR, SigmaMethod::RBar),
@@ -1200,11 +1223,14 @@ impl AnalysisSpec {
                     AnalysisOutput::ProbabilityPlot { result } => result,
                     _ => unreachable!("probability plot output"),
                 };
+                let spread = Some(capability::capability_spread(&capability));
                 Ok(AnalysisOutput::CapabilityReport {
                     chart,
                     control,
                     capability,
                     probability,
+                    last_subgroups,
+                    spread,
                 })
             }
             AnalysisSpec::Capability {
@@ -2758,11 +2784,24 @@ mod spc_spec_tests {
             control,
             capability,
             probability,
+            last_subgroups,
+            spread,
         } = spec.run(&p).unwrap()
         else {
             panic!()
         };
         assert_eq!(chart, ChartType::XbarR);
+        // Dört alt grubun hepsi (25'ten az), sırası 1'den.
+        assert_eq!(last_subgroups.len(), 4);
+        assert_eq!(last_subgroups[3].index, 4);
+        assert_eq!(last_subgroups[3].values, vec![3.0, 5.0, 4.0]);
+        // Ortalama 42/12 = 3,5; σ_içi aralığı 3,5 ± 3·2/d₂(3).
+        let spread = spread.unwrap();
+        assert!((spread.mean - 3.5).abs() < 1e-12);
+        let w = 3.0 * 2.0 / 1.692568750643269;
+        assert!((spread.within[0] - (3.5 - w)).abs() < 1e-9);
+        assert!((spread.within[1] - (3.5 + w)).abs() < 1e-9);
+        assert!((spread.overall[1] - (3.5 + 3.0 * capability.sigma_overall)).abs() < 1e-12);
         assert_eq!(control.location.points.len(), 4);
         let sigma = 2.0 / 1.692568750643269;
         assert!((capability.sigma_within - sigma).abs() < 1e-9);

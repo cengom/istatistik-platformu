@@ -89,6 +89,19 @@ export interface KnownParameters {
   sigma: number | null;
 }
 
+/** Yeterlilik raporunda bir alt grup: sırası (1'den) ve değerleri. */
+export interface LastSubgroup {
+  index: number;
+  values: number[];
+}
+
+/** Yeterlilik grafiği: ortalama ve ±3σ aralıkları. */
+export interface CapabilitySpread {
+  mean: number;
+  within: [number, number];
+  overall: [number, number];
+}
+
 export interface SpecLimits {
   lsl: number | null;
   usl: number | null;
@@ -671,6 +684,8 @@ export type AnalysisOutput =
       control: ControlChartResult;
       capability: CapabilityResult;
       probability: ProbabilityPlot;
+      last_subgroups?: LastSubgroup[];
+      spread?: CapabilitySpread | null;
     }
   | { kind: "distribution_capability"; result: DistributionCapability }
   | { kind: "distribution_identification"; result: Identification }
