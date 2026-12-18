@@ -76,7 +76,10 @@ Kod düzeyinde karşılığı:
   veri değişirse tanım yeniden çalıştırılır.
 - **Sürümlü dosya biçimi.** `format_version` alanı var; biçim değiştiğinde
   eski sürümden dönüştürme yazılır (`project::migrate`). Daha yeni sürümün
-  dosyası açılmaz, açık bir mesajla reddedilir.
+  dosyası açılmaz, açık bir mesajla reddedilir. Biçim 2: kontrol grafiği
+  serileri sütun biçiminde (`spc::charts::CompactSeries`; sabit sınırlar tek
+  değer, işaretler yalnız işaretli noktalar için). Arayüz serileri
+  `lib/series.ts` ile motordan gelir gelmez nokta listesine açar.
 - **Dosya (`.istp`, JSON).** Okuma/yazma masaüstü kabuğundadır (motor G/Ç
   yapmaz). Yol yalnızca işletim sisteminin kaydet/aç iletişim kutusundan
   gelir; arayüz dosya yolu gönderemez. Yazma önce geçici dosyaya, sonra

@@ -51,7 +51,7 @@ use crate::tolerance::{self, ToleranceResult};
 
 /// Dosya biçimi sürümü. Biçim değiştiğinde artırılır ve okuma tarafında
 /// eski sürümden yeniye dönüştürme yazılır.
-pub const FORMAT_VERSION: u32 = 1;
+pub const FORMAT_VERSION: u32 = 2;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(transparent)]
@@ -64,9 +64,59 @@ fn migrate(value: serde_json::Value, version: u32) -> StatResult<serde_json::Val
         0 => Err(StatError::InvalidFile {
             message: "format_version 0".into(),
         }),
-        // 1 güncel sürüm; dönüşüm gerekmez.
+        // 1 → 2: kontrol grafiği serileri nokta listesinden sütun biçimine.
+        1 => {
+            let mut value = value;
+            compact_legacy_series(&mut value)?;
+            Ok(value)
+        }
+        // 2 güncel sürüm; dönüşüm gerekmez.
         _ => Ok(value),
     }
+}
+
+/// Biçim 1'deki `{kind, points: [{value, center, lcl, ucl, size,
+/// failed_tests}]}` serilerini bulup biçim 2'ye ([`CompactSeries`]) çevirir.
+///
+/// [`CompactSeries`]: crate::spc::charts::CompactSeries
+fn compact_legacy_series(value: &mut serde_json::Value) -> StatResult<()> {
+    use serde_json::Value;
+    match value {
+        Value::Object(map) => {
+            let legacy = map.len() == 2
+                && map.contains_key("kind")
+                && map
+                    .get("points")
+                    .and_then(Value::as_array)
+                    .is_some_and(|ps| {
+                        ps.first().is_none_or(|p| {
+                            p.get("failed_tests").is_some() && p.get("ucl").is_some()
+                        })
+                    });
+            if legacy {
+                let old: charts::LegacySeries =
+                    serde_json::from_value(Value::Object(std::mem::take(map))).map_err(|e| {
+                        StatError::InvalidFile {
+                            message: e.to_string(),
+                        }
+                    })?;
+                *value = serde_json::to_value(charts::ChartSeries::from(old))
+                    .expect("series is always serializable");
+            } else {
+                for v in map.values_mut() {
+                    compact_legacy_series(v)?;
+                }
+            }
+        }
+        // Sayı dizilerinin içine inmeye gerek yok.
+        Value::Array(items) if items.first().is_some_and(|v| v.is_object() || v.is_array()) => {
+            for v in items {
+                compact_legacy_series(v)?;
+            }
+        }
+        _ => {}
+    }
+    Ok(())
 }
 
 /// Belirli bir sayfadaki belirli bir sütuna kalıcı başvuru.
@@ -2550,9 +2600,11 @@ mod tests {
         let back = Project::from_json(&p.to_json()).unwrap();
         assert_eq!(back, p);
 
-        let newer = p
-            .to_json()
-            .replacen("\"format_version\": 1", "\"format_version\": 99", 1);
+        let newer = p.to_json().replacen(
+            &format!("\"format_version\": {FORMAT_VERSION}"),
+            "\"format_version\": 99",
+            1,
+        );
         assert_eq!(
             Project::from_json(&newer),
             Err(StatError::UnsupportedFormat {
@@ -2568,6 +2620,71 @@ mod tests {
             Project::from_json(r#"{"title":"x"}"#),
             Err(StatError::InvalidFile { .. })
         ));
+    }
+
+    /// Biçim 1 → 2: kontrol grafiği serileri sütun biçimine çevrilir ve
+    /// bellekteki sonuç aynen geri gelir. Eksik değerli (ilk hareketli
+    /// açıklık `null`) ve özel neden işaretli nokta da dönüşüme dahildir.
+    #[test]
+    fn migrates_v1_chart_series_to_compact_form() {
+        let mut p = sample_project();
+        let mut ws = Worksheet::new("ws2", "Sayfa 2");
+        let mut xs: Vec<Option<f64>> = (0..20).map(|i| Some(10.0 + (i % 3) as f64 * 0.1)).collect();
+        xs[12] = Some(14.0); // 1. test işareti
+        ws.columns.push(Column::numeric("c", "Çap", xs));
+        p.worksheets.push(ws);
+        let spec: AnalysisSpec = serde_json::from_str(
+            r#"{"kind":"control_chart","worksheet":"ws2","column":"c","chart":"i_mr","subgroup":{"by":"size","size":1}}"#,
+        )
+        .unwrap();
+        let output = spec.run(&p).unwrap();
+        let AnalysisOutput::ControlChart { result } = &output else {
+            panic!("wrong output kind");
+        };
+        assert!(
+            result
+                .location
+                .points
+                .iter()
+                .any(|q| !q.failed_tests.is_empty())
+        );
+        assert_eq!(result.dispersion.points[0].value, None);
+        p.analyses.push(AnalysisRecord {
+            id: AnalysisId("a1".into()),
+            created_at: "t".into(),
+            spec,
+            output,
+        });
+
+        // Güncel biçim: nokta listesi yok, sabit sınırlar tek değer.
+        let json = p.to_json();
+        assert!(!json.contains("failed_tests"));
+        let v: serde_json::Value = serde_json::from_str(&json).unwrap();
+        let loc = &v["analyses"][0]["output"]["result"]["location"];
+        assert!(loc["ucl"].is_number());
+        assert_eq!(loc["values"].as_array().unwrap().len(), 20);
+        assert_eq!(Project::from_json(&json).unwrap(), p);
+
+        // Biçim 1 dosyasını elle üret: serileri eski nokta listesine çevir.
+        let mut old = v.clone();
+        old["format_version"] = 1.into();
+        let AnalysisOutput::ControlChart { result } = &p.analyses[0].output else {
+            unreachable!()
+        };
+        for (key, series) in [
+            ("location", &result.location),
+            ("dispersion", &result.dispersion),
+        ] {
+            old["analyses"][0]["output"]["result"][key] = serde_json::json!({
+                "kind": series.kind,
+                "points": series.points,
+            });
+        }
+        let old_text = serde_json::to_string_pretty(&old).unwrap();
+        assert!(old_text.contains("failed_tests"));
+        let back = Project::from_json(&old_text).unwrap();
+        assert_eq!(back.format_version, FORMAT_VERSION);
+        assert_eq!(back, p);
     }
 
     #[test]

@@ -90,13 +90,12 @@ mimari `docs/MIMARI.md`, sayısal doğrulama ve tanımlar
   seyreltme `lib/plot.ts`, `minOf`/`maxOf`; büyük dizide `Math.min(...)`
   yığın taşması giderildi), 54 (açık/koyu/sistem teması `lib/theme.ts`,
   analizleri ve sonuçları gösteren sol kenar çubuğu, Ctrl+K analiz arama).
-- **Açık:** PR 56 (sonuç kartları: her çıktının başında karar cümlesi ve ana
-  değer kutucukları, `lib/summary.ts`). Kullanıcı onayı bekliyor; onaysız
-  birleştirilmez. Hız dışındaki arayüz PR'ları için kalıcı onay yok, her biri
-  ayrıca sorulur.
-- Sonra düşünülebilir: büyük analiz çıktılarını küçültmek (I-MR 100 bin nokta
-  ~23 MB JSON). Proje dosyası biçimini değiştirir; `FORMAT_VERSION` artırılıp
-  dönüşüm yazılmalı. Kullanıcı şimdilik erteledi.
+- PR 56 (sonuç kartları, `lib/summary.ts`) ve PR 60 (çalışma sayfası
+  yalnız değiştiyse motora gönderilir) birleşti. Hız dışındaki arayüz PR'ları
+  için kalıcı onay yok, her biri ayrıca sorulur.
+- Dosya biçimi 2: kontrol grafiği serileri sütun biçiminde. 100 bin noktalı
+  I-MR çıktısı 23 MB → 2,7 MB (dosyada 38 MB → 4 MB); biçim 1 dosyaları
+  açılırken dönüştürülür.
 - Arayüz kuralları: renkler yalnız `App.css` değişkenlerinden (koyu tema
   değişkenleri değiştirir; grafikler beyaz çizilip ekranda `--chart-filter`
   ile çevrilir). Çok noktalı grafiklerde `lib/plot.ts` kullanın. Yeni bir

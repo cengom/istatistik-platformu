@@ -64,10 +64,119 @@ pub enum SeriesKind {
     DefectsPerUnit,
 }
 
+/// Grafiğin bir serisi. Bellekte nokta listesidir; dosyada ve arayüze
+/// giderken [`CompactSeries`] biçiminde sütunlar halinde yazılır.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(into = "CompactSeries", from = "CompactSeries")]
 pub struct ChartSeries {
     pub kind: SeriesKind,
     pub points: Vec<ChartPoint>,
+}
+
+/// Bütün noktalarda aynıysa tek değer, değilse nokta başına liste.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Track<T> {
+    Same(T),
+    Each(Vec<T>),
+}
+
+impl<T: Clone + PartialEq> Track<T> {
+    fn collect(items: impl Iterator<Item = T>, empty: T) -> Self {
+        let all: Vec<T> = items.collect();
+        match all.first() {
+            None => Track::Same(empty),
+            Some(first) if all.iter().all(|v| v == first) => Track::Same(first.clone()),
+            Some(_) => Track::Each(all),
+        }
+    }
+
+    fn get(&self, i: usize) -> Option<T> {
+        match self {
+            Track::Same(v) => Some(v.clone()),
+            Track::Each(vs) => vs.get(i).cloned(),
+        }
+    }
+}
+
+/// Serinin dosya ve IPC biçimi (biçim sürümü 2). Sınırlar çoğu grafikte
+/// sabit olduğundan nokta başına tekrar yazılmaz; 100 bin noktalı I-MR
+/// çıktısı ~23 MB'tan ~2 MB'a iner. Başarısız testler yalnız olan noktalar
+/// için `[sıra, [testler]]` olarak tutulur.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CompactSeries {
+    pub kind: SeriesKind,
+    pub values: Vec<Option<f64>>,
+    pub center: Track<f64>,
+    pub lcl: Track<Option<f64>>,
+    pub ucl: Track<f64>,
+    pub size: Track<usize>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub failed: Vec<(usize, Vec<u8>)>,
+}
+
+impl From<ChartSeries> for CompactSeries {
+    fn from(s: ChartSeries) -> Self {
+        let p = &s.points;
+        CompactSeries {
+            values: p.iter().map(|q| q.value).collect(),
+            center: Track::collect(p.iter().map(|q| q.center), 0.0),
+            lcl: Track::collect(p.iter().map(|q| q.lcl), None),
+            ucl: Track::collect(p.iter().map(|q| q.ucl), 0.0),
+            size: Track::collect(p.iter().map(|q| q.size), 0),
+            failed: p
+                .iter()
+                .enumerate()
+                .filter(|(_, q)| !q.failed_tests.is_empty())
+                .map(|(i, q)| (i, q.failed_tests.clone()))
+                .collect(),
+            kind: s.kind,
+        }
+    }
+}
+
+impl From<CompactSeries> for ChartSeries {
+    fn from(c: CompactSeries) -> Self {
+        let mut points: Vec<ChartPoint> = c
+            .values
+            .iter()
+            .enumerate()
+            .map(|(i, &value)| ChartPoint {
+                value,
+                center: c.center.get(i).unwrap_or(f64::NAN),
+                lcl: c.lcl.get(i).flatten(),
+                ucl: c.ucl.get(i).unwrap_or(f64::NAN),
+                size: c.size.get(i).unwrap_or(0),
+                failed_tests: Vec::new(),
+            })
+            .collect();
+        for (i, tests) in c.failed {
+            if let Some(p) = points.get_mut(i) {
+                p.failed_tests = tests;
+            }
+        }
+        ChartSeries {
+            kind: c.kind,
+            points,
+        }
+    }
+}
+
+/// Biçim 1'deki seri (`{kind, points: [...]}`); yalnız eski dosyaları
+/// dönüştürmek için okunur.
+#[derive(Debug, Deserialize)]
+pub struct LegacySeries {
+    pub kind: SeriesKind,
+    pub points: Vec<ChartPoint>,
+}
+
+impl From<LegacySeries> for ChartSeries {
+    fn from(l: LegacySeries) -> Self {
+        ChartSeries {
+            kind: l.kind,
+            points: l.points,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
