@@ -16,7 +16,7 @@ use super::special::ln_gamma;
 use crate::error::{StatError, StatResult};
 
 /// [-1, 1] üzerinde n noktalı Gauss-Legendre düğüm ve ağırlıkları.
-fn gauss_legendre(n: usize) -> Vec<(f64, f64)> {
+pub(crate) fn gauss_legendre(n: usize) -> Vec<(f64, f64)> {
     let mut out = Vec::with_capacity(n);
     for i in 0..n {
         // Chebyshev başlangıcı ve Newton ile Legendre kökü.
@@ -90,44 +90,7 @@ impl StudentizedRange {
             .into_iter()
             .map(|(z, w)| (z, w * normal::pdf(z), normal::cdf(z)))
             .collect();
-        let outer = if df > 25_000.0 {
-            vec![(1.0, 1.0)]
-        } else {
-            // ln g(s) = c + (ν−1) ln s − ν s²/2
-            let h = df / 2.0;
-            let c = h * df.ln() - ln_gamma(h) - (h - 1.0) * std::f64::consts::LN_2;
-            let ln_g = |s: f64| c + (df - 1.0) * s.ln() - df * s * s / 2.0;
-            let mode = ((df - 1.0) / df).sqrt();
-            let peak = if mode > 0.0 { ln_g(mode) } else { c };
-            let cut = peak - 40.0;
-            // `inside_low`: aralığın alt ucunda mı arıyoruz.
-            let bisect = |mut lo: f64, mut hi: f64, inside_low: bool| {
-                for _ in 0..80 {
-                    let mid = (lo + hi) / 2.0;
-                    if (ln_g(mid) >= cut) == inside_low {
-                        lo = mid;
-                    } else {
-                        hi = mid;
-                    }
-                }
-                (lo + hi) / 2.0
-            };
-            let lower = if mode > 0.0 && ln_g(mode * 1e-12) < cut {
-                bisect(mode * 1e-12, mode, false)
-            } else {
-                0.0
-            };
-            let mut far = mode.max(1.0) * 2.0;
-            while ln_g(far) >= cut {
-                far *= 2.0;
-            }
-            let upper = bisect(mode.max(1e-12), far, true);
-            nodes(lower, upper, 40, &gl)
-                .into_iter()
-                .filter(|(s, _)| *s > 0.0)
-                .map(|(s, w)| (s, w * ln_g(s).exp()))
-                .collect()
-        };
+        let outer = scale_nodes(df, &gl);
         Ok(StudentizedRange { k, inner, outer })
     }
 
@@ -206,8 +169,52 @@ impl StudentizedRange {
     }
 }
 
+/// `s = S/σ` (ν serbestlik dereceli) üzerinden integral düğümleri:
+/// (s, ağırlık·g(s)); sonsuz ν için tek düğüm (1, 1). Studentized range ve
+/// Dunnett dağılımları paylaşır.
+pub(crate) fn scale_nodes(df: f64, gl: &[(f64, f64)]) -> Vec<(f64, f64)> {
+    if df > 25_000.0 {
+        vec![(1.0, 1.0)]
+    } else {
+        // ln g(s) = c + (ν−1) ln s − ν s²/2
+        let h = df / 2.0;
+        let c = h * df.ln() - ln_gamma(h) - (h - 1.0) * std::f64::consts::LN_2;
+        let ln_g = |s: f64| c + (df - 1.0) * s.ln() - df * s * s / 2.0;
+        let mode = ((df - 1.0) / df).sqrt();
+        let peak = if mode > 0.0 { ln_g(mode) } else { c };
+        let cut = peak - 40.0;
+        // `inside_low`: aralığın alt ucunda mı arıyoruz.
+        let bisect = |mut lo: f64, mut hi: f64, inside_low: bool| {
+            for _ in 0..80 {
+                let mid = (lo + hi) / 2.0;
+                if (ln_g(mid) >= cut) == inside_low {
+                    lo = mid;
+                } else {
+                    hi = mid;
+                }
+            }
+            (lo + hi) / 2.0
+        };
+        let lower = if mode > 0.0 && ln_g(mode * 1e-12) < cut {
+            bisect(mode * 1e-12, mode, false)
+        } else {
+            0.0
+        };
+        let mut far = mode.max(1.0) * 2.0;
+        while ln_g(far) >= cut {
+            far *= 2.0;
+        }
+        let upper = bisect(mode.max(1e-12), far, true);
+        nodes(lower, upper, 40, gl)
+            .into_iter()
+            .filter(|(s, _)| *s > 0.0)
+            .map(|(s, w)| (s, w * ln_g(s).exp()))
+            .collect()
+    }
+}
+
 /// [a, b] üzerinde `panels` parçalı Gauss-Legendre düğümleri ve ağırlıkları.
-fn nodes(a: f64, b: f64, panels: usize, gl: &[(f64, f64)]) -> Vec<(f64, f64)> {
+pub(crate) fn nodes(a: f64, b: f64, panels: usize, gl: &[(f64, f64)]) -> Vec<(f64, f64)> {
     let h = (b - a) / panels as f64;
     let mut out = Vec::with_capacity(panels * gl.len());
     for p in 0..panels {

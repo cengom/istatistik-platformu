@@ -193,7 +193,7 @@ export type AnalysisSpec =
   | { kind: "cause_effect"; worksheet: string; branches: string[]; effect: string }
   | { kind: "pareto"; worksheet: string; labels: string; counts?: string; combine_after?: number; other_label?: string }
   | { kind: "probability_plot"; worksheet: string; column: string }
-  | { kind: "one_way_anova"; worksheet: string; response: string; factor: string; confidence?: number }
+  | { kind: "one_way_anova"; worksheet: string; response: string; factor: string; confidence?: number; control?: string }
   | { kind: "equal_variances"; worksheet: string; response: string; factor: string; confidence?: number }
   | { kind: "nonparametric"; worksheet: string; test: NonparametricSpec; alternative?: Alternative }
   | {
@@ -783,6 +783,8 @@ export interface OneWayResult {
   /** Fisher LSD; `q` alanı |t|. */
   fisher?: PairComparison[];
   games_howell?: PairComparison[];
+  /** Kontrolle karşılaştırma; `a` işlem, `b` kontrol, `q` alanı |t|. */
+  dunnett?: { control: string; critical: number; comparisons: PairComparison[] };
 }
 
 export interface KappaValue {

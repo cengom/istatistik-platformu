@@ -6,7 +6,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::descriptive;
-use crate::distributions::{chi_squared, fisher_f, studentized_range, students_t};
+use crate::distributions::{chi_squared, dunnett, fisher_f, studentized_range, students_t};
 use crate::error::{StatError, StatResult};
 use crate::numeric::{NeumaierSum, sum};
 use crate::regression::{self, Diagnostics, LinearModel};
@@ -99,6 +99,20 @@ pub struct OneWayResult {
     /// studentized range. Bir grupta n < 2 ya da s = 0 ise boş.
     #[serde(default)]
     pub games_howell: Vec<PairComparison>,
+    /// Dunnett: her grubun kontrol grubuyla karşılaştırılması (kontrol
+    /// seçildiyse).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dunnett: Option<DunnettComparisons>,
+}
+
+/// Kontrolle karşılaştırmalar. `comparisons[i].a` işlem, `.b` kontrol;
+/// `q` alanı |t| = |fark| / SH, p ve aralık iki yönlü Dunnett dağılımından.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DunnettComparisons {
+    pub control: String,
+    /// Aile güven düzeyindeki kritik değer |t|.
+    pub critical: f64,
+    pub comparisons: Vec<PairComparison>,
 }
 
 /// İki grubun ortalama farkı (`a − b`) ve Tukey düzeltmeli aralık / p değeri.
@@ -233,7 +247,60 @@ pub fn one_way(groups: &[(String, Vec<f64>)], confidence: f64) -> StatResult<One
         tukey,
         fisher,
         games_howell,
+        dunnett: None,
     })
+}
+
+/// Tek yönlü ANOVA sonucuna `control` düzeyine karşı Dunnett
+/// karşılaştırmalarını ekler (birleştirilmiş KO_hata, sd n − k).
+pub fn add_dunnett(
+    r: &mut OneWayResult,
+    groups: &[(String, Vec<f64>)],
+    control: &str,
+) -> StatResult<()> {
+    let groups: Vec<&(String, Vec<f64>)> = groups.iter().filter(|g| !g.1.is_empty()).collect();
+    let c =
+        groups
+            .iter()
+            .position(|g| g.0 == control)
+            .ok_or_else(|| StatError::InvalidArgument {
+                name: "control level".into(),
+            })?;
+    let df = r.table[1].df;
+    let mse = r.table[1].ss / df;
+    let n0 = groups[c].1.len();
+    let m0 = descriptive::mean(&groups[c].1)?;
+    let others: Vec<&&(String, Vec<f64>)> = groups
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| *i != c)
+        .map(|(_, g)| g)
+        .collect();
+    let sizes: Vec<usize> = others.iter().map(|g| g.1.len()).collect();
+    let dist = dunnett::Dunnett::new(n0, &sizes, df)?;
+    let critical = dist.quantile(r.confidence)?;
+    let mut comparisons = Vec::with_capacity(others.len());
+    for g in others {
+        let ni = g.1.len() as f64;
+        let se = (mse * (1.0 / ni + 1.0 / n0 as f64)).sqrt();
+        let d = descriptive::mean(&g.1)? - m0;
+        let t = d.abs() / se;
+        comparisons.push(PairComparison {
+            a: g.0.clone(),
+            b: control.to_string(),
+            difference: d,
+            ci_lower: d - critical * se,
+            ci_upper: d + critical * se,
+            q: t,
+            p_value: dist.sf(t),
+        });
+    }
+    r.dunnett = Some(DunnettComparisons {
+        control: control.to_string(),
+        critical,
+        comparisons,
+    });
+    Ok(())
 }
 
 /// Games-Howell çoklu karşılaştırmaları: vᵢ = sᵢ²/nᵢ, SH = √((vᵢ + vⱼ)/2),

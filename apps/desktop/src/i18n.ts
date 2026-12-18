@@ -1228,6 +1228,11 @@ const tr = {
   "anova.comp.note.tukey": "Aralık sıfırı içermiyorsa (kırmızı p) iki grubun ortalaması anlamlı biçimde farklıdır. Grup büyüklükleri farklıysa Tukey-Kramer düzeltmesi kullanılır.",
   "anova.comp.note.fisher": "Her çift ayrı t aralığıyla karşılaştırılır; çoklu karşılaştırma düzeltmesi yoktur, grup sayısı arttıkça yanlış alarm olasılığı büyür.",
   "anova.comp.note.games_howell": "Varyansların eşit olduğu varsayılmaz: her çift kendi varyanslarıyla ve Welch serbestlik derecesiyle karşılaştırılır. Varyanslar ya da grup büyüklükleri çok farklıysa Tukey yerine bunu kullanın.",
+  "anova.control": "Kontrol düzeyi (Dunnett, isteğe bağlı)",
+  "anova.noControl": "— yok —",
+  "anova.comp.name.dunnett": "Dunnett (kontrole karşı)",
+  "anova.comp.dunnett": "Dunnett: kontrol “{control}” ile karşılaştırma (aile güven düzeyi %{level})",
+  "anova.comp.note.dunnett": "Her grup yalnız kontrol grubuyla karşılaştırılır; tüm çiftleri karşılaştıran Tukey'den daha dar aralık verir. Fark = grup − kontrol.",
 };
 
 export type MessageKey = keyof typeof tr;
@@ -2457,6 +2462,11 @@ const en: Record<MessageKey, string> = {
   "anova.comp.note.tukey": "If the interval excludes zero (red p), the two group means differ significantly. Tukey-Kramer is used for unequal group sizes.",
   "anova.comp.note.fisher": "Each pair is compared with its own t interval; there is no multiplicity adjustment, so the false-alarm rate grows with the number of groups.",
   "anova.comp.note.games_howell": "Equal variances are not assumed: each pair uses its own variances and Welch degrees of freedom. Prefer it over Tukey when variances or group sizes differ a lot.",
+  "anova.control": "Control level (Dunnett, optional)",
+  "anova.noControl": "— none —",
+  "anova.comp.name.dunnett": "Dunnett (vs control)",
+  "anova.comp.dunnett": "Dunnett: comparisons with control “{control}” ({level}% family confidence)",
+  "anova.comp.note.dunnett": "Each group is compared only with the control; intervals are narrower than Tukey's all-pairs intervals. Difference = group − control.",
 };
 
 export type Lang = "tr" | "en";

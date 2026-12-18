@@ -29,6 +29,17 @@ export function FactorDialog({ kind, worksheet, onRun, onClose }: Props) {
   const [multiplier, setMultiplier] = useState<"6" | "5.15">("6");
   const [keepInteraction, setKeepInteraction] = useState(false);
   const [nested, setNested] = useState(false);
+  const [control, setControl] = useState("");
+  // Dunnett için faktör düzeyleri (motorun etiketleriyle aynı yazım: sayılar
+  // gereksiz ondalıksız).
+  const levels = (() => {
+    if (kind !== "one_way_anova") return [];
+    const col = worksheet.columns.find((c) => c.id === factor);
+    if (!col || col.data.type === "date") return [];
+    const seen = new Set<string>();
+    for (const v of col.data.values) if (v !== null && v !== "") seen.add(String(v));
+    return [...seen].slice(0, 200);
+  })();
 
   const tol = parseCell(tolerance);
   const tolOk = tol === null || (typeof tol === "number" && tol > 0);
@@ -41,7 +52,10 @@ export function FactorDialog({ kind, worksheet, onRun, onClose }: Props) {
         : part !== "" && operator !== "" && part !== operator && tolOk);
 
   const run = () => {
-    if (kind === "one_way_anova" || kind === "equal_variances") {
+    if (kind === "one_way_anova") {
+      const c = levels.includes(control) ? control : "";
+      onRun({ kind, worksheet: worksheet.id, response, factor, ...(c ? { control: c } : {}) });
+    } else if (kind === "equal_variances") {
       onRun({ kind, worksheet: worksheet.id, response, factor });
     } else if (kind === "two_way_anova") {
       onRun({ kind, worksheet: worksheet.id, response, factor_a: factor, factor_b: factorB, interaction });
@@ -91,7 +105,22 @@ export function FactorDialog({ kind, worksheet, onRun, onClose }: Props) {
               label={kind === "gage_rr" ? t("gage.measurement") : t("dialog.response")}
               single
             />
-            {kind === "one_way_anova" || kind === "equal_variances" ? (
+            {kind === "one_way_anova" ? (
+              <div className="field-row">
+                {select(factor, setFactor, t("anova.factor"))}
+                <label className="field">
+                  <span>{t("anova.control")}</span>
+                  <select value={control} onChange={(e) => setControl(e.target.value)} disabled={levels.length < 2}>
+                    <option value="">{t("anova.noControl")}</option>
+                    {levels.map((l) => (
+                      <option key={l} value={l}>
+                        {l}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            ) : kind === "equal_variances" ? (
               <div className="field-row">{select(factor, setFactor, t("anova.factor"))}</div>
             ) : kind === "two_way_anova" ? (
               <>

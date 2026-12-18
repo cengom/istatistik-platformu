@@ -4,6 +4,7 @@
 //! ihtiyaç oldukça eklenecek.
 
 pub mod continuous;
+pub mod dunnett;
 pub mod normal;
 pub mod special;
 pub mod studentized_range;
