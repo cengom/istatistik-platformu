@@ -369,6 +369,73 @@ pub fn xbar_chart(
     })
 }
 
+/// Gruplar arası/içi (I-MR-R/S) grafiklerinin sonucu.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct BetweenWithinResult {
+    /// Alt grup ortalamalarının ortalaması (I grafiğinin merkezi).
+    pub mean: f64,
+    /// Ortalamaların hareketli açıklığından σ: MR̄ / d2(2).
+    pub sigma_means: f64,
+    /// Alt grup içi σ (R̄, S̄ ya da birleştirilmiş).
+    pub sigma_within: f64,
+    /// Gruplar arası σ: √max(0, σ²_ortalamalar − σ²_iç · ort(1/nᵢ)).
+    pub sigma_between: f64,
+    /// Toplam σ: √(σ²_arası + σ²_iç).
+    pub sigma_total: f64,
+    pub sigma_method: SigmaMethod,
+    /// Alt grup ortalamalarının I grafiği.
+    pub means: ChartSeries,
+    /// Ortalamaların hareketli açıklık grafiği.
+    pub moving_range: ChartSeries,
+    /// Alt grup içi açıklık ya da standart sapma grafiği.
+    pub within: ChartSeries,
+}
+
+/// Gruplar arası/içi grafikler (I-MR-R/S): alt grup ortalamaları bireysel
+/// değer gibi I-MR grafiğiyle, alt grup içi yayılım R ya da S grafiğiyle
+/// izlenir. Alt gruplar arasında ek bir değişkenlik kaynağı olduğunda
+/// (ör. parti, kalıp) X̄ grafiğinin aşırı dar sınırlarına karşı kullanılır.
+pub fn between_within(
+    subgroups: &[Vec<f64>],
+    dispersion: SeriesKind,
+    method: SigmaMethod,
+    tests: &TestSettings,
+) -> StatResult<BetweenWithinResult> {
+    if subgroups.len() < 2 {
+        return Err(StatError::NotEnoughData {
+            needed: 2,
+            got: subgroups.len(),
+        });
+    }
+    let within = xbar_chart(
+        subgroups,
+        dispersion,
+        method,
+        KnownParameters::default(),
+        tests,
+    )?;
+    let means: Vec<f64> = subgroups
+        .iter()
+        .map(|g| descriptive::mean(g))
+        .collect::<StatResult<_>>()?;
+    let imr = individuals_moving_range(&means, KnownParameters::default(), tests)?;
+    let inv_n = sum(subgroups.iter().map(|g| 1.0 / g.len() as f64)) / subgroups.len() as f64;
+    let between_sq = imr.sigma * imr.sigma - within.sigma * within.sigma * inv_n;
+    let sigma_between = between_sq.max(0.0).sqrt();
+    let sigma_total = (sigma_between * sigma_between + within.sigma * within.sigma).sqrt();
+    Ok(BetweenWithinResult {
+        mean: imr.mean,
+        sigma_means: imr.sigma,
+        sigma_within: within.sigma,
+        sigma_between,
+        sigma_total,
+        sigma_method: method,
+        means: imr.location,
+        moving_range: imr.dispersion,
+        within: within.dispersion,
+    })
+}
+
 /// Bir veri sütununu alt gruplara böler.
 ///
 /// - `Size(k)`: art arda k gözlem bir alt grup; son grup eksik kalabilir.
@@ -415,6 +482,52 @@ mod unit_tests {
     use crate::numeric::lre;
 
     const D2_2: f64 = std::f64::consts::FRAC_2_SQRT_PI; // d2(2) = 2/√π
+
+    // Gruplar arası/içi: referanslar NumPy ile bağımsız hesaplandı (d2, d3
+    // tablodaki değerler). Alt gruplar arasında belirgin kayma var: X̄-R
+    // grafiği çoğu noktayı dışarıda gösterir, I-MR-R hiçbirini.
+    #[test]
+    fn between_within_reference() {
+        let g: Vec<Vec<f64>> = [
+            [10.2, 10.4, 10.1, 10.3],
+            [10.9, 11.0, 10.7, 10.8],
+            [9.8, 9.9, 10.0, 9.7],
+            [10.5, 10.6, 10.4, 10.7],
+            [11.2, 11.0, 11.1, 11.3],
+            [10.0, 10.2, 9.9, 10.1],
+            [10.6, 10.4, 10.5, 10.7],
+            [9.6, 9.8, 9.7, 9.5],
+        ]
+        .iter()
+        .map(|r| r.to_vec())
+        .collect();
+        let t = TestSettings::default();
+        let r = between_within(&g, SeriesKind::Range, SigmaMethod::RBar, &t).unwrap();
+        assert!(lre(r.mean, 10.3625) > 14.0);
+        assert!(lre(r.sigma_means, 0.6836607710627199) > 12.0);
+        assert!(lre(r.sigma_within, 0.1457194371787628) > 12.0);
+        assert!(lre(r.sigma_between, 0.6797672478850014) > 12.0);
+        assert!(lre(r.sigma_total, 0.6952105189572756) > 12.0);
+        assert!(lre(r.means.points[0].ucl, 12.41348231318816) > 12.0);
+        assert!(lre(r.moving_range.points[1].ucl, 2.5198960516443) > 11.0);
+        assert!(lre(r.within.points[0].ucl, 0.6846154683440648) > 11.0);
+        assert!(r.means.points.iter().all(|p| !p.failed_tests.contains(&1)));
+        let xbar = xbar_chart(
+            &g,
+            SeriesKind::Range,
+            SigmaMethod::RBar,
+            KnownParameters::default(),
+            &t,
+        )
+        .unwrap();
+        let out = xbar
+            .location
+            .points
+            .iter()
+            .filter(|p| p.failed_tests.contains(&1))
+            .count();
+        assert!(out >= 5, "{out}");
+    }
 
     #[test]
     fn imr_hand_computed() {

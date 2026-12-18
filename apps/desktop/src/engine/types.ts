@@ -409,7 +409,7 @@ export type SeriesKind =
   | "defects"
   | "defects_per_unit";
 
-export type AttributeChartType = "p" | "np" | "c" | "u";
+export type AttributeChartType = "p" | "np" | "c" | "u" | "laney_p" | "laney_u";
 export type SampleSize = { by: "constant"; size: number } | { by: "column"; column: string };
 
 export interface AttributeChartResult {
@@ -417,6 +417,8 @@ export interface AttributeChartResult {
   center: number;
   total_count: number;
   total_size: number;
+  /** Laney grafiklerinde σ_z. */
+  sigma_z?: number;
   series: ChartSeries;
 }
 

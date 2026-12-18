@@ -1123,6 +1123,11 @@ const tr = {
   "accv.accept": "Karar: lotu kabul edin.",
   "accv.reject": "Karar: lotu reddedin.",
   "accv.judgeNote": "Her verilen sınır için Z ≥ k olmalıdır. Karar, ölçümlerin normal dağıldığı varsayımına dayanır.",
+  "attr.chart.laney_p": "Laney P′: kusurlu oranı (aşırı yayılıma düzeltilmiş)",
+  "attr.chart.laney_u": "Laney U′: birim başına kusur (aşırı yayılıma düzeltilmiş)",
+  "attr.help.laney_p": "Büyük örneklemlerde P grafiği sınırları çok dar kalıyorsa kullanın; sınırlar gözlenen yayılıma (σz) göre genişletilir.",
+  "attr.help.laney_u": "Büyük örneklemlerde U grafiği sınırları çok dar kalıyorsa kullanın; sınırlar gözlenen yayılıma (σz) göre genişletilir.",
+  "attr.laneyNote": "σz, noktalar arası gerçek yayılımın binom/Poisson modelinin beklediğine oranıdır. 1'den büyükse aşırı yayılım vardır ve P/U grafiği yanlış alarm verir; 1'e yakınsa P/U ile aynı sonuç çıkar.",
 };
 
 export type MessageKey = keyof typeof tr;
@@ -2247,6 +2252,11 @@ const en: Record<MessageKey, string> = {
   "accv.accept": "Decision: accept the lot.",
   "accv.reject": "Decision: reject the lot.",
   "accv.judgeNote": "Z ≥ k must hold for each given limit. The decision assumes the measurements are normally distributed.",
+  "attr.chart.laney_p": "Laney P′: proportion defective (overdispersion adjusted)",
+  "attr.chart.laney_u": "Laney U′: defects per unit (overdispersion adjusted)",
+  "attr.help.laney_p": "Use when P chart limits are too narrow for large samples; limits are widened by the observed variation (σz).",
+  "attr.help.laney_u": "Use when U chart limits are too narrow for large samples; limits are widened by the observed variation (σz).",
+  "attr.laneyNote": "σz is the ratio of actual point-to-point variation to what the binomial/Poisson model expects. Above 1 means overdispersion, so the P/U chart gives false alarms; near 1 it matches the P/U chart.",
 };
 
 export type Lang = "tr" | "en";

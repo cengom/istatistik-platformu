@@ -185,7 +185,9 @@ export function AttributeChartView({ result, copyButton }: { result: AttributeCh
         {sym} = {formatNumber(result.center, locale)} ·{" "}
         {t("attr.totals", { count: formatNumber(result.total_count, locale), size: formatNumber(result.total_size, locale) })}
         {varying ? ` · ${t("attr.varying")}` : ""}
+        {result.sigma_z !== undefined ? ` · σz = ${formatNumber(result.sigma_z, locale)}` : ""}
       </p>
+      {result.sigma_z !== undefined && <p className="muted hint">{t("attr.laneyNote")}</p>}
       <SeriesPlot series={s} copyButton={copyButton} />
       <h4>{t("chart.failures")}</h4>
       {anyFail ? <Failures series={s} /> : <p>{t("chart.noFailures")}</p>}
