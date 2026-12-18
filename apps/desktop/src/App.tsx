@@ -26,7 +26,7 @@ import { MenuButton } from "./components/MenuButton";
 import { CALC_KINDS, DATA_KINDS, DataDialog, type DataKind } from "./components/DataDialog";
 import { useUndoable } from "./lib/history";
 import { TallyDialog } from "./components/TallyView";
-import { AcceptanceDialog } from "./components/AcceptanceView";
+import { AcceptanceDialog, VarAcceptanceDialog } from "./components/AcceptanceView";
 import { CauseEffectDialog } from "./components/CauseEffectView";
 import { entryKey, isStale, OutputPane, type OutputEntry } from "./components/OutputPane";
 import { type AnalysisGroup, ICONS, type ResultItem, Sidebar } from "./components/Sidebar";
@@ -113,6 +113,9 @@ function specTitle(spec: AnalysisSpec): MessageKey {
       return "tally.title";
     case "acceptance_sampling":
       return "acc.title";
+    case "acceptance_variables":
+    case "acceptance_variables_judge":
+      return "accv.title";
     case "cause_effect":
       return "ce.title";
     case "probability_plot":
@@ -182,6 +185,7 @@ export default function App() {
   const [powerOpen, setPowerOpen] = useState(false);
   const [tallyOpen, setTallyOpen] = useState(false);
   const [accOpen, setAccOpen] = useState(false);
+  const [accvOpen, setAccvOpen] = useState(false);
   const [ceOpen, setCeOpen] = useState(false);
   const [entries, setEntries] = useState<OutputEntry[]>([]);
   const [note, setNote] = useState<string | null>(null);
@@ -312,6 +316,7 @@ export default function App() {
     setPowerOpen(false);
     setTallyOpen(false);
     setAccOpen(false);
+    setAccvOpen(false);
     setCeOpen(false);
     const names = Object.fromEntries(worksheet.columns.map((c) => [c.id, c.name]));
     setRunning((n) => n + 1);
@@ -588,6 +593,7 @@ export default function App() {
         { label: t("menu.pareto"), onSelect: () => setParetoOpen(true) },
         { label: `${t("ce.title")}…`, onSelect: () => setCeOpen(true) },
         { label: `${t("acc.title")}…`, onSelect: () => setAccOpen(true) },
+        { label: `${t("accv.title")}…`, onSelect: () => setAccvOpen(true) },
       ],
     },
     {
@@ -788,6 +794,7 @@ export default function App() {
         {logitOpen && <LogisticDialog worksheet={worksheet} onRun={run} onClose={() => setLogitOpen(false)} />}
         {type1Open && <Type1Dialog worksheet={worksheet} onRun={run} onClose={() => setType1Open(false)} />}
         {accOpen && <AcceptanceDialog onRun={run} onClose={() => setAccOpen(false)} />}
+        {accvOpen && <VarAcceptanceDialog worksheet={worksheet} onRun={run} onClose={() => setAccvOpen(false)} />}
         {ceOpen && <CauseEffectDialog worksheet={worksheet} onRun={run} onClose={() => setCeOpen(false)} />}
         {tallyOpen && <TallyDialog worksheet={worksheet} onRun={run} onClose={() => setTallyOpen(false)} />}
         {powerOpen && <PowerDialog onRun={run} onClose={() => setPowerOpen(false)} />}

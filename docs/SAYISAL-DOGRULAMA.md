@@ -94,7 +94,8 @@ eklenecek.
   değerleri statsmodels OLS ile karşılaştırılır.
 - **Yeterlilik güven aralıkları:** Montgomery'nin çözümlü örnekleri (Cp ve
   Cpk) ve SciPy ki-kare yüzdelikleri.
-- **Kabul örneklemesi:** Pa değerleri SciPy `binom.cdf` ile; plan arama
+- **Kabul örneklemesi:** Pa değerleri SciPy `binom.cdf` (nitelikler) ve
+  `norm` (değişkenler) ile; plan arama
   sonuçları (n, c) ve AOQ/ATI/AOQL SciPy ile bağımsız hesaplanan değerlerle
   karşılaştırılır.
 - **ANOVA ve Gage R&R:** tek yönlü ANOVA SciPy `f_oneway` ile; Gage R&R
@@ -205,6 +206,7 @@ Birden çok tanımı olan istatistiklerde seçilen tanım burada kayıtlıdır.
 | Say tablosu yüzdesi | Payda dolu hücre sayısı; boş hücreler ayrıca bildirilir. Düzeyler küçükten büyüğe, metinde Türk alfabesi |
 | CSV dışa aktarma | UTF-8 (BOM'lu), satır sonu CRLF, RFC 4180 tırnaklama. Ondalık virgülde alan ayırıcı `;`, noktada `,` |
 | Kabul örneklemesi (nitelikler) | Tek örneklem planı, binom model: Pa(p) = P(X ≤ c), X ~ Bin(n, p) (düzenlileştirilmiş tamamlayıcı beta ile). Plan arama: her c = 0, 1, … için Pa(LTPD) ≤ β olan en küçük n bulunur; Pa(AQL) ≥ 1 − α sağlayan ilk (en küçük c'li) plan seçilir. AOQ = Pa·p·(N − n)/N, ATI = n + (1 − Pa)(N − n) (reddedilen partiler tam kontrol edilir, kusurlular değiştirilir); parti büyüklüğü verilmezse AOQ = Pa·p. AOQL, AOQ eğrisinin en büyüğü (ızgara + altın oran araması) |
+| Kabul örneklemesi (değişkenler) | Tek örneklemli k yöntemi, ölçümler normal. Karar: her verilen sınır için Z = (x̄ − AÖS)/σ̂ ya da (ÜÖS − x̄)/σ̂ ≥ k; σ̂ bilinen σ ya da s (payda n − 1). Pa(p) σ biliniyorsa Φ(√n(z_p − k)) (kesin), bilinmiyorsa Φ(√n(z_p − k)/√(1 + k²/2)) (Wallis yaklaşımı); z_p = Φ⁻¹(1 − p), tek sınır. Plan: k = (z_AQL·z_β + z_LTPD·z_α)/(z_α + z_β), n = ((z_α + z_β)/(z_AQL − z_LTPD))², σ bilinmiyorsa (1 + k²/2) ile çarpılır, yukarı yuvarlanır. AOQ/ATI/AOQL nitelik planıyla aynı |
 | Neden-sonuç diyagramı | Her sütun bir ana dal, dolu hücreleri o dalın nedenleri; baş/son boşluk kırpılır, aynı neden bir dalda bir kez yazılır, en çok 8 dal |
 | Regresyon artıkları | Kaldıraç hᵢ = x_iᵀ(XᵀX)⁻¹x_i (QR'den). Standartlaştırılmış artık eᵢ/(s√(1−hᵢ)) (iç); silinmiş artık aynı biçimde i. gözlem çıkarılmış s₍ᵢ₎ ile (dış, t). Cook D = rᵢ²·hᵢ/(p(1−hᵢ)). Sıra dışı: \|rᵢ\| > 2 (R) ya da hᵢ > 3p/n (X). Durbin-Watson = Σ(eᵢ − eᵢ₋₁)²/Σeᵢ². VIF = 1/(1 − Rⱼ²), yalnızca sabitli modelde. Tam uyumda (SSE ≈ 0) ya da artık SD < 2 iken tanılar verilmez |
 | İki yönlü ANOVA KT | Düzeltilmiş (tip III) KT: model etki (toplamı sıfır) kodlamasıyla regresyon olarak kurulur; bir terimin KT'si, o terim çıkarıldığında artan hata KT'sidir. Dengeli veride sıralı KT ile aynıdır. F testleri hata KO'suna karşı (sabit etkiler). Etkileşimli modelde boş hücreye izin verilmez. Tukey karşılaştırmaları uydurulan (en küçük kareler) düzey ortalamaları üzerinde: fark cᵀb, SH² = s²·cᵀ(XcᵀXc)⁻¹c, q = |fark|/(SH/√2), p ve aralık studentized range(k, hata SD) ile |

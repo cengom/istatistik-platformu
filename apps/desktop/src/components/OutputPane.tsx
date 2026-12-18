@@ -31,7 +31,7 @@ import { GlmView } from "./GlmView";
 import { OptimizerView } from "./OptimizerView";
 import { ContingencyView, GoodnessOfFitView, ProportionView, proportionTitle } from "./CategoricalView";
 import { TallyView } from "./TallyView";
-import { AcceptanceView } from "./AcceptanceView";
+import { AcceptanceView, VarJudgementView } from "./AcceptanceView";
 import { CauseEffectView } from "./CauseEffectView";
 import { type MessageKey, useI18n } from "../i18n";
 import { formatNumber, formatP } from "../lib/numbers";
@@ -92,8 +92,11 @@ function observations(r: AnalysisRecord): number | null {
     case "pareto":
       return null;
     case "acceptance_sampling":
+    case "acceptance_variables":
     case "cause_effect":
       return null;
+    case "acceptance_variables_judge":
+      return r.output.result.n;
     case "tally": {
       const ns = r.output.result.map((x) => x.n);
       return ns.length > 0 && ns.every((n) => n === ns[0]) ? ns[0] : null;
@@ -167,6 +170,8 @@ const TITLES: Record<AnalysisRecord["output"]["kind"], MessageKey> = {
   pareto: "pareto.title",
   tally: "tally.title",
   acceptance_sampling: "acc.title",
+  acceptance_variables: "accv.title",
+  acceptance_variables_judge: "accv.title",
   cause_effect: "ce.title",
   attribute_agreement: "agree.title",
   gage_linearity: "lin.title",
@@ -572,6 +577,14 @@ function Entry({ e, stale, onRerun }: { e: OutputEntry; stale: boolean; onRerun:
       {r.output.kind === "acceptance_sampling" && (
         <AcceptanceView result={r.output.result} copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />} />
       )}
+      {r.output.kind === "acceptance_variables" && (
+        <AcceptanceView
+          variables
+          result={r.output.result}
+          copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />}
+        />
+      )}
+      {r.output.kind === "acceptance_variables_judge" && <VarJudgementView result={r.output.result} />}
       {r.output.kind === "cause_effect" && (
         <CauseEffectView result={r.output.result} copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />} />
       )}

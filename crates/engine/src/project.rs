@@ -309,6 +309,23 @@ pub enum AnalysisSpec {
     AcceptanceSampling {
         plan: crate::acceptance::AcceptanceSpec,
     },
+    /// Değişkenlere göre kabul örneklemesi: plan oluşturma ya da karşılaştırma.
+    AcceptanceVariables {
+        plan: crate::acceptance_var::VarAcceptanceSpec,
+    },
+    /// Değişkenlere göre kabul örneklemesi: ölçülen örneklemle lot kararı.
+    AcceptanceVariablesJudge {
+        worksheet: WorksheetId,
+        column: ColumnId,
+        k: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        lsl: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        usl: Option<f64>,
+        /// Biliniyorsa süreç standart sapması.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        sigma: Option<f64>,
+    },
     /// Neden-sonuç (balık kılçığı) diyagramı: her sütun bir ana dal, dolu
     /// hücreler o dalın nedenleri.
     CauseEffect {
@@ -749,6 +766,12 @@ pub enum AnalysisOutput {
     },
     AcceptanceSampling {
         result: crate::acceptance::AcceptanceResult,
+    },
+    AcceptanceVariables {
+        result: crate::acceptance_var::VarAcceptanceResult,
+    },
+    AcceptanceVariablesJudge {
+        result: crate::acceptance_var::VarJudgement,
     },
     CauseEffect {
         result: graphs::CauseEffect,
@@ -1224,6 +1247,29 @@ impl AnalysisSpec {
             AnalysisSpec::AcceptanceSampling { plan } => Ok(AnalysisOutput::AcceptanceSampling {
                 result: crate::acceptance::run(plan)?,
             }),
+            AnalysisSpec::AcceptanceVariables { plan } => Ok(AnalysisOutput::AcceptanceVariables {
+                result: crate::acceptance_var::run(plan)?,
+            }),
+            AnalysisSpec::AcceptanceVariablesJudge {
+                worksheet,
+                column,
+                k,
+                lsl,
+                usl,
+                sigma,
+            } => {
+                let ws = project.worksheet(worksheet)?;
+                let x: Vec<f64> = ws
+                    .column(column)?
+                    .as_numeric()?
+                    .iter()
+                    .flatten()
+                    .copied()
+                    .collect();
+                Ok(AnalysisOutput::AcceptanceVariablesJudge {
+                    result: crate::acceptance_var::judge(&x, *k, *lsl, *usl, *sigma)?,
+                })
+            }
             AnalysisSpec::CauseEffect {
                 worksheet,
                 branches,

@@ -167,6 +167,16 @@ export type AnalysisSpec =
   | { kind: "histogram"; worksheet: string; column: string; bins?: number }
   | { kind: "tally"; worksheet: string; columns: string[] }
   | { kind: "acceptance_sampling"; plan: AcceptancePlanSpec }
+  | { kind: "acceptance_variables"; plan: VarAcceptancePlanSpec }
+  | {
+      kind: "acceptance_variables_judge";
+      worksheet: string;
+      column: string;
+      k: number;
+      lsl?: number;
+      usl?: number;
+      sigma?: number;
+    }
   | { kind: "cause_effect"; worksheet: string; branches: string[]; effect: string }
   | { kind: "pareto"; worksheet: string; labels: string; counts?: string; combine_after?: number; other_label?: string }
   | { kind: "probability_plot"; worksheet: string; column: string }
@@ -636,6 +646,8 @@ export type AnalysisOutput =
   | { kind: "pareto"; result: ParetoResult }
   | { kind: "tally"; result: TallyTable[] }
   | { kind: "acceptance_sampling"; result: AcceptanceResult }
+  | { kind: "acceptance_variables"; result: VarAcceptanceResult }
+  | { kind: "acceptance_variables_judge"; result: VarJudgement }
   | { kind: "cause_effect"; result: CauseEffect }
   | { kind: "probability_plot"; result: ProbabilityPlot }
   | { kind: "gage_rr"; result: GageResult }
@@ -1440,6 +1452,48 @@ export interface AcceptanceResult {
   alpha: number | null;
   beta: number | null;
   lot_size: number | null;
+}
+
+// Değişkenlere göre kabul örneklemesi. Kaynak: crates/engine/src/acceptance_var.rs
+export type VarAcceptancePlanSpec =
+  | { mode: "create"; aql: number; ltpd: number; alpha: number; beta: number; sigma_known: boolean; lot_size: number | null }
+  | {
+      mode: "compare";
+      plans: { n: number; k: number }[];
+      sigma_known: boolean;
+      aql: number | null;
+      ltpd: number | null;
+      lot_size: number | null;
+    };
+export interface VarAcceptancePlanResult {
+  plan: { n: number; k: number };
+  n_exact: number | null;
+  pa_aql: number | null;
+  pa_ltpd: number | null;
+  aoql: number | null;
+  aoql_at: number | null;
+  curve: AcceptanceCurvePoint[];
+}
+export interface VarAcceptanceResult {
+  plans: VarAcceptancePlanResult[];
+  sigma_known: boolean;
+  aql: number | null;
+  ltpd: number | null;
+  alpha: number | null;
+  beta: number | null;
+  lot_size: number | null;
+}
+export interface VarJudgement {
+  n: number;
+  mean: number;
+  sigma: number;
+  sigma_known: boolean;
+  k: number;
+  lsl: number | null;
+  usl: number | null;
+  z_lsl: number | null;
+  z_usl: number | null;
+  accept: boolean;
 }
 
 // Neden-sonuç diyagramı. Kaynak: crates/engine/src/graphs.rs
