@@ -110,7 +110,7 @@ fn rsm_design_create(spec: RsmDesignSpec) -> Result<DesignTable, CommandError> {
 /// Çalışma sayfasına veri işlemi uygular (sırala, süz, yığ, yeniden kodla...).
 /// Proje durumuna dokunmaz; arayüz dönen sayfayı tabloya yazar, geri alma
 /// için eskisini saklar.
-#[tauri::command]
+#[tauri::command(async)]
 fn worksheet_transform(
     worksheet: Worksheet,
     transform: Transform,
