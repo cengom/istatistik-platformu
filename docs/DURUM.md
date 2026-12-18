@@ -69,6 +69,27 @@ mimari `docs/MIMARI.md`, sayısal doğrulama ve tanımlar
   sonucu bir sonraki oturumda kontrol edilecek, hata varsa düzeltilecek.
 - **Sıradaki işi kullanıcı seçecek:** yardım sayfaları mı, sonraki aşama mı.
 
+## Hız ve arayüz (18 Aralık 2026)
+
+- Birleşenler: PR 49 (Tauri komutları ana iş parçacığını kilitlemiyor,
+  `#[tauri::command(async)]`), 51 (çalışma sayfası satır sanallaştırma:
+  100 bin satırda tuş tepkisi ~35 ms), 52 (grafiklerde piksel başına
+  seyreltme `lib/plot.ts`, `minOf`/`maxOf`; büyük dizide `Math.min(...)`
+  yığın taşması giderildi), 54 (açık/koyu/sistem teması `lib/theme.ts`,
+  analizleri ve sonuçları gösteren sol kenar çubuğu, Ctrl+K analiz arama).
+- **Açık:** PR 56 (sonuç kartları: her çıktının başında karar cümlesi ve ana
+  değer kutucukları, `lib/summary.ts`). Kullanıcı onayı bekliyor; onaysız
+  birleştirilmez. Hız dışındaki arayüz PR'ları için kalıcı onay yok, her biri
+  ayrıca sorulur.
+- Sonra düşünülebilir: büyük analiz çıktılarını küçültmek (I-MR 100 bin nokta
+  ~23 MB JSON). Proje dosyası biçimini değiştirir; `FORMAT_VERSION` artırılıp
+  dönüşüm yazılmalı. Kullanıcı şimdilik ertelendi dedi.
+- Arayüz kuralları: renkler yalnız `App.css` değişkenlerinden (koyu tema
+  değişkenleri değiştirir; grafikler beyaz çizilip ekranda `--chart-filter`
+  ile çevrilir). Çok noktalı grafiklerde `lib/plot.ts` kullanın. Yeni bir
+  analize özet şeridi eklemek için `lib/summary.ts`'e bir `case` yeter.
+- Taslaklar ve ölçüm betikleri: proje dosyalarında `arayuz-onerisi/`.
+
 ## Kalan sıra (F1)
 
 1. Kod imzalama (Apple Developer ID, Windows sertifikası): ürün sahibinin
