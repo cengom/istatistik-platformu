@@ -33,7 +33,7 @@ import { WorksheetGrid } from "./components/WorksheetGrid";
 import { clearAnalyses, createDesign, createRsmDesign, importWorksheet, newProject, saveReport, openProject, putWorksheet, runAnalysis, saveProject, transformWorksheet, exportWorksheet } from "./engine/api";
 import type { AnalysisSpec, CommandError, DataOp, DesignTable, HypothesisType } from "./engine/types";
 import { I18nContext, type Lang, type MessageKey, localeOf, makeTranslator, type Translate } from "./i18n";
-import { emptySheet, fromWorksheet, mergeTransformed, newColumnId, toWorksheet, type SheetState } from "./sheet";
+import { emptySheet, fromWorksheet, mergeTransformed, newColumnId, toWorksheet, worksheetKey, type SheetState } from "./sheet";
 import "./App.css";
 
 /** Kısayol gösterimi: macOS'ta ⌘, diğerlerinde Ctrl. */
@@ -175,7 +175,7 @@ export default function App() {
   const [entries, setEntries] = useState<OutputEntry[]>([]);
   const [note, setNote] = useState<string | null>(null);
   const worksheet = useMemo(() => toWorksheet(sheet), [sheet]);
-  const dataKey = useMemo(() => JSON.stringify(worksheet), [worksheet]);
+  const dataKey = useMemo(() => worksheetKey(sheet), [sheet]);
 
   // Dosya durumu: kaydedilen andaki veri ve çıktı parmak izi ile karşılaştırılır.
   const [fileName, setFileName] = useState<string | null>(null);
@@ -219,7 +219,7 @@ export default function App() {
       setEntries([]);
       setNote(null);
       setFileName(null);
-      setSavedKey(`${JSON.stringify(toWorksheet(fresh))}|`);
+      setSavedKey(`${worksheetKey(fresh)}|`);
     } catch (e) {
       fileError(e);
     }
@@ -231,7 +231,7 @@ export default function App() {
       if (!r) return;
       const ws = r.project.worksheets[0];
       const next = ws ? fromWorksheet(ws, i18n.locale) : emptySheet(6, 40, t("sheet.columnDefault"));
-      const key = JSON.stringify(toWorksheet(next));
+      const key = worksheetKey(next);
       const names = Object.fromEntries((ws?.columns ?? []).map((c) => [c.id, c.name]));
       const loaded = [...r.project.analyses].reverse().map((record) => ({ record, names, dataKey: key }));
       sheetHistory.reset(next);
