@@ -22,3 +22,4 @@ serde_json.workspace = true
 stat-engine = { path = "../../../crates/engine" }
 calamine = "0.40.0"
 base64 = "0.23.1"
+rust_xlsxwriter = "0.106"

@@ -30,6 +30,7 @@ import { RsmView } from "./RsmView";
 import { GlmView } from "./GlmView";
 import { OptimizerView } from "./OptimizerView";
 import { ContingencyView, GoodnessOfFitView, ProportionView, proportionTitle } from "./CategoricalView";
+import { TallyView } from "./TallyView";
 import { type MessageKey, useI18n } from "../i18n";
 import { formatNumber, formatP } from "../lib/numbers";
 
@@ -88,6 +89,10 @@ function observations(r: AnalysisRecord): number | null {
       return r.output.result.n;
     case "pareto":
       return null;
+    case "tally": {
+      const ns = r.output.result.map((x) => x.n);
+      return ns.length > 0 && ns.every((n) => n === ns[0]) ? ns[0] : null;
+    }
     case "probability_plot":
       return r.output.result.x.length;
     case "attribute_chart":
@@ -155,6 +160,7 @@ const TITLES: Record<AnalysisRecord["output"]["kind"], MessageKey> = {
   histogram: "hist.title",
   gage_rr: "gage.title",
   pareto: "pareto.title",
+  tally: "tally.title",
   attribute_agreement: "agree.title",
   gage_linearity: "lin.title",
   gage_type1: "t1.title",
@@ -556,6 +562,7 @@ function Entry({ e, stale, onRerun }: { e: OutputEntry; stale: boolean; onRerun:
           copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />}
         />
       )}
+      {r.output.kind === "tally" && <TallyView result={r.output.result} names={e.names} />}
       {r.output.kind === "pareto" && (
         <ParetoView result={r.output.result} copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />} />
       )}

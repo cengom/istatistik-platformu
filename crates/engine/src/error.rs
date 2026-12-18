@@ -25,6 +25,13 @@ pub enum StatError {
     UnsupportedFormat { found: u32, supported: u32 },
     /// Proje dosyası okunamadı (bozuk ya da proje dosyası değil).
     InvalidFile { message: String },
+    /// Formül çözümlenemedi ya da hesaplanamadı. `position` 1 tabanlı
+    /// karakter sırası (bilinmiyorsa 1), `token` sorunlu parça.
+    Formula {
+        position: usize,
+        reason: crate::formula::FormulaReason,
+        token: String,
+    },
 }
 
 impl fmt::Display for StatError {
@@ -51,6 +58,11 @@ impl fmt::Display for StatError {
                 write!(f, "file format {found} is newer than supported {supported}")
             }
             StatError::InvalidFile { message } => write!(f, "invalid project file: {message}"),
+            StatError::Formula {
+                position,
+                reason,
+                token,
+            } => write!(f, "formula error at {position}: {reason:?} ({token})"),
         }
     }
 }

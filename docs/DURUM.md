@@ -38,7 +38,9 @@ mimari `docs/MIMARI.md`, sayısal doğrulama ve tanımlar
   sıra numarası, satır/sütun silme, koşula göre satır seçme, yığma/ayırma,
   yeniden kodlama, metni sayıya çevirme, metin birleştirme, sayı dizisi ve
   tekrarlı liste, satır istatistikleri, standartlaştırma, gösterge
-  değişkenleri (`crates/engine/src/manipulate.rs`).
+  değişkenleri (`crates/engine/src/manipulate.rs`), formülle sütun hesaplama
+  (`crates/engine/src/formula.rs`), say tablosu, veriyi CSV/Excel olarak
+  kaydetme.
 - **Dosya:** yeni/aç/kaydet (`.istp`), veri içe aktarma (CSV/metin,
   Excel/ODS; Türkçe Excel CSV'si dahil), çıktıyı PDF ve Word (.docx) rapor
   olarak dışa aktarma, panoya kopyalama, örnek veri setleri.

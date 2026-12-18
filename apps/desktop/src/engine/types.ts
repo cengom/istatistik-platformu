@@ -165,6 +165,7 @@ export type AnalysisSpec =
       target?: number;
     }
   | { kind: "histogram"; worksheet: string; column: string; bins?: number }
+  | { kind: "tally"; worksheet: string; columns: string[] }
   | { kind: "pareto"; worksheet: string; labels: string; counts?: string; combine_after?: number; other_label?: string }
   | { kind: "probability_plot"; worksheet: string; column: string }
   | { kind: "one_way_anova"; worksheet: string; response: string; factor: string; confidence?: number }
@@ -631,6 +632,7 @@ export type AnalysisOutput =
   | { kind: "attribute_capability"; result: AttributeCapabilityResult }
   | { kind: "histogram"; result: Histogram }
   | { kind: "pareto"; result: ParetoResult }
+  | { kind: "tally"; result: TallyTable[] }
   | { kind: "probability_plot"; result: ProbabilityPlot }
   | { kind: "gage_rr"; result: GageResult }
   | { kind: "proportion_test"; result: ProportionTestResult }
@@ -656,7 +658,8 @@ export type EngineError =
   | { code: "column_not_found"; id: string }
   | { code: "wrong_column_type"; id: string; expected: string }
   | { code: "unsupported_format"; found: number; supported: number }
-  | { code: "invalid_file"; message: string };
+  | { code: "invalid_file"; message: string }
+  | { code: "formula"; position: number; reason: string; token: string };
 
 export type CommandError =
   | ({ source: "engine" } & EngineError)
@@ -1376,7 +1379,8 @@ export type DataOp =
   | { op: "text_pattern"; name: string; values: string[]; each: number; times: number }
   | { op: "row_statistic"; columns: string[]; statistic: RowStatisticKind; name: string }
   | { op: "standardize"; column: string; method: Standardization; name: string }
-  | { op: "indicators"; column: string };
+  | { op: "indicators"; column: string }
+  | { op: "formula"; expression: string; name: string };
 
 export interface Transform {
   op: DataOp;
@@ -1388,4 +1392,21 @@ export interface TransformResult {
   worksheet: Worksheet;
   lost: number;
   rows_affected: number;
+  undefined: number;
+}
+
+// Say tablosu. Kaynak: crates/engine/src/categorical.rs
+export interface TallyRow {
+  label: string;
+  value: number | null;
+  count: number;
+  percent: number;
+  cumulative_count: number;
+  cumulative_percent: number;
+}
+export interface TallyTable {
+  column: string;
+  rows: TallyRow[];
+  n: number;
+  n_missing: number;
 }
