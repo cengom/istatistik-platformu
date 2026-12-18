@@ -513,6 +513,23 @@ pub fn graphical_summary(x: &[f64], confidence: f64) -> StatResult<GraphicalSumm
     })
 }
 
+// ---------------------------------------------------------- zaman serisi
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TimeSeries {
+    pub name: String,
+    /// Satır sırasıyla; eksikler `None` (çizgi orada kesilir).
+    pub values: Vec<Option<f64>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TimeSeriesPlot {
+    pub series: Vec<TimeSeries>,
+    /// Zaman/etiket sütunu verildiyse satır etiketleri.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub labels: Option<Vec<String>>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

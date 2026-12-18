@@ -305,6 +305,89 @@ pub fn calculate(dist: CalcDistribution, mode: CalcMode, values: &[f64]) -> Stat
     })
 }
 
+// ---------------------------------------------------- dağılım grafiği
+
+/// Taranacak bölge. Kesikli dağılımda sağ kuyruk P(X ≥ x), sürekli
+/// dağılımda P(X > x).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Shade {
+    Left { x: f64 },
+    Right { x: f64 },
+    Between { lower: f64, upper: f64 },
+    Outside { lower: f64, upper: f64 },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DistPlot {
+    pub distribution: CalcDistribution,
+    pub discrete: bool,
+    /// (x, yoğunluk ya da P(X = x)).
+    pub points: Vec<[f64; 2]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shade: Option<Shade>,
+    /// Taranan bölgenin olasılığı.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub probability: Option<f64>,
+}
+
+/// Dağılımın yoğunluk (kesiklide kütle) eğrisi, %0,05 ve %99,95
+/// yüzdelikleri arasında; isteğe bağlı taralı bölge olasılığı.
+pub fn distribution_plot(dist: CalcDistribution, shade: Option<Shade>) -> StatResult<DistPlot> {
+    dist.check()?;
+    let discrete = dist.discrete();
+    let (lo, hi) = match dist {
+        CalcDistribution::Uniform { lower, upper } => {
+            let d = (upper - lower) * 0.1;
+            (lower - d, upper + d)
+        }
+        _ => (dist.inverse(0.0005)?, dist.inverse(0.9995)?),
+    };
+    let points = if discrete {
+        let (a, b) = (lo.max(0.0) as u64, hi as u64);
+        (a..=b)
+            .map(|k| [k as f64, dist.density(k as f64)])
+            .collect()
+    } else {
+        let m = 240;
+        (0..=m)
+            .map(|i| {
+                let x = lo + (hi - lo) * i as f64 / m as f64;
+                [x, dist.density(x)]
+            })
+            .collect()
+    };
+    // Kesiklide "x'ten küçük" = F(x − 1); süreklide F(x).
+    let below = |x: f64| -> StatResult<f64> {
+        if discrete {
+            dist.cumulative(x.ceil() - 1.0)
+        } else {
+            dist.cumulative(x)
+        }
+    };
+    let probability = match shade {
+        None => None,
+        Some(Shade::Left { x }) => Some(dist.cumulative(x)?),
+        Some(Shade::Right { x }) => Some(1.0 - below(x)?),
+        Some(Shade::Between { lower, upper }) | Some(Shade::Outside { lower, upper })
+            if lower > upper =>
+        {
+            return Err(bad("lower bound above upper bound"));
+        }
+        Some(Shade::Between { lower, upper }) => Some(dist.cumulative(upper)? - below(lower)?),
+        Some(Shade::Outside { lower, upper }) => {
+            Some(dist.cumulative(lower)? + 1.0 - below(upper)?)
+        }
+    };
+    Ok(DistPlot {
+        distribution: dist,
+        discrete,
+        points,
+        shade,
+        probability: probability.map(|p| p.clamp(0.0, 1.0)),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -401,5 +484,61 @@ mod tests {
         };
         assert!(calculate(n, CalcMode::Inverse, &[1.0]).is_err());
         assert!(calculate(n, CalcMode::Cumulative, &[]).is_err());
+    }
+
+    /// Referans: SciPy 1.18 `norm.cdf`, `binom.cdf` / `binom.sf`.
+    #[test]
+    fn distribution_plot_shading() {
+        let n = CalcDistribution::Normal {
+            mean: 0.0,
+            std_dev: 1.0,
+        };
+        let r = distribution_plot(
+            n,
+            Some(Shade::Outside {
+                lower: -1.96,
+                upper: 1.96,
+            }),
+        )
+        .unwrap();
+        assert!((r.probability.unwrap() - 0.04999579029644087).abs() < 1e-12);
+        assert_eq!(r.points.len(), 241);
+        assert!((r.points[0][0] - -3.2905267314918945).abs() < 1e-8);
+        let r = distribution_plot(
+            n,
+            Some(Shade::Between {
+                lower: -1.0,
+                upper: 1.0,
+            }),
+        )
+        .unwrap();
+        assert!((r.probability.unwrap() - 0.6826894921370859).abs() < 1e-12);
+        // Binom(20; 0,15): P(X ≥ 5) = 1 − F(4), P(2 ≤ X ≤ 4) = F(4) − F(1).
+        let b = CalcDistribution::Binomial {
+            trials: 20,
+            p: 0.15,
+        };
+        let r = distribution_plot(b, Some(Shade::Right { x: 5.0 })).unwrap();
+        assert!((r.probability.unwrap() - 0.1701531537313461).abs() < 1e-12);
+        assert!(r.discrete && r.points[0][0] == 0.0);
+        let r = distribution_plot(
+            b,
+            Some(Shade::Between {
+                lower: 2.0,
+                upper: 4.0,
+            }),
+        )
+        .unwrap();
+        assert!((r.probability.unwrap() - 0.6542889701799713).abs() < 1e-12);
+        assert!(
+            distribution_plot(
+                n,
+                Some(Shade::Between {
+                    lower: 1.0,
+                    upper: -1.0
+                })
+            )
+            .is_err()
+        );
     }
 }

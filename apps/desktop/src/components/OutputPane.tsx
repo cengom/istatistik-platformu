@@ -6,8 +6,9 @@ import { CapabilityView, DistributionCapabilityView } from "./CapabilityView";
 import { IdentificationView } from "./IdentificationView";
 import { NonparametricView, nonparametricTitle } from "./NonparametricView";
 import { OutlierView } from "./OutlierView";
-import { CalculatorView } from "./CalculatorView";
+import { CalculatorView, DistPlotView } from "./CalculatorView";
 import { IndividualValueView, IntervalPlotView, ScatterView } from "./GroupGraphViews";
+import { TimeSeriesView } from "./TimeSeriesView";
 import { BarChartView, PieChartView } from "./CategoryCharts";
 import { GraphicalSummaryView } from "./GraphicalSummaryView";
 import { PowerView } from "./PowerView";
@@ -94,7 +95,10 @@ function observations(r: AnalysisRecord): number | null {
     case "outlier_test":
       return r.output.result.n;
     case "distribution_calculator":
+    case "distribution_plot":
       return null;
+    case "time_series_plot":
+      return Math.max(...r.output.result.series.map((s) => s.values.filter((v) => v !== null).length));
     case "individual_value_plot":
     case "interval_plot":
       return r.output.result.groups.reduce((a, g) => a + g.n, 0);
@@ -189,6 +193,8 @@ const TITLES: Record<AnalysisRecord["output"]["kind"], MessageKey> = {
   individual_value_plot: "ivp.title",
   interval_plot: "ivl.title",
   scatter_plot: "scatter.title",
+  time_series_plot: "ts.title",
+  distribution_plot: "dplot.title",
   bar_chart: "bar.title",
   pie_chart: "pie.title",
   graphical_summary: "gsum.title",
@@ -709,6 +715,20 @@ const Entry = memo(function Entry({ e, stale, onRerun }: { e: OutputEntry; stale
           copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />}
         />
       )}
+      {r.output.kind === "time_series_plot" && (
+        <TimeSeriesView
+          result={r.output.result}
+          title={`${t("ts.title")}: ${r.output.result.series.map((x) => x.name).join(", ")}`}
+          copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />}
+        />
+      )}
+      {r.output.kind === "distribution_plot" && (
+        <DistPlotView
+          result={r.output.result}
+          title={t("dplot.title")}
+          copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />}
+        />
+      )}
       {r.output.kind === "scatter_plot" && (
         <ScatterView
           result={r.output.result}
@@ -819,6 +839,7 @@ export const isStale = (e: OutputEntry, currentDataKey: string) =>
   e.record.spec.kind !== "proportion_test" &&
   e.record.spec.kind !== "power_sample_size" &&
   e.record.spec.kind !== "distribution_calculator" &&
+  e.record.spec.kind !== "distribution_plot" &&
   e.dataKey !== currentDataKey;
 
 export function OutputPane({ entries, currentDataKey, onRerun }: PaneProps) {
