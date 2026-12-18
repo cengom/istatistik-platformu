@@ -9,6 +9,7 @@ import { OutlierView } from "./OutlierView";
 import { CalculatorView } from "./CalculatorView";
 import { IndividualValueView, IntervalPlotView, ScatterView } from "./GroupGraphViews";
 import { BarChartView, PieChartView } from "./CategoryCharts";
+import { GraphicalSummaryView } from "./GraphicalSummaryView";
 import { PowerView } from "./PowerView";
 import { AttributeChartView, BetweenWithinView, ControlChartView, type CopyFactory } from "./ControlChartView";
 import { HistogramView } from "./HistogramView";
@@ -102,6 +103,8 @@ function observations(r: AnalysisRecord): number | null {
     case "bar_chart":
     case "pie_chart":
       return r.output.result.categories.reduce((a, c) => a + c.n, 0);
+    case "graphical_summary":
+      return r.output.result.summary.n;
     case "power_sample_size":
       return null;
     case "histogram":
@@ -188,6 +191,7 @@ const TITLES: Record<AnalysisRecord["output"]["kind"], MessageKey> = {
   scatter_plot: "scatter.title",
   bar_chart: "bar.title",
   pie_chart: "pie.title",
+  graphical_summary: "gsum.title",
   power_sample_size: "power.title",
   attribute_chart: "attr.title",
   attribute_capability: "acap.title",
@@ -687,6 +691,9 @@ const Entry = memo(function Entry({ e, stale, onRerun }: { e: OutputEntry; stale
           title={`${t("ivl.title")}: ${r.spec.columns.map((c) => e.names[c] ?? c).join(", ")}${r.spec.group ? ` / ${e.names[r.spec.group] ?? r.spec.group}` : ""}`}
           copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />}
         />
+      )}
+      {r.output.kind === "graphical_summary" && (
+        <GraphicalSummaryView result={r.output.result} copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />} />
       )}
       {r.output.kind === "bar_chart" && r.spec.kind === "bar_chart" && (
         <BarChartView

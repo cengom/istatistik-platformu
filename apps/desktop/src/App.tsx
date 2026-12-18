@@ -7,6 +7,7 @@ import { LinearityDialog } from "./components/LinearityDialog";
 import { CorrelationDialog } from "./components/CorrelationDialog";
 import { BoxPlotDialog, type GroupGraphKind } from "./components/BoxPlotDialog";
 import { ScatterDialog } from "./components/ScatterDialog";
+import { GraphicalSummaryDialog } from "./components/GraphicalSummaryView";
 import { CategoryChartDialog, type CategoryKind } from "./components/CategoryCharts";
 import { FittedLineDialog } from "./components/FittedLineDialog";
 import { RunChartDialog } from "./components/RunChartDialog";
@@ -120,6 +121,8 @@ function specTitle(spec: AnalysisSpec): MessageKey {
       return "bar.title";
     case "pie_chart":
       return "pie.title";
+    case "graphical_summary":
+      return "gsum.title";
     case "power_sample_size":
       return "power.title";
     case "attribute_chart":
@@ -198,6 +201,7 @@ export default function App() {
   const [groupGraph, setGroupGraph] = useState<GroupGraphKind | null>(null);
   const [scatterOpen, setScatterOpen] = useState(false);
   const [categoryChart, setCategoryChart] = useState<CategoryKind | null>(null);
+  const [gsumOpen, setGsumOpen] = useState(false);
   const [mvOpen, setMvOpen] = useState(false);
   const [tolOpen, setTolOpen] = useState(false);
   const [glmOpen, setGlmOpen] = useState(false);
@@ -346,6 +350,7 @@ export default function App() {
     setGroupGraph(null);
     setScatterOpen(false);
     setCategoryChart(null);
+    setGsumOpen(false);
     setMvOpen(false);
     setTolOpen(false);
     setGlmOpen(false);
@@ -584,6 +589,7 @@ export default function App() {
         { label: `${t("tally.title")}…`, onSelect: () => setTallyOpen(true) },
         { label: t("menu.histogram"), onSelect: () => setDialog("histogram") },
         { label: t("menu.boxplot"), onSelect: () => setBoxOpen(true) },
+        { label: `${t("gsum.title")}…`, onSelect: () => setGsumOpen(true) },
         { label: `${t("ivp.title")}…`, onSelect: () => setGroupGraph("individual_value_plot") },
         { label: `${t("ivl.title")}…`, onSelect: () => setGroupGraph("interval_plot") },
         { label: `${t("scatter.title")}…`, onSelect: () => setScatterOpen(true) },
@@ -853,6 +859,7 @@ export default function App() {
         {tolOpen && <ToleranceDialog worksheet={worksheet} onRun={run} onClose={() => setTolOpen(false)} />}
         {boxOpen && <BoxPlotDialog worksheet={worksheet} onRun={run} onClose={() => setBoxOpen(false)} />}
         {groupGraph && <BoxPlotDialog key={groupGraph} kind={groupGraph} worksheet={worksheet} onRun={run} onClose={() => setGroupGraph(null)} />}
+        {gsumOpen && <GraphicalSummaryDialog worksheet={worksheet} onRun={run} onClose={() => setGsumOpen(false)} />}
         {scatterOpen && <ScatterDialog worksheet={worksheet} onRun={run} onClose={() => setScatterOpen(false)} />}
         {categoryChart && (
           <CategoryChartDialog key={categoryChart} kind={categoryChart} worksheet={worksheet} onRun={run} onClose={() => setCategoryChart(null)} />
