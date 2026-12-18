@@ -52,6 +52,9 @@ pub struct CapabilityResult {
     pub sigma_within: f64,
     pub sigma_within_method: SigmaMethod,
     pub sigma_overall: f64,
+    /// Gruplar arası/içi yönteminde σ bileşenleri (σ_within toplamdır).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub between_within: Option<super::charts::BetweenWithinSigma>,
     pub spec: SpecLimits,
 
     pub cp: Option<f64>,
@@ -249,6 +252,14 @@ pub fn normal_capability(
     } else {
         (within_sigma(subgroups, method)?, method)
     };
+    let between_within = if !individuals && method == SigmaMethod::BetweenWithin {
+        Some(super::charts::between_within_sigma(
+            subgroups,
+            SigmaMethod::Pooled,
+        )?)
+    } else {
+        None
+    };
     if sigma_within <= 0.0 || sigma_overall <= 0.0 {
         return Err(StatError::InvalidArgument {
             name: "zero variation".into(),
@@ -339,6 +350,7 @@ pub fn normal_capability(
         sigma_within,
         sigma_within_method,
         sigma_overall,
+        between_within,
         spec,
         cp,
         cpl,
@@ -713,5 +725,41 @@ mod unit_tests {
             .is_err()
         );
         assert!(normal_capability(&g, spec(5.0, 1.0), SigmaMethod::Pooled).is_err());
+    }
+
+    // Gruplar arası/içi yeterlilik: NumPy/SciPy ile bağımsız hesap
+    // (σ_iç birleştirilmiş s / c4(25), σ_ort = MR̄/d2(2),
+    // σ_arası = √(σ_ort² − σ_iç²/4), Cp = (ÜSS − ASS)/(6σ_toplam)).
+    #[test]
+    fn between_within_capability() {
+        let g: Vec<Vec<f64>> = [
+            [10.2, 10.4, 10.1, 10.3],
+            [10.9, 11.0, 10.7, 10.8],
+            [9.8, 9.9, 10.0, 9.7],
+            [10.5, 10.6, 10.4, 10.7],
+            [11.2, 11.0, 11.1, 11.3],
+            [10.0, 10.2, 9.9, 10.1],
+            [10.6, 10.4, 10.5, 10.7],
+            [9.6, 9.8, 9.7, 9.5],
+        ]
+        .iter()
+        .map(|r| r.to_vec())
+        .collect();
+        let spec = SpecLimits {
+            lsl: Some(8.0),
+            usl: Some(12.0),
+            target: None,
+        };
+        let r = normal_capability(&g, spec, SigmaMethod::BetweenWithin).unwrap();
+        let bw = r.between_within.unwrap();
+        assert!(lre(bw.within, 0.13045086685875645) >= 12.0);
+        assert!(lre(bw.between, 0.6805422049542721) >= 12.0);
+        assert!(lre(r.sigma_within, 0.692932263203427) >= 12.0);
+        assert!(lre(r.cp.unwrap(), 0.9620950012987785) >= 12.0);
+        assert!(lre(r.cpk, 0.7877152823133745) >= 12.0);
+        assert!(lre(r.pp.unwrap(), 1.3433372793923875) >= 12.0);
+        assert_eq!(r.sigma_within_method, SigmaMethod::BetweenWithin);
+        let plain = normal_capability(&g, spec, SigmaMethod::Pooled).unwrap();
+        assert!(plain.between_within.is_none());
     }
 }

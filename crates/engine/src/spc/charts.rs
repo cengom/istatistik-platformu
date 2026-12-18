@@ -23,6 +23,10 @@ pub enum SigmaMethod {
     SBar,
     /// Birleştirilmiş standart sapma / c4(Σ(nᵢ − 1) + 1).
     Pooled,
+    /// Gruplar arası/içi: √(σ²_arası + σ²_iç), σ_iç birleştirilmiş
+    /// standart sapmadan (bkz. [`between_within_sigma`]). Yalnızca
+    /// yeterlilikte.
+    BetweenWithin,
 }
 
 /// Grafikteki bir nokta.
@@ -232,6 +236,9 @@ pub fn within_sigma(subgroups: &[Vec<f64>], method: SigmaMethod) -> StatResult<f
         SigmaMethod::AverageMovingRange => Err(StatError::InvalidArgument {
             name: "moving range for subgroups".into(),
         }),
+        SigmaMethod::BetweenWithin => {
+            Ok(between_within_sigma(subgroups, SigmaMethod::Pooled)?.total)
+        }
     }
 }
 
@@ -366,6 +373,60 @@ pub fn xbar_chart(
             kind: dispersion,
             points: disp,
         },
+    })
+}
+
+/// Gruplar arası/içi σ bileşenleri.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct BetweenWithinSigma {
+    /// Ortalamaların hareketli açıklığından: MR̄ / d2(2).
+    pub means: f64,
+    pub within: f64,
+    pub between: f64,
+    pub total: f64,
+}
+
+/// σ_iç `within_method` ile; σ²_arası = max(0, σ²_ortalamalar −
+/// σ²_iç·ort(1/nᵢ)); σ_toplam = √(σ²_arası + σ²_iç).
+pub fn between_within_sigma(
+    subgroups: &[Vec<f64>],
+    within_method: SigmaMethod,
+) -> StatResult<BetweenWithinSigma> {
+    if matches!(
+        within_method,
+        SigmaMethod::AverageMovingRange | SigmaMethod::BetweenWithin
+    ) {
+        return Err(StatError::InvalidArgument {
+            name: "within method".into(),
+        });
+    }
+    if subgroups.len() < 2 {
+        return Err(StatError::NotEnoughData {
+            needed: 2,
+            got: subgroups.len(),
+        });
+    }
+    if subgroups.iter().any(|g| g.is_empty()) {
+        return Err(StatError::InvalidArgument {
+            name: "empty subgroup".into(),
+        });
+    }
+    let within = within_sigma(subgroups, within_method)?;
+    let means: Vec<f64> = subgroups
+        .iter()
+        .map(|g| descriptive::mean(g))
+        .collect::<StatResult<_>>()?;
+    let mr = sum(means.windows(2).map(|w| (w[1] - w[0]).abs())) / (means.len() - 1) as f64;
+    let sigma_means = mr / d2(2)?;
+    let inv_n = sum(subgroups.iter().map(|g| 1.0 / g.len() as f64)) / subgroups.len() as f64;
+    let between = (sigma_means * sigma_means - within * within * inv_n)
+        .max(0.0)
+        .sqrt();
+    Ok(BetweenWithinSigma {
+        means: sigma_means,
+        within,
+        between,
+        total: (between * between + within * within).sqrt(),
     })
 }
 
