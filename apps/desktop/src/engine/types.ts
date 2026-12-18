@@ -197,6 +197,7 @@ export type AnalysisSpec =
   | { kind: "equal_variances"; worksheet: string; response: string; factor: string; confidence?: number }
   | { kind: "nonparametric"; worksheet: string; test: NonparametricSpec; alternative?: Alternative }
   | { kind: "outlier_test"; worksheet: string; column: string; side?: OutlierSide; alpha?: number }
+  | { kind: "distribution_calculator"; distribution: CalcDistribution; mode: CalcMode; values: number[] }
   | {
       kind: "power_sample_size";
       test: PowerTest;
@@ -695,6 +696,7 @@ export type AnalysisOutput =
   | { kind: "equal_variances"; result: EqualVariancesResult }
   | { kind: "nonparametric"; result: NonparametricResult }
   | { kind: "outlier_test"; result: GrubbsResult; row: number; values?: number[] }
+  | { kind: "distribution_calculator"; result: CalcResult }
   | { kind: "power_sample_size"; result: PowerResult }
   | { kind: "gage_linearity"; result: LinearityResult }
   | { kind: "gage_type1"; result: Type1Result }
@@ -862,6 +864,25 @@ export interface PowerResult {
   levels?: number | null;
   rows: PowerRow[];
   curves: { sample_size: number; points: [number, number][] }[];
+}
+
+export type CalcDistribution =
+  | { type: "normal"; mean: number; std_dev: number }
+  | { type: "student_t"; df: number }
+  | { type: "chi_square"; df: number }
+  | { type: "f"; df1: number; df2: number }
+  | { type: "exponential"; scale: number }
+  | { type: "lognormal"; location: number; scale: number }
+  | { type: "weibull"; shape: number; scale: number }
+  | { type: "uniform"; lower: number; upper: number }
+  | { type: "binomial"; trials: number; p: number }
+  | { type: "poisson"; mean: number };
+export type CalcMode = "density" | "cumulative" | "inverse";
+export interface CalcResult {
+  distribution: CalcDistribution;
+  mode: CalcMode;
+  discrete: boolean;
+  rows: { input: number; output: number; cumulative_at?: number }[];
 }
 
 export type OutlierSide = "either" | "smallest" | "largest";

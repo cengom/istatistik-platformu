@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::agreement;
 use crate::anova::{self, GageOptions, GageResult, OneWayResult};
+use crate::calculator;
 use crate::categorical::{
     self, ContingencyResult, GoodnessOfFitResult, ProportionMethod, ProportionTestResult,
 };
@@ -313,6 +314,12 @@ pub enum AnalysisSpec {
         column: ColumnId,
         subgroup: SubgroupSpec,
         spec: SpecLimits,
+    },
+    /// Olasılık dağılımı hesaplayıcı; çalışma sayfası gerekmez.
+    DistributionCalculator {
+        distribution: calculator::CalcDistribution,
+        mode: calculator::CalcMode,
+        values: Vec<f64>,
     },
     /// Grubbs aykırı değer testi.
     OutlierTest {
@@ -820,6 +827,9 @@ pub enum AnalysisOutput {
     },
     Nonparametric {
         result: nonparametric::NonparametricResult,
+    },
+    DistributionCalculator {
+        result: calculator::CalcResult,
     },
     OutlierTest {
         result: outlier::GrubbsResult,
@@ -1560,6 +1570,13 @@ impl AnalysisSpec {
                 };
                 Ok(AnalysisOutput::Nonparametric { result })
             }
+            AnalysisSpec::DistributionCalculator {
+                distribution,
+                mode,
+                values,
+            } => Ok(AnalysisOutput::DistributionCalculator {
+                result: calculator::calculate(*distribution, *mode, values)?,
+            }),
             AnalysisSpec::OutlierTest {
                 worksheet,
                 column,
