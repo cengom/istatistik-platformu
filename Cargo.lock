@@ -599,6 +599,7 @@ version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
  "calamine",
+ "rust_xlsxwriter",
  "serde",
  "serde_json",
  "stat-engine",
@@ -2439,6 +2440,15 @@ dependencies = [
  "wasm-bindgen-futures",
  "web-sys",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "rust_xlsxwriter"
+version = "0.106.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "aaa3476bc9f6fa85789163b4f7ee65b25c984aa1d5f5db19a48371c8fa72174f"
+dependencies = [
+ "zip",
 ]
 
 [[package]]

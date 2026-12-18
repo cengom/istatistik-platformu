@@ -18,7 +18,7 @@ export const DATA_KINDS = [
   "to_numeric",
   "concatenate",
 ] as const;
-export const CALC_KINDS = ["sequence", "text_pattern", "row_statistic", "standardize", "indicators"] as const;
+export const CALC_KINDS = ["formula", "sequence", "text_pattern", "row_statistic", "standardize", "indicators"] as const;
 export type DataKind = (typeof DATA_KINDS)[number] | (typeof CALC_KINDS)[number];
 
 interface Props {
@@ -204,6 +204,8 @@ export function DataDialog({ kind, worksheet, onApply, onClose }: Props) {
         return a && nm ? { op: "standardize", column: a, method, name: nm } : null;
       case "indicators":
         return a ? { op: "indicators", column: a } : null;
+      case "formula":
+        return values.trim() && nm ? { op: "formula", expression: values.trim(), name: nm } : null;
     }
   };
   const op = build();
@@ -452,6 +454,27 @@ export function DataDialog({ kind, worksheet, onApply, onClose }: Props) {
             <p className="muted hint">{t("data.indicatorsHint")}</p>
           </>
         );
+      case "formula": {
+        // Sütun adı sade bir kelime değilse köşeli parantezle eklenir.
+        const ref = (n: string) => (/^[\p{L}_][\p{L}\p{N}_]*$/u.test(n) ? n : `[${n}]`);
+        return (
+          <>
+            <TextField label={t("data.newName")} value={name} onChange={setName} />
+            <label className="field">
+              <span>{t("data.expression")}</span>
+              <textarea rows={3} value={values} onChange={(e) => setValues(e.target.value)} spellCheck={false} />
+            </label>
+            <div className="chips" aria-label={t("data.insertColumn")}>
+              {cols.map((col) => (
+                <button key={col.id} onClick={() => setValues(`${values}${values && !values.endsWith(" ") ? " " : ""}${ref(col.name)}`)}>
+                  {col.name}
+                </button>
+              ))}
+            </div>
+            <p className="muted hint">{t("data.formulaHint")}</p>
+          </>
+        );
+      }
       case "sequence":
       case "text_pattern":
         return (

@@ -25,11 +25,12 @@ import { CATEGORICAL_KINDS, type CategoricalKind, CategoricalDialog } from "./co
 import { MenuButton } from "./components/MenuButton";
 import { CALC_KINDS, DATA_KINDS, DataDialog, type DataKind } from "./components/DataDialog";
 import { useUndoable } from "./lib/history";
+import { TallyDialog } from "./components/TallyView";
 import { OutputPane, type OutputEntry } from "./components/OutputPane";
 import { QualityDialog, type QualityKind } from "./components/QualityDialog";
 import { SAMPLES, sampleSheet } from "./samples";
 import { WorksheetGrid } from "./components/WorksheetGrid";
-import { clearAnalyses, createDesign, createRsmDesign, importWorksheet, newProject, saveReport, openProject, putWorksheet, runAnalysis, saveProject, transformWorksheet } from "./engine/api";
+import { clearAnalyses, createDesign, createRsmDesign, importWorksheet, newProject, saveReport, openProject, putWorksheet, runAnalysis, saveProject, transformWorksheet, exportWorksheet } from "./engine/api";
 import type { AnalysisSpec, CommandError, DataOp, DesignTable, HypothesisType } from "./engine/types";
 import { I18nContext, type Lang, type MessageKey, localeOf, makeTranslator, type Translate } from "./i18n";
 import { emptySheet, fromWorksheet, mergeTransformed, newColumnId, toWorksheet, worksheetKey, type SheetState } from "./sheet";
@@ -43,6 +44,10 @@ function describeError(e: unknown, t: Translate): string {
   const err = e as CommandError;
   if (err && err.source === "engine") {
     const { code, ...vars } = err;
+    if (code === "formula") {
+      const f = vars as unknown as { position: number; reason: string; token: string };
+      return t("err.formula", { position: f.position, reason: t(`formula.reason.${f.reason}` as MessageKey, { token: f.token }) });
+    }
     return t(`err.${code}`, vars as Record<string, string | number>);
   }
   if (err && err.source === "internal") return t("err.internal", { message: err.message });
@@ -100,6 +105,8 @@ function specTitle(spec: AnalysisSpec): MessageKey {
       return "hist.title";
     case "pareto":
       return "pareto.title";
+    case "tally":
+      return "tally.title";
     case "probability_plot":
       return "prob.title";
     case "gage_rr":
@@ -164,6 +171,7 @@ export default function App() {
   const [type1Open, setType1Open] = useState(false);
   const [npKind, setNpKind] = useState<NonparametricKind | null>(null);
   const [powerOpen, setPowerOpen] = useState(false);
+  const [tallyOpen, setTallyOpen] = useState(false);
   const [entries, setEntries] = useState<OutputEntry[]>([]);
   const [note, setNote] = useState<string | null>(null);
   const worksheet = useMemo(() => toWorksheet(sheet), [sheet]);
@@ -285,6 +293,7 @@ export default function App() {
     setType1Open(false);
     setNpKind(null);
     setPowerOpen(false);
+    setTallyOpen(false);
     const names = Object.fromEntries(worksheet.columns.map((c) => [c.id, c.name]));
     setRunning((n) => n + 1);
     try {
@@ -350,6 +359,24 @@ export default function App() {
       if (name) setTimeout(() => setFlash(null), 2500);
     } catch (e) {
       setFlash(null);
+      fileError(e);
+    }
+  };
+
+  /** Çalışma sayfasını CSV ya da Excel dosyasına yazar. */
+  const exportData = async (kind: "csv" | "xlsx") => {
+    try {
+      const name = await exportWorksheet(
+        worksheet,
+        kind,
+        i18n.locale.startsWith("tr") ? "comma" : "dot",
+        sheet.name || t("file.untitled"),
+      );
+      if (name) {
+        setFlash(t("file.exported", { name }));
+        setTimeout(() => setFlash(null), 2500);
+      }
+    } catch (e) {
       fileError(e);
     }
   };
@@ -437,6 +464,7 @@ export default function App() {
       const parts = [t("data.done", { title })];
       if (r.rows_affected > 0) parts.push(t("data.rowsRemoved", { n: r.rows_affected }));
       if (r.lost > 0) parts.push(t("data.lost", { n: r.lost }));
+      if (r.undefined > 0) parts.push(t("data.undefined", { n: r.undefined }));
       setNote(parts.join(" "));
     } catch (e) {
       setEntries((es) => [
@@ -478,6 +506,8 @@ export default function App() {
                 { label: `${t("menu.save")}  ${shortcut("S")}`, onSelect: () => void save(false) },
                 { label: `${t("menu.saveAs")}  ${shortcut("S", true)}`, onSelect: () => void save(true) },
                 { label: t("menu.import"), onSelect: () => guard(() => void importData()) },
+                { label: t("menu.exportCsv"), onSelect: () => void exportData("csv") },
+                { label: t("menu.exportXlsx"), onSelect: () => void exportData("xlsx") },
                 { label: t("menu.exportPdf"), onSelect: () => void exportReport("pdf") },
                 { label: t("menu.exportDocx"), onSelect: () => void exportReport("docx") },
               ]}
@@ -507,6 +537,7 @@ export default function App() {
               label={t("menu.stats")}
               items={[
                 { label: t("menu.descriptive"), onSelect: () => setDialog("descriptive") },
+                { label: `${t("tally.title")}…`, onSelect: () => setTallyOpen(true) },
                 { label: t("menu.histogram"), onSelect: () => setDialog("histogram") },
                 { label: t("menu.boxplot"), onSelect: () => setBoxOpen(true) },
                 { label: t("menu.probability"), onSelect: () => setDialog("probability_plot") },
@@ -699,6 +730,7 @@ export default function App() {
         {corrOpen && <CorrelationDialog worksheet={worksheet} onRun={run} onClose={() => setCorrOpen(false)} />}
         {logitOpen && <LogisticDialog worksheet={worksheet} onRun={run} onClose={() => setLogitOpen(false)} />}
         {type1Open && <Type1Dialog worksheet={worksheet} onRun={run} onClose={() => setType1Open(false)} />}
+        {tallyOpen && <TallyDialog worksheet={worksheet} onRun={run} onClose={() => setTallyOpen(false)} />}
         {powerOpen && <PowerDialog onRun={run} onClose={() => setPowerOpen(false)} />}
         {npKind && <NonparametricDialog kind={npKind} worksheet={worksheet} onRun={run} onClose={() => setNpKind(null)} />}
         {attrOpen && <AttributeDialog worksheet={worksheet} onRun={run} onClose={() => setAttrOpen(false)} />}

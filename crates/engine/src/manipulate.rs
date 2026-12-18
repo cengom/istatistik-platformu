@@ -205,6 +205,8 @@ pub enum DataOp {
     },
     /// Her düzey için 0/1 gösterge sütunu.
     Indicators { column: ColumnId },
+    /// Formülle yeni sütun (bkz. [`crate::formula`]).
+    Formula { expression: String, name: String },
 }
 
 /// Arayüzden gelen istek.
@@ -226,6 +228,10 @@ pub struct TransformResult {
     pub lost: usize,
     /// Etkilenen satır sayısı (silme, alt küme), yoksa 0.
     pub rows_affected: usize,
+    /// Formülde tanımsız çıkıp eksik bırakılan sonuç sayısı (sıfıra bölme
+    /// gibi).
+    #[serde(default)]
+    pub undefined: usize,
 }
 
 /// Tek hücre değeri (işlemlerin ortak dili).
@@ -337,7 +343,8 @@ fn collation_key(s: &str) -> Vec<u32> {
         .collect()
 }
 
-fn compare_text(a: &str, b: &str) -> Ordering {
+/// Türk alfabesine göre metin karşılaştırması (bkz. `collation_key`).
+pub fn compare_text(a: &str, b: &str) -> Ordering {
     collation_key(a)
         .cmp(&collation_key(b))
         .then_with(|| a.cmp(b))
@@ -602,6 +609,7 @@ pub fn apply(ws: &Worksheet, t: &Transform) -> StatResult<TransformResult> {
     let mut out = ws.clone();
     let mut lost = 0;
     let mut rows_affected = 0;
+    let mut undefined = 0;
 
     match &t.op {
         DataOp::Sort { keys } => {
@@ -939,6 +947,12 @@ pub fn apply(ws: &Worksheet, t: &Transform) -> StatResult<TransformResult> {
             out.columns
                 .push(new_column(ids.fresh(), name, ColumnData::Numeric(v)));
         }
+        DataOp::Formula { expression, name } => {
+            require_name(name)?;
+            let (data, u) = crate::formula::evaluate(ws, expression, decimal)?;
+            undefined = u;
+            out.columns.push(new_column(ids.fresh(), name, data));
+        }
         DataOp::Indicators { column } => {
             let col = ws.column(column)?;
             let c = trim(cells(col, n));
@@ -965,6 +979,7 @@ pub fn apply(ws: &Worksheet, t: &Transform) -> StatResult<TransformResult> {
         worksheet: out,
         lost,
         rows_affected,
+        undefined,
     })
 }
 
