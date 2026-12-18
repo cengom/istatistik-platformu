@@ -8,6 +8,7 @@ import { NonparametricView, nonparametricTitle } from "./NonparametricView";
 import { OutlierView } from "./OutlierView";
 import { CalculatorView } from "./CalculatorView";
 import { IndividualValueView, IntervalPlotView, ScatterView } from "./GroupGraphViews";
+import { BarChartView, PieChartView } from "./CategoryCharts";
 import { PowerView } from "./PowerView";
 import { AttributeChartView, BetweenWithinView, ControlChartView, type CopyFactory } from "./ControlChartView";
 import { HistogramView } from "./HistogramView";
@@ -98,6 +99,9 @@ function observations(r: AnalysisRecord): number | null {
       return r.output.result.groups.reduce((a, g) => a + g.n, 0);
     case "scatter_plot":
       return r.output.result.x.length;
+    case "bar_chart":
+    case "pie_chart":
+      return r.output.result.categories.reduce((a, c) => a + c.n, 0);
     case "power_sample_size":
       return null;
     case "histogram":
@@ -182,6 +186,8 @@ const TITLES: Record<AnalysisRecord["output"]["kind"], MessageKey> = {
   individual_value_plot: "ivp.title",
   interval_plot: "ivl.title",
   scatter_plot: "scatter.title",
+  bar_chart: "bar.title",
+  pie_chart: "pie.title",
   power_sample_size: "power.title",
   attribute_chart: "attr.title",
   attribute_capability: "acap.title",
@@ -679,6 +685,20 @@ const Entry = memo(function Entry({ e, stale, onRerun }: { e: OutputEntry; stale
         <IntervalPlotView
           result={r.output.result}
           title={`${t("ivl.title")}: ${r.spec.columns.map((c) => e.names[c] ?? c).join(", ")}${r.spec.group ? ` / ${e.names[r.spec.group] ?? r.spec.group}` : ""}`}
+          copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />}
+        />
+      )}
+      {r.output.kind === "bar_chart" && r.spec.kind === "bar_chart" && (
+        <BarChartView
+          result={r.output.result}
+          title={`${t("bar.title")}: ${e.names[r.spec.category] ?? r.spec.category}${r.spec.value ? ` / ${e.names[r.spec.value] ?? r.spec.value}` : ""}`}
+          copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />}
+        />
+      )}
+      {r.output.kind === "pie_chart" && r.spec.kind === "pie_chart" && (
+        <PieChartView
+          result={r.output.result}
+          title={`${t("pie.title")}: ${e.names[r.spec.category] ?? r.spec.category}${r.spec.value ? ` / ${e.names[r.spec.value] ?? r.spec.value}` : ""}`}
           copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />}
         />
       )}

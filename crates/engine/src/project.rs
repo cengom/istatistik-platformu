@@ -398,6 +398,22 @@ pub enum AnalysisSpec {
         #[serde(default = "default_confidence")]
         confidence: f64,
     },
+    /// Çubuk grafiği: kategori başına sayı, toplam ya da ortalama.
+    BarChart {
+        worksheet: WorksheetId,
+        category: ColumnId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        value: Option<ColumnId>,
+        #[serde(default)]
+        statistic: graphs::CategoryStatistic,
+    },
+    /// Pasta grafiği: kategori başına sayı ya da değer toplamı.
+    PieChart {
+        worksheet: WorksheetId,
+        category: ColumnId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        value: Option<ColumnId>,
+    },
     /// Serpme grafiği (isteğe bağlı grup ve en küçük kareler doğrusu).
     ScatterPlot {
         worksheet: WorksheetId,
@@ -910,6 +926,12 @@ pub enum AnalysisOutput {
     ScatterPlot {
         result: graphs::ScatterPlot,
     },
+    BarChart {
+        result: graphs::CategoryChart,
+    },
+    PieChart {
+        result: graphs::CategoryChart,
+    },
     Pareto {
         result: ParetoResult,
     },
@@ -1376,6 +1398,46 @@ impl AnalysisSpec {
                 Ok(AnalysisOutput::IntervalPlot {
                     result: graphs::interval_plot(&groups, *confidence)?,
                 })
+            }
+            AnalysisSpec::BarChart {
+                worksheet,
+                category,
+                value,
+                statistic,
+            } => {
+                let ws = project.worksheet(worksheet)?;
+                let l = labels(ws, category)?;
+                let v = value
+                    .as_ref()
+                    .map(|c| ws.column(c)?.as_numeric())
+                    .transpose()?;
+                Ok(AnalysisOutput::BarChart {
+                    result: graphs::category_chart(&l, v, *statistic)?,
+                })
+            }
+            AnalysisSpec::PieChart {
+                worksheet,
+                category,
+                value,
+            } => {
+                let ws = project.worksheet(worksheet)?;
+                let l = labels(ws, category)?;
+                let v = value
+                    .as_ref()
+                    .map(|c| ws.column(c)?.as_numeric())
+                    .transpose()?;
+                let statistic = if v.is_some() {
+                    graphs::CategoryStatistic::Sum
+                } else {
+                    graphs::CategoryStatistic::Count
+                };
+                let result = graphs::category_chart(&l, v, statistic)?;
+                if result.categories.iter().any(|c| c.value < 0.0) {
+                    return Err(StatError::InvalidArgument {
+                        name: "pie chart needs non-negative values".into(),
+                    });
+                }
+                Ok(AnalysisOutput::PieChart { result })
             }
             AnalysisSpec::ScatterPlot {
                 worksheet,
