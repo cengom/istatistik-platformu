@@ -91,6 +91,14 @@ pub struct OneWayResult {
     /// Tukey (Tukey-Kramer) çoklu karşılaştırmaları; aile güven düzeyi `confidence`.
     #[serde(default)]
     pub tukey: Vec<PairComparison>,
+    /// Fisher LSD: birleştirilmiş std sapmayla tek tek t aralıkları (bireysel
+    /// güven düzeyi `confidence`). `q` alanı burada |t| = |fark| / SH'dir.
+    #[serde(default)]
+    pub fisher: Vec<PairComparison>,
+    /// Games-Howell: varyanslar eşit varsayılmaz; Welch serbestlik dereceli
+    /// studentized range. Bir grupta n < 2 ya da s = 0 ise boş.
+    #[serde(default)]
+    pub games_howell: Vec<PairComparison>,
 }
 
 /// İki grubun ortalama farkı (`a − b`) ve Tukey düzeltmeli aralık / p değeri.
@@ -189,6 +197,26 @@ pub fn one_way(groups: &[(String, Vec<f64>)], confidence: f64) -> StatResult<One
             });
         }
     }
+    // Fisher LSD: SH = √(KO_hata (1/nᵢ + 1/nⱼ)), t(n − k).
+    let mut fisher = Vec::new();
+    for i in 0..k {
+        for j in i + 1..k {
+            let (ni, nj) = (groups[i].1.len() as f64, groups[j].1.len() as f64);
+            let se = (mse * (1.0 / ni + 1.0 / nj)).sqrt();
+            let d = means[i] - means[j];
+            let t = d.abs() / se;
+            fisher.push(PairComparison {
+                a: groups[i].0.clone(),
+                b: groups[j].0.clone(),
+                difference: d,
+                ci_lower: d - tq * se,
+                ci_upper: d + tq * se,
+                q: t,
+                p_value: 2.0 * students_t::sf(t, df_e)?,
+            });
+        }
+    }
+    let games_howell = games_howell(&groups, &means, confidence)?;
     let r2 = if ss_total > 0.0 {
         ss_between / ss_total
     } else {
@@ -203,7 +231,54 @@ pub fn one_way(groups: &[(String, Vec<f64>)], confidence: f64) -> StatResult<One
         adj_r_squared: 1.0 - (1.0 - r2) * (n as f64 - 1.0) / df_e,
         groups: stats,
         tukey,
+        fisher,
+        games_howell,
     })
+}
+
+/// Games-Howell çoklu karşılaştırmaları: vᵢ = sᵢ²/nᵢ, SH = √((vᵢ + vⱼ)/2),
+/// q = |fark| / SH, Welch serbestlik derecesi (vᵢ + vⱼ)² / (vᵢ²/(nᵢ − 1) +
+/// vⱼ²/(nⱼ − 1)); p ve aralık k gruplu studentized range dağılımından.
+fn games_howell(
+    groups: &[&(String, Vec<f64>)],
+    means: &[f64],
+    confidence: f64,
+) -> StatResult<Vec<PairComparison>> {
+    let k = groups.len();
+    let mut v = Vec::with_capacity(k);
+    for g in groups {
+        let n = g.1.len();
+        if n < 2 {
+            return Ok(Vec::new());
+        }
+        let var = descriptive::variance(&g.1)?;
+        if var <= 0.0 {
+            return Ok(Vec::new());
+        }
+        v.push((var / n as f64, n as f64));
+    }
+    let mut out = Vec::new();
+    for i in 0..k {
+        for j in i + 1..k {
+            let ((vi, ni), (vj, nj)) = (v[i], v[j]);
+            let se = ((vi + vj) / 2.0).sqrt();
+            let df = (vi + vj).powi(2) / (vi * vi / (ni - 1.0) + vj * vj / (nj - 1.0));
+            let dist = studentized_range::StudentizedRange::new(k as f64, df)?;
+            let q_crit = dist.quantile(confidence)?;
+            let d = means[i] - means[j];
+            let q = d.abs() / se;
+            out.push(PairComparison {
+                a: groups[i].0.clone(),
+                b: groups[j].0.clone(),
+                difference: d,
+                ci_lower: d - q_crit * se,
+                ci_upper: d + q_crit * se,
+                q,
+                p_value: dist.sf(q),
+            });
+        }
+    }
+    Ok(out)
 }
 
 // ---------------------------------------------------------------- iki yönlü
@@ -1381,6 +1456,22 @@ mod tests {
         close(t[0].ci_upper, -0.3528250258857469, 1e-8);
         close(t[1].ci_lower, 0.12953511389202083, 1e-7);
         close(t[2].ci_upper, 1.5629367880607532, 1e-8);
+        // Fisher LSD: SciPy t.ppf(0,975; 12) ve 2·t.sf(|t|; 12).
+        let f = &r.fisher;
+        close(f[0].ci_lower, -1.038034359475719, 1e-10);
+        close(f[0].ci_upper, -0.42196564052428187, 1e-10);
+        close(f[1].p_value, 0.003132209206666568, 1e-9);
+        close(f[2].p_value, 1.3644563183867095e-06, 1e-8);
+        close(f[2].ci_lower, 0.9035937993950623, 1e-10);
+        // Games-Howell: Welch sd ve SciPy studentized_range.sf / .ppf(0,95).
+        let g = &r.games_howell;
+        close(g[0].q, 6.923657377734538, 1e-12);
+        close(g[0].p_value, 0.004513663910660326, 1e-6);
+        close(g[1].p_value, 0.01911809441560708, 1e-6);
+        close(g[2].p_value, 0.00020633428205873994, 1e-5);
+        close(g[0].ci_lower, -1.1706404702797881, 1e-7);
+        close(g[1].ci_upper, 0.8497606523741605, 1e-7);
+        close(g[2].ci_lower, 0.80480411702698, 1e-7);
     }
 
     /// 5 parça × 3 operatör × 2 tekrar; referanslar statsmodels 0.15 anova_lm
