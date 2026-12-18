@@ -1,4 +1,4 @@
-import type { Bounds, CapabilityResult, DistributionCapability, FittedDistribution, Ppm } from "../engine/types";
+import type { Bounds, CapabilityResult, DistributionCapability, FittedDistribution, Ppm, DistParams } from "../engine/types";
 import { type MessageKey, useI18n } from "../i18n";
 import { formatNumber, formatP } from "../lib/numbers";
 import type { CopyFactory } from "./ControlChartView";
@@ -160,16 +160,28 @@ export function CapabilityView({ result: r, copyButton }: { result: CapabilityRe
   );
 }
 
+/** Dağılım parametreleri, kısa metin. */
+export function distParamsText(p: DistParams, t: ReturnType<typeof useI18n>["t"], f: (v: number) => string): string {
+  switch (p.type) {
+    case "weibull":
+      return t("cap.dist.weibullParams", { shape: f(p.shape), scale: f(p.scale) });
+    case "lognormal":
+      return t("cap.dist.lognormalParams", { location: f(p.location), scale: f(p.scale) });
+    case "exponential":
+      return t("cap.dist.exponentialParams", { scale: f(p.scale) });
+    case "smallest_extreme_value":
+    case "largest_extreme_value":
+      return t("cap.dist.evParams", { location: f(p.location), scale: f(p.scale) });
+    case "normal":
+      return t("cap.dist.normalParams", { mean: f(p.mean), sd: f(p.std_dev) });
+  }
+}
+
 /** Uydurulan dağılımın parametreleri ve uyum testi, tek satır metin. */
 export function fitSummary(fit: FittedDistribution, t: ReturnType<typeof useI18n>["t"], locale: string): string {
   const f = (v: number) => formatNumber(v, locale, 5);
   const p = fit.params;
-  const params =
-    p.type === "weibull"
-      ? t("cap.dist.weibullParams", { shape: f(p.shape), scale: f(p.scale) })
-      : p.type === "lognormal"
-        ? t("cap.dist.lognormalParams", { location: f(p.location), scale: f(p.scale) })
-        : t("cap.dist.normalParams", { mean: f(p.mean), sd: f(p.std_dev) });
+  const params = distParamsText(p, t, f);
   const pv =
     fit.p_bound === "at_least"
       ? `≥ ${formatNumber(fit.p_value, locale, 2)}`
