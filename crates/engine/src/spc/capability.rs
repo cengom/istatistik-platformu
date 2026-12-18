@@ -96,6 +96,8 @@ pub enum CapabilityTransform {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         lambda: Option<f64>,
     },
+    /// Johnson dönüşümü (aile ve parametreler veriden seçilir).
+    Johnson,
 }
 
 impl CapabilityTransform {
@@ -106,7 +108,11 @@ impl CapabilityTransform {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TransformInfo {
+    /// Box-Cox λ (Johnson'da 1, kullanılmaz).
     pub lambda: f64,
+    /// Johnson dönüşümüyse seçilen aile ve parametreler.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub johnson: Option<crate::johnson::JohnsonFit>,
     /// λ veriden tahmin edildiyse ayrıntılar.
     pub estimate: Option<BoxCoxEstimate>,
     pub original_spec: SpecLimits,
@@ -126,10 +132,19 @@ pub fn transformed_capability(
     method: SigmaMethod,
     transform: CapabilityTransform,
 ) -> StatResult<CapabilityResult> {
+    let x: Vec<f64> = subgroups.iter().flatten().copied().collect();
+    if transform == CapabilityTransform::Johnson {
+        let jf = crate::johnson::fit(&x)?;
+        let t = |v: f64, what: &str| {
+            jf.apply(v).ok_or(StatError::InvalidArgument {
+                name: format!("{what} outside johnson range"),
+            })
+        };
+        return finish_transformed(subgroups, spec, method, &x, t, 1.0, None, Some(jf));
+    }
     let CapabilityTransform::BoxCox { lambda } = transform else {
         return normal_capability(subgroups, spec, method);
     };
-    let x: Vec<f64> = subgroups.iter().flatten().copied().collect();
     let (lambda, estimate) = match lambda {
         Some(l) if l.is_finite() => (l, None),
         Some(_) => {
@@ -143,6 +158,20 @@ pub fn transformed_capability(
         }
     };
     let t = |v: f64, what: &str| transform::box_cox_checked(v, lambda, what);
+    finish_transformed(subgroups, spec, method, &x, t, lambda, estimate, None)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn finish_transformed(
+    subgroups: &[Vec<f64>],
+    spec: SpecLimits,
+    method: SigmaMethod,
+    x: &[f64],
+    t: impl Fn(f64, &str) -> StatResult<f64>,
+    lambda: f64,
+    estimate: Option<BoxCoxEstimate>,
+    johnson: Option<crate::johnson::JohnsonFit>,
+) -> StatResult<CapabilityResult> {
     let groups = subgroups
         .iter()
         .map(|g| {
@@ -165,9 +194,10 @@ pub fn transformed_capability(
     };
     r.transform = Some(TransformInfo {
         lambda,
+        johnson,
         estimate,
         original_spec: spec,
-        normality_p_before: ad(&x),
+        normality_p_before: ad(x),
         normality_p_after: ad(&flat),
     });
     Ok(r)
@@ -761,5 +791,50 @@ mod unit_tests {
         assert_eq!(r.sigma_within_method, SigmaMethod::BetweenWithin);
         let plain = normal_capability(&g, spec, SigmaMethod::Pooled).unwrap();
         assert!(plain.between_within.is_none());
+    }
+
+    // Johnson dönüşümlü yeterlilik: dönüşüm parametreleri johnson.rs
+    // testindeki referans; ÜSS ve Ppk aynı parametrelerle NumPy'de.
+    #[test]
+    fn johnson_capability() {
+        let x = [
+            1.12, 0.85, 2.31, 1.47, 0.62, 3.05, 1.01, 0.77, 1.88, 1.25, 0.93, 4.12, 1.36, 0.71,
+            2.02, 1.15, 0.58, 1.69, 2.76, 0.98, 1.31, 0.88, 1.57, 5.40, 1.04, 0.66, 1.94, 1.21,
+            0.81, 2.48,
+        ];
+        let groups: Vec<Vec<f64>> = x.iter().map(|v| vec![*v]).collect();
+        let spec = SpecLimits {
+            lsl: None,
+            usl: Some(6.0),
+            target: None,
+        };
+        let r = transformed_capability(
+            &groups,
+            spec,
+            SigmaMethod::Pooled,
+            CapabilityTransform::Johnson,
+        )
+        .unwrap();
+        let tr = r.transform.as_ref().unwrap();
+        assert!(tr.johnson.is_some());
+        assert_eq!(tr.original_spec.usl, Some(6.0));
+        assert!((r.spec.usl.unwrap() - 2.117161693392709).abs() < 1e-8);
+        assert!((r.ppk - 0.7436690666668785).abs() < 1e-8);
+        assert!(tr.normality_p_after.unwrap() > 0.99);
+        // Tanım aralığı dışındaki sınır açık bir hatayla reddedilir.
+        let bad = SpecLimits {
+            lsl: Some(0.1),
+            usl: Some(6.0),
+            target: None,
+        };
+        assert!(
+            transformed_capability(
+                &groups,
+                bad,
+                SigmaMethod::Pooled,
+                CapabilityTransform::Johnson
+            )
+            .is_err()
+        );
     }
 }

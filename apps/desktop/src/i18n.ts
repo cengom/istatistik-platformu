@@ -1165,6 +1165,12 @@ const tr = {
   "dialog.chart.imr_s": "Gruplar arası/içi, iç standart sapma (I-MR-S)",
   "cap.betweenWithin": "Gruplar arası/içi σ kullan (alt gruplar arasında kalıcı fark varsa)",
   "cap.bwNote": "Gruplar arası/içi: σ iç {within}, σ arası {between}; Cp ve Cpk σ toplam = {total} ile hesaplandı.",
+  "cap.transform.johnson": "Johnson dönüşümü",
+  "cap.johnsonTitle": "Johnson dönüşümü, {family} ailesi.",
+  "cap.johnsonFormulaSb": "z = {gamma} + {eta}·ln((x − {epsilon}) / ({lambda} + {epsilon} − x)).",
+  "cap.johnsonFormulaSu": "z = {gamma} + {eta}·asinh((x − {epsilon}) / {lambda}).",
+  "cap.johnsonFormulaSl": "z = {gamma} + {eta}·ln(x − {epsilon}).",
+  "cap.johnsonZ": "Aile ve parametreler, z = {z} için dört yüzdelik yöntemiyle, normallik p değeri en yüksek olacak biçimde seçildi.",
 };
 
 export type MessageKey = keyof typeof tr;
@@ -2331,6 +2337,12 @@ const en: Record<MessageKey, string> = {
   "dialog.chart.imr_s": "Between/within, within standard deviation (I-MR-S)",
   "cap.betweenWithin": "Use between/within σ (when subgroups differ persistently)",
   "cap.bwNote": "Between/within: σ within {within}, σ between {between}; Cp and Cpk use σ total = {total}.",
+  "cap.transform.johnson": "Johnson transformation",
+  "cap.johnsonTitle": "Johnson transformation, {family} family.",
+  "cap.johnsonFormulaSb": "z = {gamma} + {eta}·ln((x − {epsilon}) / ({lambda} + {epsilon} − x)).",
+  "cap.johnsonFormulaSu": "z = {gamma} + {eta}·asinh((x − {epsilon}) / {lambda}).",
+  "cap.johnsonFormulaSl": "z = {gamma} + {eta}·ln(x − {epsilon}).",
+  "cap.johnsonZ": "Family and parameters were chosen by the four-percentile method at z = {z}, maximizing the normality p-value.",
 };
 
 export type Lang = "tr" | "en";

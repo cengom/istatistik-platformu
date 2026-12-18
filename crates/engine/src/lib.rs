@@ -30,6 +30,7 @@ pub mod glm;
 pub mod graphs;
 pub mod hypothesis;
 pub mod import;
+pub mod johnson;
 pub mod linearity;
 pub mod logistic;
 pub mod manipulate;

@@ -22,6 +22,18 @@ export function CapabilityView({ result: r, copyButton }: { result: CapabilityRe
     <>
       {tr && (
         <div className="transform-box">
+          {tr.johnson ? (
+            <p>
+              <strong>{t("cap.johnsonTitle", { family: tr.johnson.family.toUpperCase() })}</strong>{" "}
+              {t(tr.johnson.family === "sl" ? "cap.johnsonFormulaSl" : tr.johnson.family === "sb" ? "cap.johnsonFormulaSb" : "cap.johnsonFormulaSu", {
+                gamma: formatNumber(tr.johnson.gamma, locale, 4),
+                eta: formatNumber(tr.johnson.eta, locale, 4),
+                epsilon: formatNumber(tr.johnson.epsilon, locale, 4),
+                lambda: formatNumber(tr.johnson.lambda, locale, 4),
+              })}{" "}
+              {t("cap.johnsonZ", { z: formatNumber(tr.johnson.z, locale, 3) })}
+            </p>
+          ) : (
           <p>
             <strong>{t("cap.boxCoxTitle", { lambda: formatNumber(tr.lambda, locale, 4) })}</strong>{" "}
             {tr.estimate
@@ -32,6 +44,7 @@ export function CapabilityView({ result: r, copyButton }: { result: CapabilityRe
                 })
               : t("cap.boxCoxFixed")}
           </p>
+          )}
           <p className="muted">
             {t("cap.boxCoxNormality", { before: pv(tr.normality_p_before), after: pv(tr.normality_p_after) })}{" "}
             {t("cap.boxCoxSpec", {

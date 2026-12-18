@@ -36,7 +36,7 @@ export function QualityDialog({ kind, worksheet, onRun, onClose }: Props) {
   const [lsl, setLsl] = useRemembered(`quality:${kind}`, "lsl", "");
   const [usl, setUsl] = useRemembered(`quality:${kind}`, "usl", "");
   const [target, setTarget] = useRemembered(`quality:${kind}`, "target", "");
-  const [transform, setTransform] = useRemembered<"none" | "auto" | "fixed">(`quality:${kind}`, "transform", "none");
+  const [transform, setTransform] = useRemembered<"none" | "auto" | "fixed" | "johnson">(`quality:${kind}`, "transform", "none");
   const [lambda, setLambda] = useRemembered(`quality:${kind}`, "lambda", "0");
   const [distribution, setDistribution] = useRemembered<"normal" | "weibull" | "lognormal">(`quality:${kind}`, "distribution", "normal");
   const [bwSigma, setBwSigma] = useRemembered(`quality:${kind}`, "betweenWithin", false);
@@ -110,7 +110,9 @@ export function QualityDialog({ kind, worksheet, onRun, onClose }: Props) {
         ...(bwSigma && !(subgroup.by === "size" && subgroup.size === 1) ? { within_method: "between_within" as const } : {}),
         ...(transform === "none"
           ? {}
-          : { transform: { type: "box_cox", ...(transform === "fixed" ? { lambda: lam as number } : {}) } }),
+          : transform === "johnson"
+            ? { transform: { type: "johnson" as const } }
+            : { transform: { type: "box_cox" as const, ...(transform === "fixed" ? { lambda: lam as number } : {}) } }),
       });
     }
   };
@@ -259,6 +261,7 @@ export function QualityDialog({ kind, worksheet, onRun, onClose }: Props) {
                     <option value="none">{t("cap.transform.none")}</option>
                     <option value="auto">{t("cap.transform.auto")}</option>
                     <option value="fixed">{t("cap.transform.fixed")}</option>
+                    <option value="johnson">{t("cap.transform.johnson")}</option>
                   </select>
                 </label>
                 )}
