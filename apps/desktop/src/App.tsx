@@ -28,6 +28,7 @@ import { GageSheetDialog, type GageSheetKind } from "./components/GageSheetDialo
 import { useUndoable } from "./lib/history";
 import { TallyDialog } from "./components/TallyView";
 import { OutlierDialog } from "./components/OutlierView";
+import { CalculatorDialog } from "./components/CalculatorView";
 import { AcceptanceDialog, VarAcceptanceDialog } from "./components/AcceptanceView";
 import { CauseEffectDialog } from "./components/CauseEffectView";
 import { entryKey, isStale, OutputPane, type OutputEntry } from "./components/OutputPane";
@@ -105,6 +106,8 @@ function specTitle(spec: AnalysisSpec): MessageKey {
       return `np.type.${spec.test.type}` as MessageKey;
     case "outlier_test":
       return "outlier.title";
+    case "distribution_calculator":
+      return "calc.title";
     case "power_sample_size":
       return "power.title";
     case "attribute_chart":
@@ -192,6 +195,7 @@ export default function App() {
   const [powerOpen, setPowerOpen] = useState(false);
   const [tallyOpen, setTallyOpen] = useState(false);
   const [outlierOpen, setOutlierOpen] = useState(false);
+  const [calcOpen, setCalcOpen] = useState(false);
   const [accOpen, setAccOpen] = useState(false);
   const [accvOpen, setAccvOpen] = useState(false);
   const [ceOpen, setCeOpen] = useState(false);
@@ -336,6 +340,7 @@ export default function App() {
     setPowerOpen(false);
     setTallyOpen(false);
     setOutlierOpen(false);
+    setCalcOpen(false);
     setAccOpen(false);
     setAccvOpen(false);
     setCeOpen(false);
@@ -592,6 +597,7 @@ export default function App() {
           onSelect: () => setNpKind(k),
         })),
         { label: `${t("outlier.title")}…`, onSelect: () => setOutlierOpen(true) },
+        { label: `${t("calc.title")}…`, onSelect: () => setCalcOpen(true) },
         { label: t("menu.power"), onSelect: () => setPowerOpen(true) },
       ],
     },
@@ -831,6 +837,7 @@ export default function App() {
         {ceOpen && <CauseEffectDialog worksheet={worksheet} onRun={run} onClose={() => setCeOpen(false)} />}
         {tallyOpen && <TallyDialog worksheet={worksheet} onRun={run} onClose={() => setTallyOpen(false)} />}
         {outlierOpen && <OutlierDialog worksheet={worksheet} onRun={run} onClose={() => setOutlierOpen(false)} />}
+        {calcOpen && <CalculatorDialog onRun={run} onClose={() => setCalcOpen(false)} />}
         {powerOpen && <PowerDialog onRun={run} onClose={() => setPowerOpen(false)} />}
         {npKind && <NonparametricDialog kind={npKind} worksheet={worksheet} onRun={run} onClose={() => setNpKind(null)} />}
         {attrOpen && <AttributeDialog worksheet={worksheet} onRun={run} onClose={() => setAttrOpen(false)} />}

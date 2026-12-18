@@ -6,6 +6,7 @@ import { CapabilityView, DistributionCapabilityView } from "./CapabilityView";
 import { IdentificationView } from "./IdentificationView";
 import { NonparametricView, nonparametricTitle } from "./NonparametricView";
 import { OutlierView } from "./OutlierView";
+import { CalculatorView } from "./CalculatorView";
 import { PowerView } from "./PowerView";
 import { AttributeChartView, BetweenWithinView, ControlChartView, type CopyFactory } from "./ControlChartView";
 import { HistogramView } from "./HistogramView";
@@ -89,6 +90,8 @@ function observations(r: AnalysisRecord): number | null {
       return r.output.result.groups.reduce((a, g) => a + g.n, 0);
     case "outlier_test":
       return r.output.result.n;
+    case "distribution_calculator":
+      return null;
     case "power_sample_size":
       return null;
     case "histogram":
@@ -169,6 +172,7 @@ const TITLES: Record<AnalysisRecord["output"]["kind"], MessageKey> = {
   equal_variances: "eqvar.title",
   nonparametric: "np.title",
   outlier_test: "outlier.title",
+  distribution_calculator: "calc.title",
   power_sample_size: "power.title",
   attribute_chart: "attr.title",
   attribute_capability: "acap.title",
@@ -654,6 +658,7 @@ const Entry = memo(function Entry({ e, stale, onRerun }: { e: OutputEntry; stale
         <OneWayView result={r.output.result} factorName={e.names[r.spec.factor] ?? r.spec.factor} />
       )}
       {r.output.kind === "nonparametric" && <NonparametricView result={r.output.result} />}
+      {r.output.kind === "distribution_calculator" && <CalculatorView result={r.output.result} />}
       {r.output.kind === "outlier_test" && (
         <OutlierView
           result={r.output.result}
@@ -756,6 +761,7 @@ export const isStale = (e: OutputEntry, currentDataKey: string) =>
   !!e.record &&
   e.record.spec.kind !== "proportion_test" &&
   e.record.spec.kind !== "power_sample_size" &&
+  e.record.spec.kind !== "distribution_calculator" &&
   e.dataKey !== currentDataKey;
 
 export function OutputPane({ entries, currentDataKey, onRerun }: PaneProps) {

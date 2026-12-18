@@ -14,6 +14,7 @@ pub mod acceptance;
 pub mod acceptance_var;
 pub mod agreement;
 pub mod anova;
+pub mod calculator;
 pub mod categorical;
 pub mod correlation;
 pub mod data;
