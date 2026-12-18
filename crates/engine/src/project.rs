@@ -305,6 +305,17 @@ pub enum AnalysisSpec {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         bins: Option<usize>,
     },
+    /// Niteliklere göre kabul örneklemesi: plan oluşturma ya da karşılaştırma.
+    AcceptanceSampling {
+        plan: crate::acceptance::AcceptanceSpec,
+    },
+    /// Neden-sonuç (balık kılçığı) diyagramı: her sütun bir ana dal, dolu
+    /// hücreler o dalın nedenleri.
+    CauseEffect {
+        worksheet: WorksheetId,
+        branches: Vec<ColumnId>,
+        effect: String,
+    },
     /// Tek değişkenli say tablosu (her sütun için ayrı tablo).
     Tally {
         worksheet: WorksheetId,
@@ -735,6 +746,12 @@ pub enum AnalysisOutput {
     },
     Tally {
         result: Vec<categorical::TallyTable>,
+    },
+    AcceptanceSampling {
+        result: crate::acceptance::AcceptanceResult,
+    },
+    CauseEffect {
+        result: graphs::CauseEffect,
     },
     ProbabilityPlot {
         result: ProbabilityPlot,
@@ -1202,6 +1219,23 @@ impl AnalysisSpec {
                     .collect();
                 Ok(AnalysisOutput::Histogram {
                     result: descriptive::histogram(&x, *bins)?,
+                })
+            }
+            AnalysisSpec::AcceptanceSampling { plan } => Ok(AnalysisOutput::AcceptanceSampling {
+                result: crate::acceptance::run(plan)?,
+            }),
+            AnalysisSpec::CauseEffect {
+                worksheet,
+                branches,
+                effect,
+            } => {
+                let ws = project.worksheet(worksheet)?;
+                let cols = branches
+                    .iter()
+                    .map(|c| ws.column(c))
+                    .collect::<StatResult<Vec<_>>>()?;
+                Ok(AnalysisOutput::CauseEffect {
+                    result: graphs::cause_effect(effect, &cols)?,
                 })
             }
             AnalysisSpec::Tally { worksheet, columns } => {

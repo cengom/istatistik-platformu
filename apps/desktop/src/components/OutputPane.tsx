@@ -31,6 +31,8 @@ import { GlmView } from "./GlmView";
 import { OptimizerView } from "./OptimizerView";
 import { ContingencyView, GoodnessOfFitView, ProportionView, proportionTitle } from "./CategoricalView";
 import { TallyView } from "./TallyView";
+import { AcceptanceView } from "./AcceptanceView";
+import { CauseEffectView } from "./CauseEffectView";
 import { type MessageKey, useI18n } from "../i18n";
 import { formatNumber, formatP } from "../lib/numbers";
 
@@ -88,6 +90,9 @@ function observations(r: AnalysisRecord): number | null {
     case "histogram":
       return r.output.result.n;
     case "pareto":
+      return null;
+    case "acceptance_sampling":
+    case "cause_effect":
       return null;
     case "tally": {
       const ns = r.output.result.map((x) => x.n);
@@ -161,6 +166,8 @@ const TITLES: Record<AnalysisRecord["output"]["kind"], MessageKey> = {
   gage_rr: "gage.title",
   pareto: "pareto.title",
   tally: "tally.title",
+  acceptance_sampling: "acc.title",
+  cause_effect: "ce.title",
   attribute_agreement: "agree.title",
   gage_linearity: "lin.title",
   gage_type1: "t1.title",
@@ -561,6 +568,12 @@ function Entry({ e, stale, onRerun }: { e: OutputEntry; stale: boolean; onRerun:
           result={r.output.result}
           copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />}
         />
+      )}
+      {r.output.kind === "acceptance_sampling" && (
+        <AcceptanceView result={r.output.result} copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />} />
+      )}
+      {r.output.kind === "cause_effect" && (
+        <CauseEffectView result={r.output.result} copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />} />
       )}
       {r.output.kind === "tally" && <TallyView result={r.output.result} names={e.names} />}
       {r.output.kind === "pareto" && (

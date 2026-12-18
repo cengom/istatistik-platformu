@@ -94,6 +94,9 @@ eklenecek.
   değerleri statsmodels OLS ile karşılaştırılır.
 - **Yeterlilik güven aralıkları:** Montgomery'nin çözümlü örnekleri (Cp ve
   Cpk) ve SciPy ki-kare yüzdelikleri.
+- **Kabul örneklemesi:** Pa değerleri SciPy `binom.cdf` ile; plan arama
+  sonuçları (n, c) ve AOQ/ATI/AOQL SciPy ile bağımsız hesaplanan değerlerle
+  karşılaştırılır.
 - **ANOVA ve Gage R&R:** tek yönlü ANOVA SciPy `f_oneway` ile; Gage R&R
   kareler toplamları statsmodels `anova_lm` ile, F/p değerleri SciPy ile,
   varyans bileşenleri AIAG formülleriyle bağımsız olarak hesaplanan
@@ -201,6 +204,8 @@ Birden çok tanımı olan istatistiklerde seçilen tanım burada kayıtlıdır.
 | Formülde sütun özetleri | `ortalama`, `stdsapma` (payda n − 1), `medyan` (Hyndman-Fan tür 6) yalnız dolu hücrelerden; sonuç her satıra yazılır. Tanımsız sonuç (sıfıra bölme, negatif karekök, sıfır/negatif logaritma) boş bırakılır ve sayısı bildirilir |
 | Say tablosu yüzdesi | Payda dolu hücre sayısı; boş hücreler ayrıca bildirilir. Düzeyler küçükten büyüğe, metinde Türk alfabesi |
 | CSV dışa aktarma | UTF-8 (BOM'lu), satır sonu CRLF, RFC 4180 tırnaklama. Ondalık virgülde alan ayırıcı `;`, noktada `,` |
+| Kabul örneklemesi (nitelikler) | Tek örneklem planı, binom model: Pa(p) = P(X ≤ c), X ~ Bin(n, p) (düzenlileştirilmiş tamamlayıcı beta ile). Plan arama: her c = 0, 1, … için Pa(LTPD) ≤ β olan en küçük n bulunur; Pa(AQL) ≥ 1 − α sağlayan ilk (en küçük c'li) plan seçilir. AOQ = Pa·p·(N − n)/N, ATI = n + (1 − Pa)(N − n) (reddedilen partiler tam kontrol edilir, kusurlular değiştirilir); parti büyüklüğü verilmezse AOQ = Pa·p. AOQL, AOQ eğrisinin en büyüğü (ızgara + altın oran araması) |
+| Neden-sonuç diyagramı | Her sütun bir ana dal, dolu hücreleri o dalın nedenleri; baş/son boşluk kırpılır, aynı neden bir dalda bir kez yazılır, en çok 8 dal |
 | Regresyon artıkları | Kaldıraç hᵢ = x_iᵀ(XᵀX)⁻¹x_i (QR'den). Standartlaştırılmış artık eᵢ/(s√(1−hᵢ)) (iç); silinmiş artık aynı biçimde i. gözlem çıkarılmış s₍ᵢ₎ ile (dış, t). Cook D = rᵢ²·hᵢ/(p(1−hᵢ)). Sıra dışı: \|rᵢ\| > 2 (R) ya da hᵢ > 3p/n (X). Durbin-Watson = Σ(eᵢ − eᵢ₋₁)²/Σeᵢ². VIF = 1/(1 − Rⱼ²), yalnızca sabitli modelde. Tam uyumda (SSE ≈ 0) ya da artık SD < 2 iken tanılar verilmez |
 | İki yönlü ANOVA KT | Düzeltilmiş (tip III) KT: model etki (toplamı sıfır) kodlamasıyla regresyon olarak kurulur; bir terimin KT'si, o terim çıkarıldığında artan hata KT'sidir. Dengeli veride sıralı KT ile aynıdır. F testleri hata KO'suna karşı (sabit etkiler). Etkileşimli modelde boş hücreye izin verilmez. Tukey karşılaştırmaları uydurulan (en küçük kareler) düzey ortalamaları üzerinde: fark cᵀb, SH² = s²·cᵀ(XcᵀXc)⁻¹c, q = |fark|/(SH/√2), p ve aralık studentized range(k, hata SD) ile |
 | Eşit varyans testi | Levene: medyandan mutlak sapmalarla tek yönlü ANOVA F'si (Brown-Forsythe biçimi). Bartlett: düzeltme faktörlü ki-kare (SD k − 1). σ aralıkları: ki-kare, her biri 1 − α/k güvenle (Bonferroni) |

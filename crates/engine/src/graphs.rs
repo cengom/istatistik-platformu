@@ -278,3 +278,81 @@ mod tests {
         assert_eq!((b.min, b.max, b.n), (6.2, 22.4, 14));
     }
 }
+
+/// Balık kılçığı diyagramının bir ana dalı.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CauseBranch {
+    pub column: crate::data::ColumnId,
+    pub name: String,
+    pub causes: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CauseEffect {
+    pub effect: String,
+    pub branches: Vec<CauseBranch>,
+}
+
+/// Neden-sonuç diyagramının yapısı: her sütun bir dal (adı sütun adı), dolu
+/// hücreler sırasıyla nedenler; tekrarlar bir kez yazılır. Hesap yoktur;
+/// çizim arayüzdedir.
+pub fn cause_effect(effect: &str, columns: &[&crate::data::Column]) -> StatResult<CauseEffect> {
+    use crate::data::ColumnData;
+    if columns.is_empty() {
+        return Err(StatError::InvalidArgument {
+            name: "branches".into(),
+        });
+    }
+    let branches = columns
+        .iter()
+        .map(|c| {
+            let mut causes: Vec<String> = Vec::new();
+            let mut add = |s: String| {
+                let s = s.trim().to_string();
+                if !s.is_empty() && !causes.contains(&s) {
+                    causes.push(s);
+                }
+            };
+            match &c.data {
+                ColumnData::Text(v) => v.iter().flatten().for_each(|s| add(s.clone())),
+                ColumnData::Numeric(v) => v.iter().flatten().for_each(|x| add(x.to_string())),
+                ColumnData::Date(v) => v.iter().flatten().for_each(|x| add(x.to_string())),
+            }
+            CauseBranch {
+                column: c.id.clone(),
+                name: c.name.clone(),
+                causes,
+            }
+        })
+        .collect();
+    Ok(CauseEffect {
+        effect: effect.trim().to_string(),
+        branches,
+    })
+}
+
+#[cfg(test)]
+mod cause_effect_tests {
+    use super::*;
+    use crate::data::Column;
+
+    #[test]
+    fn branches_from_columns() {
+        let a = Column::text(
+            "a",
+            "Makine",
+            vec![
+                Some("Aşınmış kalıp".into()),
+                None,
+                Some(" Titreşim ".into()),
+                Some("Aşınmış kalıp".into()),
+            ],
+        );
+        let b = Column::text("b", "İnsan", vec![]);
+        let r = cause_effect(" Çapak ", &[&a, &b]).unwrap();
+        assert_eq!(r.effect, "Çapak");
+        assert_eq!(r.branches[0].causes, ["Aşınmış kalıp", "Titreşim"]);
+        assert!(r.branches[1].causes.is_empty());
+        assert!(cause_effect("x", &[]).is_err());
+    }
+}
