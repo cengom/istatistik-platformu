@@ -83,7 +83,7 @@ mimari `docs/MIMARI.md`, sayısal doğrulama ve tanımlar
   ayrıca sorulur.
 - Sonra düşünülebilir: büyük analiz çıktılarını küçültmek (I-MR 100 bin nokta
   ~23 MB JSON). Proje dosyası biçimini değiştirir; `FORMAT_VERSION` artırılıp
-  dönüşüm yazılmalı. Kullanıcı şimdilik ertelendi dedi.
+  dönüşüm yazılmalı. Kullanıcı şimdilik erteledi.
 - Arayüz kuralları: renkler yalnız `App.css` değişkenlerinden (koyu tema
   değişkenleri değiştirir; grafikler beyaz çizilip ekranda `--chart-filter`
   ile çevrilir). Çok noktalı grafiklerde `lib/plot.ts` kullanın. Yeni bir
