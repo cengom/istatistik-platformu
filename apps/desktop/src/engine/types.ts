@@ -112,6 +112,9 @@ export type AnalysisSpec =
   | { kind: "descriptive"; worksheet: string; columns: string[] }
   | { kind: "correlation"; worksheet: string; columns: string[]; method?: CorrelationMethod; confidence?: number }
   | { kind: "box_plot"; worksheet: string; columns: string[]; group?: string | null }
+  | { kind: "individual_value_plot"; worksheet: string; columns: string[]; group?: string | null }
+  | { kind: "interval_plot"; worksheet: string; columns: string[]; group?: string | null; confidence?: number }
+  | { kind: "scatter_plot"; worksheet: string; x: string; y: string; group?: string | null; fit_line?: boolean }
   | { kind: "run_chart"; worksheet: string; column: string; subgroup_size?: number }
   | { kind: "multi_vari"; worksheet: string; response: string; factors: string[] }
   | { kind: "tolerance_interval"; worksheet: string; column: string; proportion: number; confidence: number }
@@ -697,6 +700,9 @@ export type AnalysisOutput =
   | { kind: "nonparametric"; result: NonparametricResult }
   | { kind: "outlier_test"; result: GrubbsResult; row: number; values?: number[] }
   | { kind: "distribution_calculator"; result: CalcResult }
+  | { kind: "individual_value_plot"; result: IndividualValuePlot }
+  | { kind: "interval_plot"; result: IntervalPlot }
+  | { kind: "scatter_plot"; result: ScatterPlot }
   | { kind: "power_sample_size"; result: PowerResult }
   | { kind: "gage_linearity"; result: LinearityResult }
   | { kind: "gage_type1"; result: Type1Result }
@@ -864,6 +870,23 @@ export interface PowerResult {
   levels?: number | null;
   rows: PowerRow[];
   curves: { sample_size: number; points: [number, number][] }[];
+}
+
+export interface IndividualValuePlot {
+  groups: { label: string; n: number; mean: number; values: number[] }[];
+}
+export interface IntervalPlot {
+  confidence: number;
+  groups: { label: string; n: number; mean: number; std_dev: number | null; lower: number | null; upper: number | null }[];
+}
+export interface ScatterPlot {
+  x_name: string;
+  y_name: string;
+  x: number[];
+  y: number[];
+  groups?: string[];
+  /** ŷ = a + b·x: [a, b]. */
+  fit?: [number, number];
 }
 
 export type CalcDistribution =

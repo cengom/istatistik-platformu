@@ -382,6 +382,32 @@ pub enum AnalysisSpec {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         bins: Option<usize>,
     },
+    /// Bireysel değer grafiği: sütunlar ya da tek sütun ve grup.
+    IndividualValuePlot {
+        worksheet: WorksheetId,
+        columns: Vec<ColumnId>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        group: Option<ColumnId>,
+    },
+    /// Aralık grafiği: grup ortalamaları ve t güven aralıkları.
+    IntervalPlot {
+        worksheet: WorksheetId,
+        columns: Vec<ColumnId>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        group: Option<ColumnId>,
+        #[serde(default = "default_confidence")]
+        confidence: f64,
+    },
+    /// Serpme grafiği (isteğe bağlı grup ve en küçük kareler doğrusu).
+    ScatterPlot {
+        worksheet: WorksheetId,
+        x: ColumnId,
+        y: ColumnId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        group: Option<ColumnId>,
+        #[serde(default)]
+        fit_line: bool,
+    },
     /// Niteliklere göre kabul örneklemesi: plan oluşturma ya da karşılaştırma.
     AcceptanceSampling {
         plan: crate::acceptance::AcceptanceSpec,
@@ -875,6 +901,15 @@ pub enum AnalysisOutput {
     Histogram {
         result: Histogram,
     },
+    IndividualValuePlot {
+        result: graphs::IndividualValuePlot,
+    },
+    IntervalPlot {
+        result: graphs::IntervalPlot,
+    },
+    ScatterPlot {
+        result: graphs::ScatterPlot,
+    },
     Pareto {
         result: ParetoResult,
     },
@@ -1319,6 +1354,71 @@ impl AnalysisSpec {
                     )?),
                 })
             }
+            AnalysisSpec::IndividualValuePlot {
+                worksheet,
+                columns,
+                group,
+            } => {
+                let ws = project.worksheet(worksheet)?;
+                let groups = column_groups(ws, columns, group.as_ref())?;
+                Ok(AnalysisOutput::IndividualValuePlot {
+                    result: graphs::individual_value(&groups)?,
+                })
+            }
+            AnalysisSpec::IntervalPlot {
+                worksheet,
+                columns,
+                group,
+                confidence,
+            } => {
+                let ws = project.worksheet(worksheet)?;
+                let groups = column_groups(ws, columns, group.as_ref())?;
+                Ok(AnalysisOutput::IntervalPlot {
+                    result: graphs::interval_plot(&groups, *confidence)?,
+                })
+            }
+            AnalysisSpec::ScatterPlot {
+                worksheet,
+                x,
+                y,
+                group,
+                fit_line,
+            } => {
+                let ws = project.worksheet(worksheet)?;
+                let cx = ws.column(x)?;
+                let cy = ws.column(y)?;
+                let gl = group.as_ref().map(|g| labels(ws, g)).transpose()?;
+                let (mut xs, mut ys, mut gs) = (Vec::new(), Vec::new(), Vec::new());
+                for (i, (a, b)) in cx
+                    .as_numeric()?
+                    .iter()
+                    .zip(cy.as_numeric()?.iter())
+                    .enumerate()
+                {
+                    let (Some(a), Some(b)) = (a, b) else { continue };
+                    let label = match &gl {
+                        Some(l) => match l.get(i).cloned().flatten() {
+                            Some(v) => Some(v),
+                            None => continue,
+                        },
+                        None => None,
+                    };
+                    xs.push(*a);
+                    ys.push(*b);
+                    if let Some(l) = label {
+                        gs.push(l);
+                    }
+                }
+                Ok(AnalysisOutput::ScatterPlot {
+                    result: graphs::scatter(
+                        [&cx.name, &cy.name],
+                        xs,
+                        ys,
+                        gl.map(|_| gs),
+                        *fit_line,
+                    )?,
+                })
+            }
             AnalysisSpec::BoxPlot {
                 worksheet,
                 columns,
@@ -1328,45 +1428,10 @@ impl AnalysisSpec {
                 if columns.is_empty() {
                     return Err(StatError::NotEnoughData { needed: 1, got: 0 });
                 }
-                let mut boxes = Vec::new();
-                match group {
-                    None => {
-                        for id in columns {
-                            let col = ws.column(id)?;
-                            let x: Vec<f64> = col.as_numeric()?.iter().flatten().copied().collect();
-                            boxes.push(graphs::box_stats(&col.name, &x)?);
-                        }
-                    }
-                    Some(g) => {
-                        if columns.len() != 1 {
-                            return Err(StatError::InvalidArgument {
-                                name: "grouped box plot needs exactly one column".into(),
-                            });
-                        }
-                        let x = ws.column(&columns[0])?.as_numeric()?;
-                        let labels = labels(ws, g)?;
-                        // Düzeyler ilk görüldükleri sırada (çalışma sayfasındaki sıra).
-                        let mut levels: Vec<String> = Vec::new();
-                        for l in labels.iter().flatten() {
-                            if !levels.contains(l) {
-                                levels.push(l.clone());
-                            }
-                        }
-                        for level in &levels {
-                            let v: Vec<f64> = x
-                                .iter()
-                                .zip(&labels)
-                                .filter_map(|(v, l)| match (v, l) {
-                                    (Some(v), Some(l)) if l == level => Some(*v),
-                                    _ => None,
-                                })
-                                .collect();
-                            if !v.is_empty() {
-                                boxes.push(graphs::box_stats(level, &v)?);
-                            }
-                        }
-                    }
-                }
+                let boxes = column_groups(ws, columns, group.as_ref())?
+                    .iter()
+                    .map(|(name, x)| graphs::box_stats(name, x))
+                    .collect::<StatResult<Vec<_>>>()?;
                 Ok(AnalysisOutput::BoxPlot {
                     result: BoxPlot { boxes },
                 })
@@ -2284,6 +2349,58 @@ pub enum NonparametricSpec {
     },
 }
 
+/// Grafikler için gruplar: grup sütunu yoksa her sütun bir grup (adıyla),
+/// varsa tek sütun grup düzeylerine bölünür (ilk görülme sırasıyla). Boş
+/// gruplar atlanır.
+fn column_groups(
+    ws: &Worksheet,
+    columns: &[ColumnId],
+    group: Option<&ColumnId>,
+) -> StatResult<Vec<(String, Vec<f64>)>> {
+    if columns.is_empty() {
+        return Err(StatError::NotEnoughData { needed: 1, got: 0 });
+    }
+    let mut out = Vec::new();
+    match group {
+        None => {
+            for id in columns {
+                let col = ws.column(id)?;
+                let x: Vec<f64> = col.as_numeric()?.iter().flatten().copied().collect();
+                out.push((col.name.clone(), x));
+            }
+        }
+        Some(g) => {
+            if columns.len() != 1 {
+                return Err(StatError::InvalidArgument {
+                    name: "grouped graph needs exactly one column".into(),
+                });
+            }
+            let x = ws.column(&columns[0])?.as_numeric()?;
+            let labels = labels(ws, g)?;
+            let mut levels: Vec<String> = Vec::new();
+            for l in labels.iter().flatten() {
+                if !levels.contains(l) {
+                    levels.push(l.clone());
+                }
+            }
+            for level in levels {
+                let v: Vec<f64> = x
+                    .iter()
+                    .zip(&labels)
+                    .filter_map(|(v, l)| match (v, l) {
+                        (Some(v), Some(l)) if *l == level => Some(*v),
+                        _ => None,
+                    })
+                    .collect();
+                if !v.is_empty() {
+                    out.push((level, v));
+                }
+            }
+        }
+    }
+    Ok(out)
+}
+
 /// Friedman tablosu: işlem düzeyleri (ilk görülme sırasıyla) ve her blok
 /// için işlem sırasında yanıtlar. Eksik ya da yinelenen hücre hatadır.
 fn friedman_table(
@@ -2523,6 +2640,62 @@ mod tests {
         )
         .unwrap();
         assert!(spec.run(&p).is_ok());
+    }
+
+    /// Serpme grafiği: x, y ya da grubu eksik satırlar atlanır; grup etiketi
+    /// noktalarla hizalı kalır. Aralık ve bireysel değer grafikleri grup
+    /// sütunuyla düzeylere bölünür.
+    #[test]
+    fn basic_graph_specs_run() {
+        let mut p = Project::new("G", "t");
+        let mut ws = Worksheet::new("ws1", "Sayfa 1");
+        ws.columns.push(Column::numeric(
+            "x",
+            "X",
+            vec![Some(1.0), Some(2.0), None, Some(4.0), Some(5.0)],
+        ));
+        ws.columns.push(Column::numeric(
+            "y",
+            "Y",
+            vec![Some(2.0), Some(4.1), Some(6.0), Some(8.2), Some(9.9)],
+        ));
+        ws.columns.push(Column::text(
+            "g",
+            "G",
+            ["a", "b", "a", "", "b"]
+                .iter()
+                .map(|s| (!s.is_empty()).then(|| s.to_string()))
+                .collect(),
+        ));
+        p.worksheets.push(ws);
+        let spec: AnalysisSpec = serde_json::from_str(
+            r#"{"kind":"scatter_plot","worksheet":"ws1","x":"x","y":"y","group":"g","fit_line":true}"#,
+        )
+        .unwrap();
+        let AnalysisOutput::ScatterPlot { result } = spec.run(&p).unwrap() else {
+            panic!("wrong output kind");
+        };
+        assert_eq!(result.x, vec![1.0, 2.0, 5.0]);
+        assert_eq!(result.groups.unwrap(), vec!["a", "b", "b"]);
+        assert!(result.fit.is_some());
+        let spec: AnalysisSpec = serde_json::from_str(
+            r#"{"kind":"interval_plot","worksheet":"ws1","columns":["y"],"group":"g"}"#,
+        )
+        .unwrap();
+        let AnalysisOutput::IntervalPlot { result } = spec.run(&p).unwrap() else {
+            panic!("wrong output kind");
+        };
+        assert_eq!(result.groups.len(), 2);
+        assert_eq!(result.groups[0].n, 2);
+        let spec: AnalysisSpec = serde_json::from_str(
+            r#"{"kind":"individual_value_plot","worksheet":"ws1","columns":["x","y"]}"#,
+        )
+        .unwrap();
+        let AnalysisOutput::IndividualValuePlot { result } = spec.run(&p).unwrap() else {
+            panic!("wrong output kind");
+        };
+        assert_eq!(result.groups[0].n, 4);
+        assert_eq!(result.groups[1].label, "Y");
     }
 
     /// Aykırı değer testi eksik satırları atlar ama sonuçta gerçek satırı

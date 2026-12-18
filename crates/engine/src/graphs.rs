@@ -199,6 +199,145 @@ pub struct BoxPlot {
     pub boxes: Vec<BoxStats>,
 }
 
+// ------------------------------------------------- bireysel değer ve aralık
+
+/// Bireysel değer grafiğinde bir grup: tüm değerler ve ortalama.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ValueGroup {
+    pub label: String,
+    pub n: usize,
+    pub mean: f64,
+    pub values: Vec<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct IndividualValuePlot {
+    pub groups: Vec<ValueGroup>,
+}
+
+/// Gruplar boş olmamalı; değerler sonlu olmalı.
+pub fn individual_value(groups: &[(String, Vec<f64>)]) -> StatResult<IndividualValuePlot> {
+    let groups = groups
+        .iter()
+        .map(|(label, v)| {
+            Ok(ValueGroup {
+                label: label.clone(),
+                n: v.len(),
+                mean: crate::descriptive::mean(v)?,
+                values: v.clone(),
+            })
+        })
+        .collect::<StatResult<Vec<_>>>()?;
+    Ok(IndividualValuePlot { groups })
+}
+
+/// Aralık grafiğinde bir grup: ortalama ve grubun kendi std sapmasıyla
+/// t güven aralığı x̄ ± t(1 − α/2; n − 1)·s/√n (n < 2 ise aralık yok).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct IntervalGroup {
+    pub label: String,
+    pub n: usize,
+    pub mean: f64,
+    pub std_dev: Option<f64>,
+    pub lower: Option<f64>,
+    pub upper: Option<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct IntervalPlot {
+    pub confidence: f64,
+    pub groups: Vec<IntervalGroup>,
+}
+
+pub fn interval_plot(groups: &[(String, Vec<f64>)], confidence: f64) -> StatResult<IntervalPlot> {
+    if !(confidence > 0.0 && confidence < 1.0) {
+        return Err(StatError::InvalidArgument {
+            name: "confidence".into(),
+        });
+    }
+    let groups = groups
+        .iter()
+        .map(|(label, v)| {
+            let mean = crate::descriptive::mean(v)?;
+            let (std_dev, lower, upper) = if v.len() >= 2 {
+                let s = crate::descriptive::std_dev(v)?;
+                let df = (v.len() - 1) as f64;
+                let h =
+                    crate::distributions::students_t::quantile(1.0 - (1.0 - confidence) / 2.0, df)?
+                        * s
+                        / (v.len() as f64).sqrt();
+                (Some(s), Some(mean - h), Some(mean + h))
+            } else {
+                (None, None, None)
+            };
+            Ok(IntervalGroup {
+                label: label.clone(),
+                n: v.len(),
+                mean,
+                std_dev,
+                lower,
+                upper,
+            })
+        })
+        .collect::<StatResult<Vec<_>>>()?;
+    Ok(IntervalPlot { confidence, groups })
+}
+
+// ------------------------------------------------------------- serpme
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ScatterPlot {
+    pub x_name: String,
+    pub y_name: String,
+    /// İki değeri de dolu satırlar.
+    pub x: Vec<f64>,
+    pub y: Vec<f64>,
+    /// Grup sütunu verildiyse her noktanın düzeyi.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub groups: Option<Vec<String>>,
+    /// En küçük kareler doğrusu ŷ = a + b·x (en az iki farklı x varsa).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fit: Option<[f64; 2]>,
+}
+
+/// Serpme grafiği verisi; isteğe bağlı en küçük kareler doğrusu.
+pub fn scatter(
+    names: [&str; 2],
+    x: Vec<f64>,
+    y: Vec<f64>,
+    groups: Option<Vec<String>>,
+    with_fit: bool,
+) -> StatResult<ScatterPlot> {
+    if x.len() != y.len() {
+        return Err(StatError::InvalidArgument {
+            name: "x and y lengths differ".into(),
+        });
+    }
+    if x.is_empty() {
+        return Err(StatError::NotEnoughData { needed: 1, got: 0 });
+    }
+    let fit = if with_fit && x.len() >= 2 {
+        let mx = crate::descriptive::mean(&x)?;
+        let my = crate::descriptive::mean(&y)?;
+        let sxx: f64 = x.iter().map(|v| (v - mx) * (v - mx)).sum();
+        let sxy: f64 = x.iter().zip(&y).map(|(a, b)| (a - mx) * (b - my)).sum();
+        (sxx > 0.0).then(|| {
+            let b = sxy / sxx;
+            [my - b * mx, b]
+        })
+    } else {
+        None
+    };
+    Ok(ScatterPlot {
+        x_name: names[0].to_string(),
+        y_name: names[1].to_string(),
+        x,
+        y,
+        groups,
+        fit,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -354,5 +493,33 @@ mod cause_effect_tests {
         assert_eq!(r.branches[0].causes, ["Aşınmış kalıp", "Titreşim"]);
         assert!(r.branches[1].causes.is_empty());
         assert!(cause_effect("x", &[]).is_err());
+    }
+
+    /// Referans: SciPy 1.18 `t.ppf(0,975; n − 1)·s/√n` (grup std sapmasıyla)
+    /// ve `linregress`.
+    #[test]
+    fn interval_individual_and_scatter() {
+        let g = vec![
+            ("A".to_string(), vec![18.2, 17.9, 18.5, 18.1, 18.4]),
+            ("B".to_string(), vec![18.9, 19.2, 18.7, 19.0]),
+            ("C".to_string(), vec![17.5]),
+        ];
+        let r = interval_plot(&g, 0.95).unwrap();
+        assert!((r.groups[0].lower.unwrap() - 17.92355678349334).abs() < 1e-10);
+        assert!((r.groups[0].upper.unwrap() - 18.51644321650666).abs() < 1e-10);
+        assert!((r.groups[1].lower.unwrap() - 18.618760486558212).abs() < 1e-10);
+        assert!(r.groups[2].lower.is_none());
+        let iv = individual_value(&g).unwrap();
+        assert!((iv.groups[1].mean - 18.95).abs() < 1e-12);
+        assert_eq!(iv.groups[0].values.len(), 5);
+
+        let x = vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0];
+        let y = vec![2.1, 3.9, 6.2, 7.8, 10.1, 12.2];
+        let sc = scatter(["x", "y"], x, y, None, true).unwrap();
+        let [a, b] = sc.fit.unwrap();
+        assert!((a - -0.019999999999998685).abs() < 1e-12);
+        assert!((b - 2.0199999999999996).abs() < 1e-12);
+        let flat = scatter(["x", "y"], vec![1.0, 1.0], vec![2.0, 3.0], None, true).unwrap();
+        assert!(flat.fit.is_none());
     }
 }

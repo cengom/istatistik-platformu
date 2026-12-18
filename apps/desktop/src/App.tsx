@@ -5,7 +5,8 @@ import { ParetoDialog } from "./components/ParetoDialog";
 import { AgreementDialog } from "./components/AgreementDialog";
 import { LinearityDialog } from "./components/LinearityDialog";
 import { CorrelationDialog } from "./components/CorrelationDialog";
-import { BoxPlotDialog } from "./components/BoxPlotDialog";
+import { BoxPlotDialog, type GroupGraphKind } from "./components/BoxPlotDialog";
+import { ScatterDialog } from "./components/ScatterDialog";
 import { FittedLineDialog } from "./components/FittedLineDialog";
 import { RunChartDialog } from "./components/RunChartDialog";
 import { MultiVariDialog } from "./components/MultiVariDialog";
@@ -108,6 +109,12 @@ function specTitle(spec: AnalysisSpec): MessageKey {
       return "outlier.title";
     case "distribution_calculator":
       return "calc.title";
+    case "individual_value_plot":
+      return "ivp.title";
+    case "interval_plot":
+      return "ivl.title";
+    case "scatter_plot":
+      return "scatter.title";
     case "power_sample_size":
       return "power.title";
     case "attribute_chart":
@@ -183,6 +190,8 @@ export default function App() {
   const [linOpen, setLinOpen] = useState(false);
   const [corrOpen, setCorrOpen] = useState(false);
   const [boxOpen, setBoxOpen] = useState(false);
+  const [groupGraph, setGroupGraph] = useState<GroupGraphKind | null>(null);
+  const [scatterOpen, setScatterOpen] = useState(false);
   const [mvOpen, setMvOpen] = useState(false);
   const [tolOpen, setTolOpen] = useState(false);
   const [glmOpen, setGlmOpen] = useState(false);
@@ -328,6 +337,8 @@ export default function App() {
     setLinOpen(false);
     setCorrOpen(false);
     setBoxOpen(false);
+    setGroupGraph(null);
+    setScatterOpen(false);
     setMvOpen(false);
     setTolOpen(false);
     setGlmOpen(false);
@@ -566,6 +577,9 @@ export default function App() {
         { label: `${t("tally.title")}…`, onSelect: () => setTallyOpen(true) },
         { label: t("menu.histogram"), onSelect: () => setDialog("histogram") },
         { label: t("menu.boxplot"), onSelect: () => setBoxOpen(true) },
+        { label: `${t("ivp.title")}…`, onSelect: () => setGroupGraph("individual_value_plot") },
+        { label: `${t("ivl.title")}…`, onSelect: () => setGroupGraph("interval_plot") },
+        { label: `${t("scatter.title")}…`, onSelect: () => setScatterOpen(true) },
         { label: t("menu.probability"), onSelect: () => setDialog("probability_plot") },
         { label: t("menu.distid"), onSelect: () => setDialog("distribution_identification") },
         { label: t("menu.correlation"), onSelect: () => setCorrOpen(true) },
@@ -829,6 +843,8 @@ export default function App() {
         {mvOpen && <MultiVariDialog worksheet={worksheet} onRun={run} onClose={() => setMvOpen(false)} />}
         {tolOpen && <ToleranceDialog worksheet={worksheet} onRun={run} onClose={() => setTolOpen(false)} />}
         {boxOpen && <BoxPlotDialog worksheet={worksheet} onRun={run} onClose={() => setBoxOpen(false)} />}
+        {groupGraph && <BoxPlotDialog key={groupGraph} kind={groupGraph} worksheet={worksheet} onRun={run} onClose={() => setGroupGraph(null)} />}
+        {scatterOpen && <ScatterDialog worksheet={worksheet} onRun={run} onClose={() => setScatterOpen(false)} />}
         {corrOpen && <CorrelationDialog worksheet={worksheet} onRun={run} onClose={() => setCorrOpen(false)} />}
         {logitOpen && <LogisticDialog worksheet={worksheet} onRun={run} onClose={() => setLogitOpen(false)} />}
         {type1Open && <Type1Dialog worksheet={worksheet} onRun={run} onClose={() => setType1Open(false)} />}
