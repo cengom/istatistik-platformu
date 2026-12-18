@@ -24,6 +24,7 @@ import { GlmDialog } from "./components/GlmDialog";
 import { CATEGORICAL_KINDS, type CategoricalKind, CategoricalDialog } from "./components/CategoricalDialog";
 import { MenuButton } from "./components/MenuButton";
 import { CALC_KINDS, DATA_KINDS, DataDialog, type DataKind } from "./components/DataDialog";
+import { GageSheetDialog, type GageSheetKind } from "./components/GageSheetDialog";
 import { useUndoable } from "./lib/history";
 import { TallyDialog } from "./components/TallyView";
 import { AcceptanceDialog, VarAcceptanceDialog } from "./components/AcceptanceView";
@@ -162,6 +163,7 @@ export default function App() {
   const sheet = sheetHistory.state;
   const setSheet = sheetHistory.set;
   const [dataKind, setDataKind] = useState<DataKind | null>(null);
+  const [gageSheet, setGageSheet] = useState<GageSheetKind | null>(null);
   const [dialog, setDialog] = useState<DialogKind | null>(null);
   const [quality, setQuality] = useState<QualityKind | null>(null);
   const [hypothesis, setHypothesis] = useState<HypothesisType | null>(null);
@@ -489,8 +491,9 @@ export default function App() {
   };
 
   /** Veri işlemini motorda uygular; sonuç geri alınabilir bir adım olarak yazılır. */
-  const applyData = async (op: DataOp, kind: DataKind) => {
+  const applyData = async (op: DataOp, kind: DataKind | GageSheetKind) => {
     setDataKind(null);
+    setGageSheet(null);
     const title = t(`data.title.${kind}` as MessageKey);
     try {
       const r = await transformWorksheet(worksheet, {
@@ -600,9 +603,11 @@ export default function App() {
         { label: t("menu.capReport"), onSelect: () => setQuality("capability_report") },
         { label: t("menu.attrCapability"), onSelect: () => setAttrCapOpen(true) },
         { label: t("menu.tolerance"), onSelect: () => setTolOpen(true) },
+        { label: `${t("data.title.gage_sheet")}…`, onSelect: () => setGageSheet("gage_sheet") },
         { label: t("menu.gage"), onSelect: () => setFactorDialog("gage_rr") },
         { label: t("menu.type1"), onSelect: () => setType1Open(true) },
         { label: t("menu.linearity"), onSelect: () => setLinOpen(true) },
+        { label: `${t("data.title.agreement_sheet")}…`, onSelect: () => setGageSheet("agreement_sheet") },
         { label: t("menu.agreement"), onSelect: () => setAgreeOpen(true) },
         { label: t("menu.pareto"), onSelect: () => setParetoOpen(true) },
         { label: `${t("ce.title")}…`, onSelect: () => setCeOpen(true) },
@@ -752,6 +757,14 @@ export default function App() {
           )}
         </main>
         </div>
+        {gageSheet && (
+          <GageSheetDialog
+            key={gageSheet}
+            kind={gageSheet}
+            onApply={(op) => void applyData(op, gageSheet)}
+            onClose={() => setGageSheet(null)}
+          />
+        )}
         {dataKind && (
           <DataDialog
             key={dataKind}

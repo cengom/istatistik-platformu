@@ -184,6 +184,23 @@ pub enum DataOp {
         each: usize,
         times: usize,
     },
+    /// Ölçüm sistemi çalışma sayfası (Gage R&R ya da öznitelik uyuşma):
+    /// her tekrar, her operatör için tüm parçalar. `randomize` ise her
+    /// (tekrar, operatör) bloğunda parça sırası karıştırılır; `seed` aynıysa
+    /// sıra aynıdır. Dört yeni sütun: çalışma sırası, parça, operatör ve boş
+    /// ölçüm sütunu (`text_response` ise metin).
+    GageWorksheet {
+        parts: usize,
+        operators: Vec<String>,
+        replicates: usize,
+        #[serde(default)]
+        randomize: bool,
+        #[serde(default)]
+        seed: u64,
+        names: GageColumnNames,
+        #[serde(default)]
+        text_response: bool,
+    },
     /// Metin listesi deseni; her değer `each` kez, liste `times` kez.
     TextPattern {
         name: String,
@@ -430,6 +447,15 @@ impl<'a> Ids<'a> {
             }
         }
     }
+}
+
+/// Ölçüm sistemi çalışma sayfasının sütun adları (arayüz dilinde).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct GageColumnNames {
+    pub run: String,
+    pub part: String,
+    pub operator: String,
+    pub response: String,
 }
 
 fn new_column(id: ColumnId, name: &str, data: ColumnData) -> Column {
@@ -861,6 +887,77 @@ pub fn apply(ws: &Worksheet, t: &Transform) -> StatResult<TransformResult> {
             out.columns
                 .push(new_column(ids.fresh(), name, ColumnData::Numeric(v)));
         }
+        DataOp::GageWorksheet {
+            parts,
+            operators,
+            replicates,
+            randomize,
+            seed,
+            names,
+            text_response,
+        } => {
+            for n in [&names.run, &names.part, &names.operator, &names.response] {
+                require_name(n)?;
+            }
+            let ops: Vec<&str> = operators
+                .iter()
+                .map(|o| o.trim())
+                .filter(|o| !o.is_empty())
+                .collect();
+            if *parts < 2 || ops.is_empty() || *replicates < 1 {
+                return Err(StatError::InvalidArgument {
+                    name: "gage design".into(),
+                });
+            }
+            let total = parts
+                .checked_mul(ops.len())
+                .and_then(|v| v.checked_mul(*replicates))
+                .filter(|v| *v <= MAX_ROWS)
+                .ok_or(StatError::InvalidArgument {
+                    name: "rows".into(),
+                })?;
+            let mut rng = crate::doe::SplitMix64(*seed);
+            let mut part_col = Vec::with_capacity(total);
+            let mut op_col = Vec::with_capacity(total);
+            for _ in 0..*replicates {
+                for op in &ops {
+                    let mut order: Vec<usize> = (1..=*parts).collect();
+                    if *randomize {
+                        for i in (1..order.len()).rev() {
+                            let j = rng.below(i + 1);
+                            order.swap(i, j);
+                        }
+                    }
+                    for p in order {
+                        part_col.push(Some(p as f64));
+                        op_col.push(Some(op.to_string()));
+                    }
+                }
+            }
+            let run: Vec<Option<f64>> = (1..=total).map(|i| Some(i as f64)).collect();
+            out.columns.push(new_column(
+                ids.fresh(),
+                &names.run,
+                ColumnData::Numeric(run),
+            ));
+            out.columns.push(new_column(
+                ids.fresh(),
+                &names.part,
+                ColumnData::Numeric(part_col),
+            ));
+            out.columns.push(new_column(
+                ids.fresh(),
+                &names.operator,
+                ColumnData::Text(op_col),
+            ));
+            let response = if *text_response {
+                ColumnData::Text(vec![None; total])
+            } else {
+                ColumnData::Numeric(vec![None; total])
+            };
+            out.columns
+                .push(new_column(ids.fresh(), &names.response, response));
+        }
         DataOp::TextPattern {
             name,
             values,
@@ -1289,6 +1386,74 @@ mod tests {
             text(&r.worksheet, 2),
             s(&["Gece-10", "çarşı-20", "Akşam", "Gece-10", "ılık-30"])
         );
+    }
+
+    #[test]
+    fn gage_worksheet() {
+        let ws = Worksheet::new("ws1", "S");
+        let op = |randomize: bool, seed: u64| DataOp::GageWorksheet {
+            parts: 3,
+            operators: vec!["A".into(), " B ".into(), "".into()],
+            replicates: 2,
+            randomize,
+            seed,
+            names: GageColumnNames {
+                run: "Sıra".into(),
+                part: "Parça".into(),
+                operator: "Operatör".into(),
+                response: "Ölçüm".into(),
+            },
+            text_response: false,
+        };
+        let r = run(&ws, op(false, 0));
+        assert_eq!(r.worksheet.columns.len(), 4);
+        assert_eq!(
+            num(&r.worksheet, 0),
+            (1..=12).map(|i| Some(i as f64)).collect::<Vec<_>>()
+        );
+        assert_eq!(
+            num(&r.worksheet, 1),
+            [1., 2., 3., 1., 2., 3., 1., 2., 3., 1., 2., 3.]
+                .map(Some)
+                .to_vec()
+        );
+        assert_eq!(
+            text(&r.worksheet, 2),
+            s(&["A", "A", "A", "B", "B", "B", "A", "A", "A", "B", "B", "B"])
+        );
+        assert_eq!(num(&r.worksheet, 3), vec![None; 12]);
+        // Karıştırılmış: her (tekrar, operatör) bloğu 1..3'ün bir permütasyonu,
+        // aynı tohum aynı sırayı verir.
+        let a = run(&ws, op(true, 7));
+        let b = run(&ws, op(true, 7));
+        assert_eq!(num(&a.worksheet, 1), num(&b.worksheet, 1));
+        for block in num(&a.worksheet, 1).chunks(3) {
+            let mut v: Vec<f64> = block.iter().map(|x| x.unwrap()).collect();
+            v.sort_by(f64::total_cmp);
+            assert_eq!(v, [1., 2., 3.]);
+        }
+        let bad = apply(
+            &ws,
+            &Transform {
+                op: DataOp::GageWorksheet {
+                    parts: 1,
+                    operators: vec!["A".into()],
+                    replicates: 1,
+                    randomize: false,
+                    seed: 0,
+                    names: GageColumnNames {
+                        run: "a".into(),
+                        part: "b".into(),
+                        operator: "c".into(),
+                        response: "d".into(),
+                    },
+                    text_response: true,
+                },
+                id_seed: "n".into(),
+                decimal: Decimal::Comma,
+            },
+        );
+        assert!(bad.is_err());
     }
 
     #[test]
