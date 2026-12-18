@@ -60,3 +60,13 @@ export function saveReport(dataBase64: string, kind: "pdf" | "docx", suggestedNa
 export function transformWorksheet(worksheet: Worksheet, transform: Transform): Promise<TransformResult> {
   return invoke("worksheet_transform", { worksheet, transform });
 }
+
+/** Çalışma sayfasını CSV ya da Excel dosyası olarak kaydeder; vazgeçilirse `null`. */
+export function exportWorksheet(
+  worksheet: Worksheet,
+  kind: "csv" | "xlsx",
+  decimal: "dot" | "comma",
+  suggestedName: string,
+): Promise<string | null> {
+  return invoke("worksheet_export", { worksheet, kind, decimal, suggestedName });
+}

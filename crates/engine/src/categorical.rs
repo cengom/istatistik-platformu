@@ -787,3 +787,137 @@ mod tests {
         );
     }
 }
+
+/// Say tablosunun bir satırı. `value` sayısal düzeyde sayının kendisi,
+/// metin düzeyde `None`; `label` her durumda yazılı biçimdir.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TallyRow {
+    pub label: String,
+    pub value: Option<f64>,
+    pub count: usize,
+    pub percent: f64,
+    pub cumulative_count: usize,
+    pub cumulative_percent: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TallyTable {
+    pub column: crate::data::ColumnId,
+    pub rows: Vec<TallyRow>,
+    /// Dolu hücre sayısı (yüzdelerin paydası).
+    pub n: usize,
+    pub n_missing: usize,
+}
+
+/// Tek değişkenli say tablosu: her farklı değerin sayısı, yüzdesi ve birikimli
+/// değerleri. Düzeyler küçükten büyüğe (metinde Türk alfabesi) sıralanır.
+/// Boş hücreler yüzdelere katılmaz, ayrıca bildirilir.
+pub fn tally(column: &crate::data::Column) -> StatResult<TallyTable> {
+    use crate::data::ColumnData;
+    let mut rows: Vec<TallyRow> = Vec::new();
+    let mut n_missing = 0;
+    let mut push = |label: String, value: Option<f64>| match rows
+        .iter_mut()
+        .find(|r| r.label == label && r.value == value)
+    {
+        Some(r) => r.count += 1,
+        None => rows.push(TallyRow {
+            label,
+            value,
+            count: 1,
+            percent: 0.0,
+            cumulative_count: 0,
+            cumulative_percent: 0.0,
+        }),
+    };
+    match &column.data {
+        ColumnData::Numeric(v) => {
+            for x in v {
+                match x {
+                    Some(x) => push(x.to_string(), Some(*x)),
+                    None => n_missing += 1,
+                }
+            }
+        }
+        ColumnData::Date(v) => {
+            for x in v {
+                match x {
+                    Some(x) => push(x.to_string(), Some(*x as f64)),
+                    None => n_missing += 1,
+                }
+            }
+        }
+        ColumnData::Text(v) => {
+            for s in v {
+                match s.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+                    Some(s) => push(s.to_string(), None),
+                    None => n_missing += 1,
+                }
+            }
+        }
+    }
+    let n: usize = rows.iter().map(|r| r.count).sum();
+    if n == 0 {
+        return Err(StatError::NotEnoughData { needed: 1, got: 0 });
+    }
+    rows.sort_by(|a, b| match (a.value, b.value) {
+        (Some(x), Some(y)) => x.total_cmp(&y),
+        _ => crate::manipulate::compare_text(&a.label, &b.label),
+    });
+    let mut cum = 0;
+    for r in &mut rows {
+        cum += r.count;
+        r.percent = 100.0 * r.count as f64 / n as f64;
+        r.cumulative_count = cum;
+        r.cumulative_percent = 100.0 * cum as f64 / n as f64;
+    }
+    Ok(TallyTable {
+        column: column.id.clone(),
+        rows,
+        n,
+        n_missing,
+    })
+}
+
+#[cfg(test)]
+mod tally_tests {
+    use super::*;
+    use crate::data::Column;
+
+    #[test]
+    fn counts_percents_and_cumulative() {
+        // Elle sayılabilir örnek: 3, 1, 3, boş, 2, 3 → 1:1, 2:1, 3:3 (n = 5).
+        let c = Column::numeric(
+            "x",
+            "X",
+            vec![Some(3.0), Some(1.0), Some(3.0), None, Some(2.0), Some(3.0)],
+        );
+        let t = tally(&c).unwrap();
+        assert_eq!((t.n, t.n_missing), (5, 1));
+        let got: Vec<(&str, usize, usize)> = t
+            .rows
+            .iter()
+            .map(|r| (r.label.as_str(), r.count, r.cumulative_count))
+            .collect();
+        assert_eq!(got, [("1", 1, 1), ("2", 1, 2), ("3", 3, 5)]);
+        assert_eq!(t.rows[2].percent, 60.0);
+        assert_eq!(t.rows[2].cumulative_percent, 100.0);
+    }
+
+    #[test]
+    fn text_levels_in_turkish_order() {
+        let c = Column::text(
+            "t",
+            "Hata",
+            ["Çizik", "Ezik", "Çizik", "Boya", "  ", "Ezik", "Çizik"]
+                .iter()
+                .map(|s| Some(s.to_string()))
+                .collect(),
+        );
+        let t = tally(&c).unwrap();
+        let labels: Vec<&str> = t.rows.iter().map(|r| r.label.as_str()).collect();
+        assert_eq!(labels, ["Boya", "Çizik", "Ezik"]);
+        assert_eq!(t.n_missing, 1);
+        assert_eq!(t.rows[1].count, 3);
+    }
+}

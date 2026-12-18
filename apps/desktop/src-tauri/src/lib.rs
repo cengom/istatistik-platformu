@@ -355,6 +355,96 @@ async fn report_save(
     Ok(Some(file_name(&path)))
 }
 
+/// Excel çalışma kitabı: ilk satır kalın sütun adları; sayılar sayı, metin
+/// metin olarak yazılır, boş hücreler boş kalır.
+fn xlsx_bytes(ws: &Worksheet) -> Result<Vec<u8>, rust_xlsxwriter::XlsxError> {
+    use rust_xlsxwriter::{Format, Workbook};
+    use stat_engine::data::ColumnData;
+    let mut wb = Workbook::new();
+    let sheet = wb.add_worksheet();
+    // Excel sayfa adı: en çok 31 karakter, []:*?/\ olamaz.
+    let name: String = ws
+        .name
+        .chars()
+        .filter(|c| !"[]:*?/\\".contains(*c))
+        .take(31)
+        .collect();
+    if !name.trim().is_empty() {
+        sheet.set_name(name.trim())?;
+    }
+    let bold = Format::new().set_bold();
+    for (j, col) in ws.columns.iter().enumerate() {
+        let c = j as u16;
+        sheet.write_string_with_format(0, c, &col.name, &bold)?;
+        match &col.data {
+            ColumnData::Numeric(v) => {
+                for (i, x) in v.iter().enumerate() {
+                    if let Some(x) = x {
+                        sheet.write_number(i as u32 + 1, c, *x)?;
+                    }
+                }
+            }
+            ColumnData::Date(v) => {
+                for (i, x) in v.iter().enumerate() {
+                    if let Some(x) = x {
+                        sheet.write_number(i as u32 + 1, c, *x as f64)?;
+                    }
+                }
+            }
+            ColumnData::Text(v) => {
+                for (i, x) in v.iter().enumerate() {
+                    if let Some(x) = x {
+                        sheet.write_string(i as u32 + 1, c, x)?;
+                    }
+                }
+            }
+        }
+    }
+    wb.save_to_buffer()
+}
+
+/// Çalışma sayfasını CSV ya da Excel dosyası olarak kaydeder. CSV, Excel'in
+/// Türkçe karakterleri tanıması için UTF-8 BOM ile yazılır; ondalık virgülde
+/// alan ayırıcı `;` olur. Kullanıcı vazgeçerse `None`.
+#[tauri::command]
+async fn worksheet_export(
+    app: AppHandle,
+    worksheet: Worksheet,
+    kind: String,
+    decimal: manipulate::Decimal,
+    suggested_name: String,
+) -> Result<Option<String>, CommandError> {
+    let (label, ext) = match kind.as_str() {
+        "csv" => ("CSV", "csv"),
+        "xlsx" => ("Excel", "xlsx"),
+        _ => {
+            return Err(CommandError::Internal {
+                message: format!("bilinmeyen dosya türü: {kind}"),
+            });
+        }
+    };
+    let bytes = if ext == "csv" {
+        let mut b = "\u{FEFF}".as_bytes().to_vec();
+        b.extend(stat_engine::export::to_delimited(&worksheet, decimal).into_bytes());
+        b
+    } else {
+        xlsx_bytes(&worksheet).map_err(io_err)?
+    };
+    let picked = app
+        .dialog()
+        .file()
+        .add_filter(label, &[ext])
+        .set_file_name(format!("{suggested_name}.{ext}"))
+        .blocking_save_file();
+    let Some(p) = picked else { return Ok(None) };
+    let mut path = p.into_path().map_err(io_err)?;
+    if path.extension().is_none() {
+        path.set_extension(ext);
+    }
+    std::fs::write(&path, bytes).map_err(io_err)?;
+    Ok(Some(file_name(&path)))
+}
+
 /// Projedeki analiz kayıtlarını siler ("Çıktıyı temizle").
 #[tauri::command(async)]
 fn analyses_clear(state: State<'_, AppState>) -> Result<(), CommandError> {
@@ -382,6 +472,7 @@ pub fn run() {
             design_create,
             rsm_design_create,
             worksheet_transform,
+            worksheet_export,
             worksheet_import,
             report_save
         ])

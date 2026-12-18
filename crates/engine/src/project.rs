@@ -305,6 +305,11 @@ pub enum AnalysisSpec {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         bins: Option<usize>,
     },
+    /// Tek değişkenli say tablosu (her sütun için ayrı tablo).
+    Tally {
+        worksheet: WorksheetId,
+        columns: Vec<ColumnId>,
+    },
     /// Pareto grafiği. `counts` yoksa her satır bir olay sayılır.
     Pareto {
         worksheet: WorksheetId,
@@ -727,6 +732,9 @@ pub enum AnalysisOutput {
     },
     Pareto {
         result: ParetoResult,
+    },
+    Tally {
+        result: Vec<categorical::TallyTable>,
     },
     ProbabilityPlot {
         result: ProbabilityPlot,
@@ -1195,6 +1203,19 @@ impl AnalysisSpec {
                 Ok(AnalysisOutput::Histogram {
                     result: descriptive::histogram(&x, *bins)?,
                 })
+            }
+            AnalysisSpec::Tally { worksheet, columns } => {
+                let ws = project.worksheet(worksheet)?;
+                if columns.is_empty() {
+                    return Err(StatError::InvalidArgument {
+                        name: "columns".into(),
+                    });
+                }
+                let result = columns
+                    .iter()
+                    .map(|c| categorical::tally(ws.column(c)?))
+                    .collect::<StatResult<_>>()?;
+                Ok(AnalysisOutput::Tally { result })
             }
             AnalysisSpec::Pareto {
                 worksheet,
