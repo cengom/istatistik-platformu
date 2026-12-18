@@ -26,6 +26,8 @@ import { MenuButton } from "./components/MenuButton";
 import { CALC_KINDS, DATA_KINDS, DataDialog, type DataKind } from "./components/DataDialog";
 import { useUndoable } from "./lib/history";
 import { TallyDialog } from "./components/TallyView";
+import { AcceptanceDialog } from "./components/AcceptanceView";
+import { CauseEffectDialog } from "./components/CauseEffectView";
 import { OutputPane, type OutputEntry } from "./components/OutputPane";
 import { QualityDialog, type QualityKind } from "./components/QualityDialog";
 import { SAMPLES, sampleSheet } from "./samples";
@@ -107,6 +109,10 @@ function specTitle(spec: AnalysisSpec): MessageKey {
       return "pareto.title";
     case "tally":
       return "tally.title";
+    case "acceptance_sampling":
+      return "acc.title";
+    case "cause_effect":
+      return "ce.title";
     case "probability_plot":
       return "prob.title";
     case "gage_rr":
@@ -172,6 +178,8 @@ export default function App() {
   const [npKind, setNpKind] = useState<NonparametricKind | null>(null);
   const [powerOpen, setPowerOpen] = useState(false);
   const [tallyOpen, setTallyOpen] = useState(false);
+  const [accOpen, setAccOpen] = useState(false);
+  const [ceOpen, setCeOpen] = useState(false);
   const [entries, setEntries] = useState<OutputEntry[]>([]);
   const [note, setNote] = useState<string | null>(null);
   const worksheet = useMemo(() => toWorksheet(sheet), [sheet]);
@@ -294,6 +302,8 @@ export default function App() {
     setNpKind(null);
     setPowerOpen(false);
     setTallyOpen(false);
+    setAccOpen(false);
+    setCeOpen(false);
     const names = Object.fromEntries(worksheet.columns.map((c) => [c.id, c.name]));
     setRunning((n) => n + 1);
     try {
@@ -588,6 +598,8 @@ export default function App() {
                 { label: t("menu.linearity"), onSelect: () => setLinOpen(true) },
                 { label: t("menu.agreement"), onSelect: () => setAgreeOpen(true) },
                 { label: t("menu.pareto"), onSelect: () => setParetoOpen(true) },
+                { label: `${t("ce.title")}…`, onSelect: () => setCeOpen(true) },
+                { label: `${t("acc.title")}…`, onSelect: () => setAccOpen(true) },
               ]}
             />
             <MenuButton
@@ -730,6 +742,8 @@ export default function App() {
         {corrOpen && <CorrelationDialog worksheet={worksheet} onRun={run} onClose={() => setCorrOpen(false)} />}
         {logitOpen && <LogisticDialog worksheet={worksheet} onRun={run} onClose={() => setLogitOpen(false)} />}
         {type1Open && <Type1Dialog worksheet={worksheet} onRun={run} onClose={() => setType1Open(false)} />}
+        {accOpen && <AcceptanceDialog onRun={run} onClose={() => setAccOpen(false)} />}
+        {ceOpen && <CauseEffectDialog worksheet={worksheet} onRun={run} onClose={() => setCeOpen(false)} />}
         {tallyOpen && <TallyDialog worksheet={worksheet} onRun={run} onClose={() => setTallyOpen(false)} />}
         {powerOpen && <PowerDialog onRun={run} onClose={() => setPowerOpen(false)} />}
         {npKind && <NonparametricDialog kind={npKind} worksheet={worksheet} onRun={run} onClose={() => setNpKind(null)} />}

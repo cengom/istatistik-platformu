@@ -166,6 +166,8 @@ export type AnalysisSpec =
     }
   | { kind: "histogram"; worksheet: string; column: string; bins?: number }
   | { kind: "tally"; worksheet: string; columns: string[] }
+  | { kind: "acceptance_sampling"; plan: AcceptancePlanSpec }
+  | { kind: "cause_effect"; worksheet: string; branches: string[]; effect: string }
   | { kind: "pareto"; worksheet: string; labels: string; counts?: string; combine_after?: number; other_label?: string }
   | { kind: "probability_plot"; worksheet: string; column: string }
   | { kind: "one_way_anova"; worksheet: string; response: string; factor: string; confidence?: number }
@@ -633,6 +635,8 @@ export type AnalysisOutput =
   | { kind: "histogram"; result: Histogram }
   | { kind: "pareto"; result: ParetoResult }
   | { kind: "tally"; result: TallyTable[] }
+  | { kind: "acceptance_sampling"; result: AcceptanceResult }
+  | { kind: "cause_effect"; result: CauseEffect }
   | { kind: "probability_plot"; result: ProbabilityPlot }
   | { kind: "gage_rr"; result: GageResult }
   | { kind: "proportion_test"; result: ProportionTestResult }
@@ -1409,4 +1413,37 @@ export interface TallyTable {
   rows: TallyRow[];
   n: number;
   n_missing: number;
+}
+
+// Kabul örneklemesi. Kaynak: crates/engine/src/acceptance.rs
+export type AcceptancePlanSpec =
+  | { mode: "create"; aql: number; ltpd: number; alpha: number; beta: number; lot_size: number | null }
+  | { mode: "compare"; plans: { n: number; c: number }[]; aql: number | null; ltpd: number | null; lot_size: number | null };
+export interface AcceptanceCurvePoint {
+  p: number;
+  pa: number;
+  aoq: number | null;
+  ati: number | null;
+}
+export interface AcceptancePlanResult {
+  plan: { n: number; c: number };
+  pa_aql: number | null;
+  pa_ltpd: number | null;
+  aoql: number | null;
+  aoql_at: number | null;
+  curve: AcceptanceCurvePoint[];
+}
+export interface AcceptanceResult {
+  plans: AcceptancePlanResult[];
+  aql: number | null;
+  ltpd: number | null;
+  alpha: number | null;
+  beta: number | null;
+  lot_size: number | null;
+}
+
+// Neden-sonuç diyagramı. Kaynak: crates/engine/src/graphs.rs
+export interface CauseEffect {
+  effect: string;
+  branches: { column: string; name: string; causes: string[] }[];
 }
