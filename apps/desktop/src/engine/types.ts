@@ -571,10 +571,21 @@ export interface CapabilityResult {
   transform?: TransformInfo | null;
 }
 
-export type CapabilityTransform = { type: "none" } | { type: "box_cox"; lambda?: number };
+export type CapabilityTransform = { type: "none" } | { type: "box_cox"; lambda?: number } | { type: "johnson" };
+
+export interface JohnsonFit {
+  family: "sb" | "sl" | "su";
+  gamma: number;
+  eta: number;
+  epsilon: number;
+  lambda: number;
+  z: number;
+  p_value: number;
+}
 
 export interface TransformInfo {
   lambda: number;
+  johnson?: JohnsonFit;
   estimate: { lambda_mle: number; ci_lower: number; ci_upper: number; rounded: number; log_likelihood: number } | null;
   original_spec: SpecLimits;
   normality_p_before: number | null;
