@@ -1293,6 +1293,18 @@ const tr = {
   "scatter.x": "X (yatay eksen)",
   "scatter.withFit": "En küçük kareler doğrusunu çiz",
   "scatter.fit": "Doğru: Y = {a} + {b}·X (en küçük kareler)",
+  "bar.title": "Çubuk grafiği",
+  "pie.title": "Pasta grafiği",
+  "bar.category": "Kategori sütunu",
+  "bar.categoryHead": "Kategori",
+  "bar.value": "Değer sütunu",
+  "bar.noValue": "— yok (sayım) —",
+  "bar.statistic": "Gösterilen",
+  "bar.stat.count": "Sayı",
+  "bar.stat.sum": "Toplam",
+  "bar.stat.mean": "Ortalama",
+  "bar.hint": "Değer sütunu seçilmezse her kategorideki gözlem sayısı çizilir; seçilirse kategori başına toplam ya da ortalama.",
+  "pie.hint": "Değer sütunu seçilmezse dilimler kategorideki gözlem sayısıdır; seçilirse kategori başına değer toplamı (negatif olmamalı).",
 };
 
 export type MessageKey = keyof typeof tr;
@@ -2587,6 +2599,18 @@ const en: Record<MessageKey, string> = {
   "scatter.x": "X (horizontal axis)",
   "scatter.withFit": "Draw the least-squares line",
   "scatter.fit": "Line: Y = {a} + {b}·X (least squares)",
+  "bar.title": "Bar chart",
+  "pie.title": "Pie chart",
+  "bar.category": "Category column",
+  "bar.categoryHead": "Category",
+  "bar.value": "Value column",
+  "bar.noValue": "— none (counts) —",
+  "bar.statistic": "Show",
+  "bar.stat.count": "Count",
+  "bar.stat.sum": "Sum",
+  "bar.stat.mean": "Mean",
+  "bar.hint": "Without a value column each bar is the number of observations in the category; with one, the per-category sum or mean.",
+  "pie.hint": "Without a value column slices are category counts; with one, the per-category sum of values (must be non-negative).",
 };
 
 export type Lang = "tr" | "en";

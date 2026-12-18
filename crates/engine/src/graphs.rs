@@ -338,6 +338,92 @@ pub fn scatter(
     })
 }
 
+// ------------------------------------------------------- çubuk ve pasta
+
+/// Kategori başına gösterilen değer.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CategoryStatistic {
+    /// Gözlem sayısı.
+    #[default]
+    Count,
+    /// Değer sütununun toplamı.
+    Sum,
+    /// Değer sütununun ortalaması.
+    Mean,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CategoryBar {
+    pub label: String,
+    /// Kategorideki gözlem sayısı (değer sütunu verildiyse değeri dolu olanlar).
+    pub n: usize,
+    pub value: f64,
+    /// Değerin tüm kategorilerin toplamına oranı, % (ortalamada `None`).
+    pub percent: Option<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CategoryChart {
+    pub statistic: CategoryStatistic,
+    pub categories: Vec<CategoryBar>,
+}
+
+/// Kategoriler ilk görülme sırasıyla. `values` verildiyse etiketle aynı
+/// uzunlukta olmalı; eksik değerli satırlar atlanır. Toplam/ortalama için
+/// değer sütunu gerekir.
+pub fn category_chart(
+    labels: &[Option<String>],
+    values: Option<&[Option<f64>]>,
+    statistic: CategoryStatistic,
+) -> StatResult<CategoryChart> {
+    if statistic != CategoryStatistic::Count && values.is_none() {
+        return Err(StatError::InvalidArgument {
+            name: "value column required".into(),
+        });
+    }
+    let mut cats: Vec<(String, usize, f64)> = Vec::new();
+    for (i, l) in labels.iter().enumerate() {
+        let Some(l) = l else { continue };
+        let v = match values {
+            Some(vs) => match vs.get(i).copied().flatten() {
+                Some(v) if v.is_finite() => v,
+                _ => continue,
+            },
+            None => 0.0,
+        };
+        match cats.iter_mut().find(|c| &c.0 == l) {
+            Some(c) => {
+                c.1 += 1;
+                c.2 += v;
+            }
+            None => cats.push((l.clone(), 1, v)),
+        }
+    }
+    if cats.is_empty() {
+        return Err(StatError::NotEnoughData { needed: 1, got: 0 });
+    }
+    let value = |c: &(String, usize, f64)| match statistic {
+        CategoryStatistic::Count => c.1 as f64,
+        CategoryStatistic::Sum => c.2,
+        CategoryStatistic::Mean => c.2 / c.1 as f64,
+    };
+    let total: f64 = cats.iter().map(value).sum();
+    let percent_ok = statistic != CategoryStatistic::Mean && total != 0.0;
+    Ok(CategoryChart {
+        statistic,
+        categories: cats
+            .iter()
+            .map(|c| CategoryBar {
+                label: c.0.clone(),
+                n: c.1,
+                value: value(c),
+                percent: percent_ok.then(|| 100.0 * value(c) / total),
+            })
+            .collect(),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -521,5 +607,36 @@ mod cause_effect_tests {
         assert!((b - 2.0199999999999996).abs() < 1e-12);
         let flat = scatter(["x", "y"], vec![1.0, 1.0], vec![2.0, 3.0], None, true).unwrap();
         assert!(flat.fit.is_none());
+    }
+
+    #[test]
+    fn category_chart_counts_sums_means() {
+        let l: Vec<Option<String>> = ["a", "b", "a", "c", "a", "b"]
+            .iter()
+            .map(|s| Some(s.to_string()))
+            .chain([None])
+            .collect();
+        let r = category_chart(&l, None, CategoryStatistic::Count).unwrap();
+        let counts: Vec<f64> = r.categories.iter().map(|c| c.value).collect();
+        assert_eq!(counts, vec![3.0, 2.0, 1.0]);
+        assert!((r.categories[0].percent.unwrap() - 50.0).abs() < 1e-12);
+        let v = [
+            Some(1.0),
+            Some(2.0),
+            Some(3.0),
+            None,
+            Some(5.0),
+            Some(4.0),
+            Some(9.0),
+        ];
+        let r = category_chart(&l, Some(&v), CategoryStatistic::Sum).unwrap();
+        // c'nin tek değeri eksik: kategori düşer.
+        assert_eq!(r.categories.len(), 2);
+        assert_eq!(r.categories[0].value, 9.0);
+        assert!((r.categories[1].percent.unwrap() - 40.0).abs() < 1e-12);
+        let r = category_chart(&l, Some(&v), CategoryStatistic::Mean).unwrap();
+        assert_eq!(r.categories[1].value, 3.0);
+        assert!(r.categories[0].percent.is_none());
+        assert!(category_chart(&l, None, CategoryStatistic::Mean).is_err());
     }
 }

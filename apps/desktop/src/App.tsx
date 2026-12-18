@@ -7,6 +7,7 @@ import { LinearityDialog } from "./components/LinearityDialog";
 import { CorrelationDialog } from "./components/CorrelationDialog";
 import { BoxPlotDialog, type GroupGraphKind } from "./components/BoxPlotDialog";
 import { ScatterDialog } from "./components/ScatterDialog";
+import { CategoryChartDialog, type CategoryKind } from "./components/CategoryCharts";
 import { FittedLineDialog } from "./components/FittedLineDialog";
 import { RunChartDialog } from "./components/RunChartDialog";
 import { MultiVariDialog } from "./components/MultiVariDialog";
@@ -115,6 +116,10 @@ function specTitle(spec: AnalysisSpec): MessageKey {
       return "ivl.title";
     case "scatter_plot":
       return "scatter.title";
+    case "bar_chart":
+      return "bar.title";
+    case "pie_chart":
+      return "pie.title";
     case "power_sample_size":
       return "power.title";
     case "attribute_chart":
@@ -192,6 +197,7 @@ export default function App() {
   const [boxOpen, setBoxOpen] = useState(false);
   const [groupGraph, setGroupGraph] = useState<GroupGraphKind | null>(null);
   const [scatterOpen, setScatterOpen] = useState(false);
+  const [categoryChart, setCategoryChart] = useState<CategoryKind | null>(null);
   const [mvOpen, setMvOpen] = useState(false);
   const [tolOpen, setTolOpen] = useState(false);
   const [glmOpen, setGlmOpen] = useState(false);
@@ -339,6 +345,7 @@ export default function App() {
     setBoxOpen(false);
     setGroupGraph(null);
     setScatterOpen(false);
+    setCategoryChart(null);
     setMvOpen(false);
     setTolOpen(false);
     setGlmOpen(false);
@@ -580,6 +587,8 @@ export default function App() {
         { label: `${t("ivp.title")}…`, onSelect: () => setGroupGraph("individual_value_plot") },
         { label: `${t("ivl.title")}…`, onSelect: () => setGroupGraph("interval_plot") },
         { label: `${t("scatter.title")}…`, onSelect: () => setScatterOpen(true) },
+        { label: `${t("bar.title")}…`, onSelect: () => setCategoryChart("bar_chart") },
+        { label: `${t("pie.title")}…`, onSelect: () => setCategoryChart("pie_chart") },
         { label: t("menu.probability"), onSelect: () => setDialog("probability_plot") },
         { label: t("menu.distid"), onSelect: () => setDialog("distribution_identification") },
         { label: t("menu.correlation"), onSelect: () => setCorrOpen(true) },
@@ -845,6 +854,9 @@ export default function App() {
         {boxOpen && <BoxPlotDialog worksheet={worksheet} onRun={run} onClose={() => setBoxOpen(false)} />}
         {groupGraph && <BoxPlotDialog key={groupGraph} kind={groupGraph} worksheet={worksheet} onRun={run} onClose={() => setGroupGraph(null)} />}
         {scatterOpen && <ScatterDialog worksheet={worksheet} onRun={run} onClose={() => setScatterOpen(false)} />}
+        {categoryChart && (
+          <CategoryChartDialog key={categoryChart} kind={categoryChart} worksheet={worksheet} onRun={run} onClose={() => setCategoryChart(null)} />
+        )}
         {corrOpen && <CorrelationDialog worksheet={worksheet} onRun={run} onClose={() => setCorrOpen(false)} />}
         {logitOpen && <LogisticDialog worksheet={worksheet} onRun={run} onClose={() => setLogitOpen(false)} />}
         {type1Open && <Type1Dialog worksheet={worksheet} onRun={run} onClose={() => setType1Open(false)} />}

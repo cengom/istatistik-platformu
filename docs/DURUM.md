@@ -74,15 +74,15 @@ mimari `docs/MIMARI.md`, sayısal doğrulama ve tanımlar
   (yeterlilik özet raporuna son 25 alt grup ve süreç yayılımı grafikleri),
   67 (işaret, Mood medyan ve Friedman testleri), 68 (tek yönlü
   ANOVA'da Fisher LSD ve Games-Howell), 69 (Dunnett: kontrole karşı
-  karşılaştırma), 70 (Grubbs aykırı değer testi), 71 (olasılık dağılımı hesaplayıcı), son PR (serpme, bireysel değer ve
-  aralık grafikleri).
+  karşılaştırma), 70 (Grubbs aykırı değer testi), 71 (olasılık dağılımı hesaplayıcı), 72 (serpme, bireysel değer ve
+  aralık grafikleri), son PR (çubuk ve pasta grafikleri).
 - Görünüm ve hız işi ayrı yürüyor (koyu tema, kenar çubuğu, lib/plot ile
   hızlı çizim). Yeni grafiklerde `lib/plot.ts` (`linePath`, `maxOf`,
   `circlesPath`) kullanılır; App.css'te renk yerine değişkenler.
 
 ## Sıradaki iş (kaldığı yerden)
 
-1. Temel grafikler (çubuk, pasta, zaman serisi, olasılık dağılım grafiği,
+1. Temel grafikler (zaman serisi, olasılık dağılım grafiği,
    grafiksel özet); sonra Ö2 ve Ö3 dalgaları.
 
 ## Hız ve arayüz (18 Aralık 2026)
