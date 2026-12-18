@@ -11,6 +11,7 @@
 //! - Her yöntem NIST StRD sertifikalı değerleriyle otomatik test edilir.
 
 pub mod acceptance;
+pub mod acceptance_var;
 pub mod agreement;
 pub mod anova;
 pub mod categorical;
