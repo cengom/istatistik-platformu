@@ -1,5 +1,5 @@
 import type { AnalysisRecord, AnalysisSpec, RegressionResult, Summary } from "../engine/types";
-import { useMemo, useRef, useState } from "react";
+import { memo, useCallback, useMemo, useRef, useState } from "react";
 import { copySection, copySvgImage } from "../lib/clipboard";
 import { type ResultSummary, type Tone, summarize } from "../lib/summary";
 import { CapabilityView, DistributionCapabilityView } from "./CapabilityView";
@@ -469,7 +469,12 @@ function SummaryCard({ summary }: { summary: ResultSummary }) {
   );
 }
 
-function Entry({ e, stale, onRerun }: { e: OutputEntry; stale: boolean; onRerun: (spec: AnalysisSpec) => void }) {
+/**
+ * Tek çıktı kartı. `memo`: çalışma sayfasında her tuşta App yeniden çizilir;
+ * kayıt ve "güncel değil" durumu değişmedikçe kartlar (grafikler, tablolar)
+ * yeniden çizilmez.
+ */
+const Entry = memo(function Entry({ e, stale, onRerun }: { e: OutputEntry; stale: boolean; onRerun: (spec: AnalysisSpec) => void }) {
   const { t, locale } = useI18n();
   const ref = useRef<HTMLElement>(null);
   const r = e.record!;
@@ -727,7 +732,7 @@ function Entry({ e, stale, onRerun }: { e: OutputEntry; stale: boolean; onRerun:
       )}
     </section>
   );
-}
+});
 
 /** Çıktı kaydının sayfadaki kimliği (hata kayıtlarında sıra numarası). */
 export const entryKey = (e: OutputEntry, i: number) => e.record?.id ?? `err${i}`;
@@ -741,6 +746,10 @@ export const isStale = (e: OutputEntry, currentDataKey: string) =>
 
 export function OutputPane({ entries, currentDataKey, onRerun }: PaneProps) {
   const { t } = useI18n();
+  // Kartlara sabit bir geri çağırma verilir ki `memo` işe yarasın.
+  const rerunRef = useRef(onRerun);
+  rerunRef.current = onRerun;
+  const rerun = useCallback((spec: AnalysisSpec) => rerunRef.current(spec), []);
   if (entries.length === 0) return <p className="muted">{t("output.empty")}</p>;
   return (
     <div className="output-list">
@@ -750,7 +759,7 @@ export function OutputPane({ entries, currentDataKey, onRerun }: PaneProps) {
           {e.error ? (
             <section className="output-entry error">{e.error}</section>
           ) : (
-            <Entry e={e} stale={isStale(e, currentDataKey)} onRerun={onRerun} />
+            <Entry e={e} stale={isStale(e, currentDataKey)} onRerun={rerun} />
           )}
         </div>
       ))}
