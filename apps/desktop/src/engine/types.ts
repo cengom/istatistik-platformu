@@ -1343,3 +1343,49 @@ export interface ImportedFile {
   file_name: string;
   sheet?: string;
 }
+
+// Veri işlemleri. Kaynak: crates/engine/src/manipulate.rs
+export type Decimal = "dot" | "comma";
+export type Comparison = "eq" | "ne" | "lt" | "le" | "gt" | "ge" | "contains" | "missing" | "not_missing";
+export interface Condition {
+  column: string;
+  comparison: Comparison;
+  value: string;
+}
+export type RecodeFrom = { type: "value"; value: string } | { type: "range"; low: number; high: number };
+export interface RecodeRule {
+  from: RecodeFrom;
+  to: string;
+}
+export type RowStatisticKind = "sum" | "mean" | "std_dev" | "min" | "max" | "median" | "range" | "count" | "missing";
+export type Standardization = "z_score" | "center" | "scale" | "range01";
+
+export type DataOp =
+  | { op: "sort"; keys: { column: string; descending: boolean }[] }
+  | { op: "rank"; column: string; name: string }
+  | { op: "delete_rows"; rows: number[] }
+  | { op: "delete_columns"; columns: string[] }
+  | { op: "subset"; conditions: Condition[]; combine: "all" | "any"; keep: boolean }
+  | { op: "stack"; columns: string[]; name: string; subscripts: string | null }
+  | { op: "unstack"; data: string; by: string }
+  | { op: "recode"; column: string; rules: RecodeRule[]; unmatched: "keep" | "missing"; name: string }
+  | { op: "to_numeric"; column: string }
+  | { op: "to_text"; column: string }
+  | { op: "concatenate"; columns: string[]; separator: string; name: string }
+  | { op: "sequence"; name: string; from: number; to: number; step: number; each: number; times: number }
+  | { op: "text_pattern"; name: string; values: string[]; each: number; times: number }
+  | { op: "row_statistic"; columns: string[]; statistic: RowStatisticKind; name: string }
+  | { op: "standardize"; column: string; method: Standardization; name: string }
+  | { op: "indicators"; column: string };
+
+export interface Transform {
+  op: DataOp;
+  id_seed: string;
+  decimal: Decimal;
+}
+
+export interface TransformResult {
+  worksheet: Worksheet;
+  lost: number;
+  rows_affected: number;
+}

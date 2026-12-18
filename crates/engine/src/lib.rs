@@ -28,6 +28,7 @@ pub mod hypothesis;
 pub mod import;
 pub mod linearity;
 pub mod logistic;
+pub mod manipulate;
 pub mod multivari;
 pub mod nonparametric;
 pub mod numeric;

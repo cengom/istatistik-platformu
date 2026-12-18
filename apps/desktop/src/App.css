@@ -174,3 +174,8 @@ table.result td.text { text-align: left; color: #4b5563; }
 
 .transform-box { border-left: 3px solid #b45309; background: #fdf6ec; padding: 6px 10px; margin: 6px 0 10px; }
 .transform-box p { margin: 2px 0; }
+.dialog table.rules { width: 100%; border-collapse: collapse; margin: 8px 0; }
+.dialog table.rules th { font-size: 12px; font-weight: normal; color: var(--muted); text-align: left; padding: 0 4px 4px; }
+.dialog table.rules td { padding: 2px 4px; }
+.dialog table.rules input { width: 100%; box-sizing: border-box; }
+.dialog textarea { font: inherit; padding: 4px 6px; border: 1px solid var(--line); border-radius: 4px; resize: vertical; }

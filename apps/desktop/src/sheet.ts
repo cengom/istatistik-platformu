@@ -120,3 +120,60 @@ export function fromWorksheet(ws: Worksheet, locale: string, minRows = 40): Shee
     }),
   };
 }
+
+const isEmptyColumn = (c: SheetColumn) => c.cells.every((v) => v.trim() === "");
+
+/**
+ * Veri işleminden dönen sayfayı tabloya yerleştirir. Var olan sütunlar
+ * yerinde güncellenir, motorun sildiği sütunlar kalkar, boş sütunlar
+ * (motora gönderilmeyenler) korunur. Yeni sütunlar son dolu sütunun
+ * sağındaki boş sütunlara yazılır; yer yoksa sona eklenir.
+ */
+export function mergeTransformed(old: SheetState, ws: Worksheet, locale: string): SheetState {
+  const fresh = fromWorksheet(ws, locale, old.rows);
+  const byId = new Map(fresh.columns.map((c) => [c.id, c]));
+  const oldIds = new Set(old.columns.map((c) => c.id));
+  const added = fresh.columns.filter((c) => !oldIds.has(c.id));
+  const rows = fresh.rows;
+  const pad = (c: SheetColumn): SheetColumn => {
+    const cells = [...c.cells];
+    while (cells.length < rows) cells.push("");
+    return { ...c, cells };
+  };
+  let lastFilled = -1;
+  old.columns.forEach((c, j) => {
+    if (!isEmptyColumn(c)) lastFilled = j;
+  });
+  const columns: SheetColumn[] = [];
+  old.columns.forEach((c, j) => {
+    const updated = byId.get(c.id);
+    if (updated) columns.push(updated);
+    else if (isEmptyColumn(c)) {
+      // Boş sütun: sağdaysa yeni sütunlara yer açar, değilse korunur.
+      if (j > lastFilled && added.length > 0) columns.push(added.shift()!);
+      else columns.push(pad(c));
+    }
+    // Dolu olup motordan dönmeyen sütun silinmiştir.
+  });
+  columns.push(...added);
+  return { ...old, rows, columns };
+}
+
+/**
+ * "3, 5-8" gibi 1 tabanlı satır listesini 0 tabanlı sıralı dizine çevirir.
+ * Geçersiz parça varsa `null`.
+ */
+export function parseRowList(text: string): number[] | null {
+  const out = new Set<number>();
+  const parts = text.split(/[;,\s]+/).filter((p) => p !== "");
+  if (parts.length === 0) return null;
+  for (const p of parts) {
+    const m = /^(\d+)(?:[-–](\d+))?$/.exec(p);
+    if (!m) return null;
+    const a = Number(m[1]);
+    const b = m[2] === undefined ? a : Number(m[2]);
+    if (a < 1 || b < a || b - a > 1_000_000) return null;
+    for (let i = a; i <= b; i++) out.add(i - 1);
+  }
+  return [...out].sort((x, y) => x - y);
+}

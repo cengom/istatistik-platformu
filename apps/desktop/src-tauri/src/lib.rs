@@ -11,6 +11,7 @@ use stat_engine::StatError;
 use stat_engine::data::Worksheet;
 use stat_engine::doe::{self, DesignTable, FactorialDesignSpec};
 use stat_engine::import::{self, Cell, DelimitedOptions, Imported};
+use stat_engine::manipulate::{self, Transform, TransformResult};
 use stat_engine::project::{AnalysisId, AnalysisRecord, AnalysisSpec, Project};
 use stat_engine::rsm::{self, RsmDesignSpec};
 use tauri::{AppHandle, State};
@@ -100,6 +101,17 @@ fn design_create(spec: FactorialDesignSpec) -> Result<DesignTable, CommandError>
 #[tauri::command]
 fn rsm_design_create(spec: RsmDesignSpec) -> Result<DesignTable, CommandError> {
     Ok(rsm::rsm_design(&spec)?)
+}
+
+/// Çalışma sayfasına veri işlemi uygular (sırala, süz, yığ, yeniden kodla...).
+/// Proje durumuna dokunmaz; arayüz dönen sayfayı tabloya yazar, geri alma
+/// için eskisini saklar.
+#[tauri::command]
+fn worksheet_transform(
+    worksheet: Worksheet,
+    transform: Transform,
+) -> Result<TransformResult, CommandError> {
+    Ok(manipulate::apply(&worksheet, &transform)?)
 }
 
 fn io_err(e: impl std::fmt::Display) -> CommandError {
@@ -365,6 +377,7 @@ pub fn run() {
             analyses_clear,
             design_create,
             rsm_design_create,
+            worksheet_transform,
             worksheet_import,
             report_save
         ])

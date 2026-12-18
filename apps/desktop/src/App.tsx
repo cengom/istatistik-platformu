@@ -23,14 +23,16 @@ import { OptimizerDialog } from "./components/OptimizerDialog";
 import { GlmDialog } from "./components/GlmDialog";
 import { CATEGORICAL_KINDS, type CategoricalKind, CategoricalDialog } from "./components/CategoricalDialog";
 import { MenuButton } from "./components/MenuButton";
+import { CALC_KINDS, DATA_KINDS, DataDialog, type DataKind } from "./components/DataDialog";
+import { useUndoable } from "./lib/history";
 import { OutputPane, type OutputEntry } from "./components/OutputPane";
 import { QualityDialog, type QualityKind } from "./components/QualityDialog";
 import { SAMPLES, sampleSheet } from "./samples";
 import { WorksheetGrid } from "./components/WorksheetGrid";
-import { clearAnalyses, createDesign, createRsmDesign, importWorksheet, newProject, saveReport, openProject, putWorksheet, runAnalysis, saveProject } from "./engine/api";
-import type { AnalysisSpec, CommandError, DesignTable, HypothesisType } from "./engine/types";
+import { clearAnalyses, createDesign, createRsmDesign, importWorksheet, newProject, saveReport, openProject, putWorksheet, runAnalysis, saveProject, transformWorksheet } from "./engine/api";
+import type { AnalysisSpec, CommandError, DataOp, DesignTable, HypothesisType } from "./engine/types";
 import { I18nContext, type Lang, type MessageKey, localeOf, makeTranslator, type Translate } from "./i18n";
-import { emptySheet, fromWorksheet, newColumnId, toWorksheet, type SheetState } from "./sheet";
+import { emptySheet, fromWorksheet, mergeTransformed, newColumnId, toWorksheet, type SheetState } from "./sheet";
 import "./App.css";
 
 /** Kısayol gösterimi: macOS'ta ⌘, diğerlerinde Ctrl. */
@@ -134,7 +136,11 @@ export default function App() {
   const i18n = useMemo(() => ({ lang, t: makeTranslator(lang), locale: localeOf[lang] }), [lang]);
   const { t } = i18n;
 
-  const [sheet, setSheet] = useState<SheetState>(() => emptySheet(6, 40, t("sheet.columnDefault")));
+  // Çalışma sayfası geri al / yinele geçmişiyle tutulur.
+  const sheetHistory = useUndoable<SheetState>(() => emptySheet(6, 40, t("sheet.columnDefault")));
+  const sheet = sheetHistory.state;
+  const setSheet = sheetHistory.set;
+  const [dataKind, setDataKind] = useState<DataKind | null>(null);
   const [dialog, setDialog] = useState<DialogKind | null>(null);
   const [quality, setQuality] = useState<QualityKind | null>(null);
   const [hypothesis, setHypothesis] = useState<HypothesisType | null>(null);
@@ -199,7 +205,7 @@ export default function App() {
     try {
       await newProject();
       const fresh = emptySheet(6, 40, t("sheet.columnDefault"));
-      setSheet(fresh);
+      sheetHistory.reset(fresh);
       setEntries([]);
       setNote(null);
       setFileName(null);
@@ -218,7 +224,7 @@ export default function App() {
       const key = JSON.stringify(toWorksheet(next));
       const names = Object.fromEntries((ws?.columns ?? []).map((c) => [c.id, c.name]));
       const loaded = [...r.project.analyses].reverse().map((record) => ({ record, names, dataKey: key }));
-      setSheet(next);
+      sheetHistory.reset(next);
       setEntries(loaded);
       setNote(null);
       setFileName(r.file_name);
@@ -229,8 +235,8 @@ export default function App() {
   };
 
   // ⌘S / Ctrl+S kaydet, ⇧ ile farklı kaydet; ⌘O aç.
-  const keyRef = useRef({ save, open: () => guard(open) });
-  keyRef.current = { save, open: () => guard(open) };
+  const keyRef = useRef({ save, open: () => guard(open), undo: sheetHistory.undo, redo: sheetHistory.redo });
+  keyRef.current = { save, open: () => guard(open), undo: sheetHistory.undo, redo: sheetHistory.redo };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!(e.metaKey || e.ctrlKey)) return;
@@ -241,6 +247,12 @@ export default function App() {
       } else if (k === "o") {
         e.preventDefault();
         keyRef.current.open();
+      } else if (k === "z" || k === "y") {
+        // İletişim kutularındaki alanlarda tarayıcının kendi geri alması çalışır.
+        if (document.activeElement?.closest(".dialog")) return;
+        e.preventDefault();
+        if (k === "y" || e.shiftKey) keyRef.current.redo();
+        else keyRef.current.undo();
       }
     };
     window.addEventListener("keydown", onKey);
@@ -406,6 +418,29 @@ export default function App() {
     }
   };
 
+  /** Veri işlemini motorda uygular; sonuç geri alınabilir bir adım olarak yazılır. */
+  const applyData = async (op: DataOp, kind: DataKind) => {
+    setDataKind(null);
+    const title = t(`data.title.${kind}` as MessageKey);
+    try {
+      const r = await transformWorksheet(worksheet, {
+        op,
+        id_seed: newColumnId(),
+        decimal: i18n.locale.startsWith("tr") ? "comma" : "dot",
+      });
+      setSheet((s) => mergeTransformed(s, r.worksheet, i18n.locale));
+      const parts = [t("data.done", { title })];
+      if (r.rows_affected > 0) parts.push(t("data.rowsRemoved", { n: r.rows_affected }));
+      if (r.lost > 0) parts.push(t("data.lost", { n: r.lost }));
+      setNote(parts.join(" "));
+    } catch (e) {
+      setEntries((es) => [
+        { error: t("output.errorIn", { title, message: describeError(e, t) }), names: {}, dataKey },
+        ...es,
+      ]);
+    }
+  };
+
   const addColumn = () =>
     setSheet((s) => ({
       ...s,
@@ -441,6 +476,27 @@ export default function App() {
                 { label: t("menu.exportPdf"), onSelect: () => void exportReport("pdf") },
                 { label: t("menu.exportDocx"), onSelect: () => void exportReport("docx") },
               ]}
+            />
+            <MenuButton
+              label={t("menu.edit")}
+              items={[
+                { label: `${t("menu.undo")}  ${shortcut("Z")}`, onSelect: sheetHistory.undo },
+                { label: `${t("menu.redo")}  ${shortcut("Z", true)}`, onSelect: sheetHistory.redo },
+              ]}
+            />
+            <MenuButton
+              label={t("menu.data")}
+              items={DATA_KINDS.map((k) => ({
+                label: `${t(`data.title.${k}` as MessageKey)}…`,
+                onSelect: () => setDataKind(k),
+              }))}
+            />
+            <MenuButton
+              label={t("menu.calc")}
+              items={CALC_KINDS.map((k) => ({
+                label: `${t(`data.title.${k}` as MessageKey)}…`,
+                onSelect: () => setDataKind(k),
+              }))}
             />
             <MenuButton
               label={t("menu.stats")}
@@ -561,6 +617,12 @@ export default function App() {
             <section className="pane sheet-pane">
               <div className="pane-header">
                 <h2>{t("sheet.title")}</h2>
+                <button onClick={sheetHistory.undo} disabled={!sheetHistory.canUndo} title={shortcut("Z")}>
+                  {t("menu.undo")}
+                </button>
+                <button onClick={sheetHistory.redo} disabled={!sheetHistory.canRedo} title={shortcut("Z", true)}>
+                  {t("menu.redo")}
+                </button>
                 <button onClick={addColumn}>{t("sheet.addColumn")}</button>
                 <button onClick={addRows}>{t("sheet.addRows")}</button>
                 <button onClick={() => setMaxed(maxed === "sheet" ? null : "sheet")}>
@@ -572,6 +634,15 @@ export default function App() {
             </section>
           )}
         </main>
+        {dataKind && (
+          <DataDialog
+            key={dataKind}
+            kind={dataKind}
+            worksheet={worksheet}
+            onApply={(op) => void applyData(op, dataKind)}
+            onClose={() => setDataKind(null)}
+          />
+        )}
         {quality && (
           <QualityDialog kind={quality} worksheet={worksheet} onRun={run} onClose={() => setQuality(null)} />
         )}
