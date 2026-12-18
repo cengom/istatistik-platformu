@@ -5,7 +5,7 @@ import { CapabilityView, DistributionCapabilityView } from "./CapabilityView";
 import { IdentificationView } from "./IdentificationView";
 import { NonparametricView, nonparametricTitle } from "./NonparametricView";
 import { PowerView } from "./PowerView";
-import { AttributeChartView, ControlChartView, type CopyFactory } from "./ControlChartView";
+import { AttributeChartView, BetweenWithinView, ControlChartView, type CopyFactory } from "./ControlChartView";
 import { HistogramView } from "./HistogramView";
 import { ResidualPlots } from "./ResidualPlots";
 import { ParetoView, ProbabilityView } from "./GraphViews";
@@ -117,6 +117,8 @@ function observations(r: AnalysisRecord): number | null {
       return r.output.result.n;
     case "time_weighted_chart":
       return r.output.result.points.reduce((a, p) => a + p.size, 0);
+    case "between_within_chart":
+      return r.output.result.within.points.reduce((a, p) => a + p.size, 0);
     case "gage_rr": {
       const g = r.output.result;
       return g.parts * g.operators * g.replicates;
@@ -177,6 +179,7 @@ const TITLES: Record<AnalysisRecord["output"]["kind"], MessageKey> = {
   gage_linearity: "lin.title",
   gage_type1: "t1.title",
   time_weighted_chart: "tw.title",
+  between_within_chart: "bw.title",
   probability_plot: "prob.title",
   proportion_test: "cat.type.proportion_one",
   chi_square_independence: "cat.type.chi_independence",
@@ -632,6 +635,12 @@ function Entry({ e, stale, onRerun }: { e: OutputEntry; stale: boolean; onRerun:
         />
       )}
       {r.output.kind === "gage_rr" && <GageView result={r.output.result} />}
+      {r.output.kind === "between_within_chart" && (
+        <BetweenWithinView
+          result={r.output.result}
+          copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />}
+        />
+      )}
       {r.output.kind === "time_weighted_chart" && (
         <TimeWeightedView
           result={r.output.result}

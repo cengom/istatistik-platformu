@@ -225,6 +225,16 @@ pub enum AnalysisSpec {
         #[serde(default)]
         tests: TestSettings,
     },
+    /// Gruplar arası/içi kontrol grafikleri (I-MR-R ya da I-MR-S).
+    BetweenWithinChart {
+        worksheet: WorksheetId,
+        column: ColumnId,
+        subgroup: SubgroupSpec,
+        /// Alt grup içi grafik: `range` (R̄ ile σ) ya da `std_dev` (S̄ ile σ).
+        within: BetweenWithinDispersion,
+        #[serde(default)]
+        tests: TestSettings,
+    },
     /// Zaman ağırlıklı kontrol grafiği (EWMA ya da CUSUM).
     TimeWeightedChart {
         worksheet: WorksheetId,
@@ -642,6 +652,13 @@ pub enum HypothesisSpec {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+pub enum BetweenWithinDispersion {
+    Range,
+    StdDev,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum ChartType {
     /// Bireysel değerler ve hareketli açıklık.
     IMr,
@@ -709,6 +726,9 @@ pub enum AnalysisOutput {
     },
     TimeWeightedChart {
         result: time_weighted::TimeWeightedResult,
+    },
+    BetweenWithinChart {
+        result: charts::BetweenWithinResult,
     },
     Capability {
         result: Box<CapabilityResult>,
@@ -1060,6 +1080,23 @@ impl AnalysisSpec {
                     )?,
                 };
                 Ok(AnalysisOutput::ControlChart { result })
+            }
+            AnalysisSpec::BetweenWithinChart {
+                worksheet,
+                column,
+                subgroup,
+                within,
+                tests,
+            } => {
+                let ws = project.worksheet(worksheet)?;
+                let groups = subgroups(ws, column, subgroup)?;
+                let (kind, method) = match within {
+                    BetweenWithinDispersion::Range => (SeriesKind::Range, SigmaMethod::RBar),
+                    BetweenWithinDispersion::StdDev => (SeriesKind::StdDev, SigmaMethod::SBar),
+                };
+                Ok(AnalysisOutput::BetweenWithinChart {
+                    result: charts::between_within(&groups, kind, method, tests)?,
+                })
             }
             AnalysisSpec::CapabilityReport {
                 worksheet,
@@ -2315,6 +2352,23 @@ mod tests {
         )
         .unwrap();
         assert!(spec.run(&p).is_err());
+    }
+
+    #[test]
+    fn between_within_spec_runs() {
+        let p = sample_project();
+        let spec: AnalysisSpec = serde_json::from_str(
+            r#"{"kind":"between_within_chart","worksheet":"ws1","column":"x",
+                "subgroup":{"by":"size","size":2},"within":"std_dev"}"#,
+        )
+        .unwrap();
+        let AnalysisOutput::BetweenWithinChart { result } = spec.run(&p).unwrap() else {
+            panic!("wrong output kind");
+        };
+        // Ortalamalar 1,5; 3,5; 5 → merkez 10/3.
+        assert!((result.mean - 10.0 / 3.0).abs() < 1e-14);
+        assert_eq!(result.means.points.len(), 3);
+        assert_eq!(result.within.kind, SeriesKind::StdDev);
     }
 
     #[test]

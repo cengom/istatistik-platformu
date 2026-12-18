@@ -1128,6 +1128,17 @@ const tr = {
   "attr.help.laney_p": "Büyük örneklemlerde P grafiği sınırları çok dar kalıyorsa kullanın; sınırlar gözlenen yayılıma (σz) göre genişletilir.",
   "attr.help.laney_u": "Büyük örneklemlerde U grafiği sınırları çok dar kalıyorsa kullanın; sınırlar gözlenen yayılıma (σz) göre genişletilir.",
   "attr.laneyNote": "σz, noktalar arası gerçek yayılımın binom/Poisson modelinin beklediğine oranıdır. 1'den büyükse aşırı yayılım vardır ve P/U grafiği yanlış alarm verir; 1'e yakınsa P/U ile aynı sonuç çıkar.",
+  "bw.title": "Gruplar arası/içi kontrol grafiği (I-MR-R/S)",
+  "bw.sigmaWithin": "σ iç",
+  "bw.sigmaBetween": "σ arası",
+  "bw.sigmaTotal": "σ toplam",
+  "bw.meansChart": "Alt grup ortalamaları (I grafiği)",
+  "bw.mrChart": "Ortalamaların hareketli açıklığı",
+  "bw.withinR": "Alt grup içi açıklık (R)",
+  "bw.withinS": "Alt grup içi standart sapma (S)",
+  "bw.note": "Ortalamaların sınırları alt grup içi yayılımdan değil, ortalamaların kendi hareketli açıklığından hesaplanır. Partiler, kalıplar ya da günler arasında doğal bir fark varsa X̄ grafiği yanlış alarm verir; bu grafik o farkı süreç değişkenliğinin parçası sayar.",
+  "dialog.chart.imr_r": "Gruplar arası/içi, iç açıklık (I-MR-R)",
+  "dialog.chart.imr_s": "Gruplar arası/içi, iç standart sapma (I-MR-S)",
 };
 
 export type MessageKey = keyof typeof tr;
@@ -2257,6 +2268,17 @@ const en: Record<MessageKey, string> = {
   "attr.help.laney_p": "Use when P chart limits are too narrow for large samples; limits are widened by the observed variation (σz).",
   "attr.help.laney_u": "Use when U chart limits are too narrow for large samples; limits are widened by the observed variation (σz).",
   "attr.laneyNote": "σz is the ratio of actual point-to-point variation to what the binomial/Poisson model expects. Above 1 means overdispersion, so the P/U chart gives false alarms; near 1 it matches the P/U chart.",
+  "bw.title": "Between/within control chart (I-MR-R/S)",
+  "bw.sigmaWithin": "σ within",
+  "bw.sigmaBetween": "σ between",
+  "bw.sigmaTotal": "σ total",
+  "bw.meansChart": "Subgroup means (I chart)",
+  "bw.mrChart": "Moving range of means",
+  "bw.withinR": "Within-subgroup range (R)",
+  "bw.withinS": "Within-subgroup standard deviation (S)",
+  "bw.note": "Limits for the means come from the moving range of the means themselves, not from within-subgroup variation. When batches, cavities or days differ naturally, the X̄ chart gives false alarms; this chart treats that difference as part of process variation.",
+  "dialog.chart.imr_r": "Between/within, within range (I-MR-R)",
+  "dialog.chart.imr_s": "Between/within, within standard deviation (I-MR-S)",
 };
 
 export type Lang = "tr" | "en";
