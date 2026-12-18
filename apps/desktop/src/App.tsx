@@ -28,7 +28,8 @@ import { useUndoable } from "./lib/history";
 import { TallyDialog } from "./components/TallyView";
 import { AcceptanceDialog } from "./components/AcceptanceView";
 import { CauseEffectDialog } from "./components/CauseEffectView";
-import { OutputPane, type OutputEntry } from "./components/OutputPane";
+import { entryKey, isStale, OutputPane, type OutputEntry } from "./components/OutputPane";
+import { type AnalysisGroup, ICONS, type ResultItem, Sidebar } from "./components/Sidebar";
 import { QualityDialog, type QualityKind } from "./components/QualityDialog";
 import { SAMPLES, sampleSheet } from "./samples";
 import { WorksheetGrid } from "./components/WorksheetGrid";
@@ -36,6 +37,7 @@ import { clearAnalyses, createDesign, createRsmDesign, importWorksheet, newProje
 import type { AnalysisSpec, CommandError, DataOp, DesignTable, HypothesisType } from "./engine/types";
 import { I18nContext, type Lang, type MessageKey, localeOf, makeTranslator, type Translate } from "./i18n";
 import { emptySheet, fromWorksheet, mergeTransformed, newColumnId, toWorksheet, worksheetKey, type SheetState } from "./sheet";
+import { THEME_CHOICES, type ThemeChoice, useTheme } from "./lib/theme";
 import "./App.css";
 
 /** Kısayol gösterimi: macOS'ta ⌘, diğerlerinde Ctrl. */
@@ -146,6 +148,7 @@ function specTitle(spec: AnalysisSpec): MessageKey {
 
 export default function App() {
   const [lang, setLang] = useState<Lang>("tr");
+  const [theme, setTheme] = useTheme();
   const i18n = useMemo(() => ({ lang, t: makeTranslator(lang), locale: localeOf[lang] }), [lang]);
   const { t } = i18n;
 
@@ -253,6 +256,7 @@ export default function App() {
   };
 
   // ⌘S / Ctrl+S kaydet, ⇧ ile farklı kaydet; ⌘O aç.
+  const searchRef = useRef<HTMLInputElement>(null);
   const keyRef = useRef({ save, open: () => guard(open), undo: sheetHistory.undo, redo: sheetHistory.redo });
   keyRef.current = { save, open: () => guard(open), undo: sheetHistory.undo, redo: sheetHistory.redo };
   useEffect(() => {
@@ -265,6 +269,11 @@ export default function App() {
       } else if (k === "o") {
         e.preventDefault();
         keyRef.current.open();
+      } else if (k === "k") {
+        // Analiz arama kutusu (kenar çubuğu).
+        e.preventDefault();
+        searchRef.current?.focus();
+        searchRef.current?.select();
       } else if (k === "z" || k === "y") {
         // İletişim kutularındaki alanlarda tarayıcının kendi geri alması çalışır.
         if (document.activeElement?.closest(".dialog")) return;
@@ -500,6 +509,101 @@ export default function App() {
       columns: s.columns.map((c) => ({ ...c, cells: [...c.cells, ...Array(10).fill("")] })),
     }));
 
+  // Kenar çubuğundaki sonuç listesi: çıktıyla aynı sıra (en yeni üstte).
+  const results: ResultItem[] = entries.map((e, i) => ({
+    key: entryKey(e, i),
+    title: e.record ? t(specTitle(e.record.spec)) : t("side.error"),
+    time: e.record ? new Date(e.record.created_at).toLocaleTimeString(i18n.locale, { hour: "2-digit", minute: "2-digit" }) : "",
+    state: e.error ? "error" : isStale(e, dataKey) ? "stale" : "ok",
+  }));
+  const showResult = (key: string) => {
+    if (maxed === "sheet") setMaxed(null);
+    requestAnimationFrame(() =>
+      outputRef.current?.querySelector(`[data-entry="${CSS.escape(key)}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" }),
+    );
+  };
+
+  // Analiz grupları: kenar çubuğunda listelenir ve aranır.
+  const analysisGroups: AnalysisGroup[] = [
+    {
+      id: "stats",
+      label: t("menu.stats"),
+      icon: ICONS.stats,
+      items: [
+        { label: t("menu.descriptive"), onSelect: () => setDialog("descriptive") },
+        { label: `${t("tally.title")}…`, onSelect: () => setTallyOpen(true) },
+        { label: t("menu.histogram"), onSelect: () => setDialog("histogram") },
+        { label: t("menu.boxplot"), onSelect: () => setBoxOpen(true) },
+        { label: t("menu.probability"), onSelect: () => setDialog("probability_plot") },
+        { label: t("menu.distid"), onSelect: () => setDialog("distribution_identification") },
+        { label: t("menu.correlation"), onSelect: () => setCorrOpen(true) },
+        { label: t("menu.regression"), onSelect: () => setDialog("regression") },
+        { label: t("menu.stepwise"), onSelect: () => setStepOpen(true) },
+        { label: t("menu.fittedLine"), onSelect: () => setFitOpen(true) },
+        { label: t("menu.logistic"), onSelect: () => setLogitOpen(true) },
+        { label: t("menu.anova"), onSelect: () => setFactorDialog("one_way_anova") },
+        { label: t("menu.anova2"), onSelect: () => setFactorDialog("two_way_anova") },
+        { label: t("menu.glm"), onSelect: () => setGlmOpen(true) },
+        { label: t("menu.eqvar"), onSelect: () => setFactorDialog("equal_variances") },
+      ],
+    },
+    {
+      id: "basic",
+      label: t("menu.basic"),
+      icon: ICONS.tests,
+      items: [
+        ...HYPOTHESIS_TYPES.map((h) => ({
+          label: `${t(`hyp.type.${h}` as MessageKey)}…`,
+          onSelect: () => setHypothesis(h),
+        })),
+        ...CATEGORICAL_KINDS.map((k) => ({
+          label: `${t(`cat.type.${k}` as MessageKey)}…`,
+          onSelect: () => setCategorical(k),
+        })),
+        ...NONPARAMETRIC_KINDS.map((k) => ({
+          label: `${t(`np.type.${k}` as MessageKey)}…`,
+          onSelect: () => setNpKind(k),
+        })),
+        { label: t("menu.power"), onSelect: () => setPowerOpen(true) },
+      ],
+    },
+    {
+      id: "quality",
+      label: t("menu.quality"),
+      icon: ICONS.quality,
+      items: [
+        { label: t("menu.runChart"), onSelect: () => setRunOpen(true) },
+        { label: t("menu.multiVari"), onSelect: () => setMvOpen(true) },
+        { label: t("menu.controlChart"), onSelect: () => setQuality("control_chart") },
+        { label: t("menu.attributeChart"), onSelect: () => setAttrOpen(true) },
+        { label: t("menu.timeWeighted"), onSelect: () => setQuality("time_weighted") },
+        { label: t("menu.capability"), onSelect: () => setQuality("capability") },
+        { label: t("menu.capReport"), onSelect: () => setQuality("capability_report") },
+        { label: t("menu.attrCapability"), onSelect: () => setAttrCapOpen(true) },
+        { label: t("menu.tolerance"), onSelect: () => setTolOpen(true) },
+        { label: t("menu.gage"), onSelect: () => setFactorDialog("gage_rr") },
+        { label: t("menu.type1"), onSelect: () => setType1Open(true) },
+        { label: t("menu.linearity"), onSelect: () => setLinOpen(true) },
+        { label: t("menu.agreement"), onSelect: () => setAgreeOpen(true) },
+        { label: t("menu.pareto"), onSelect: () => setParetoOpen(true) },
+        { label: `${t("ce.title")}…`, onSelect: () => setCeOpen(true) },
+        { label: `${t("acc.title")}…`, onSelect: () => setAccOpen(true) },
+      ],
+    },
+    {
+      id: "doe",
+      label: t("menu.doe"),
+      icon: ICONS.doe,
+      items: [
+        { label: t("menu.doeCreate"), onSelect: () => setDoeDialog("create") },
+        { label: t("menu.doeAnalyze"), onSelect: () => setDoeDialog("analyze") },
+        { label: t("menu.rsmCreate"), onSelect: () => setDoeDialog("rsmCreate") },
+        { label: t("menu.rsmAnalyze"), onSelect: () => setDoeDialog("rsmAnalyze") },
+        { label: t("menu.optimizer"), onSelect: () => setDoeDialog("optimizer") },
+      ],
+    },
+  ];
+
   return (
     <I18nContext.Provider value={i18n}>
       <div className="app">
@@ -543,75 +647,6 @@ export default function App() {
                 onSelect: () => setDataKind(k),
               }))}
             />
-            <MenuButton
-              label={t("menu.stats")}
-              items={[
-                { label: t("menu.descriptive"), onSelect: () => setDialog("descriptive") },
-                { label: `${t("tally.title")}…`, onSelect: () => setTallyOpen(true) },
-                { label: t("menu.histogram"), onSelect: () => setDialog("histogram") },
-                { label: t("menu.boxplot"), onSelect: () => setBoxOpen(true) },
-                { label: t("menu.probability"), onSelect: () => setDialog("probability_plot") },
-                { label: t("menu.distid"), onSelect: () => setDialog("distribution_identification") },
-                { label: t("menu.correlation"), onSelect: () => setCorrOpen(true) },
-                { label: t("menu.regression"), onSelect: () => setDialog("regression") },
-                { label: t("menu.stepwise"), onSelect: () => setStepOpen(true) },
-                { label: t("menu.fittedLine"), onSelect: () => setFitOpen(true) },
-                { label: t("menu.logistic"), onSelect: () => setLogitOpen(true) },
-                { label: t("menu.anova"), onSelect: () => setFactorDialog("one_way_anova") },
-                { label: t("menu.anova2"), onSelect: () => setFactorDialog("two_way_anova") },
-                { label: t("menu.glm"), onSelect: () => setGlmOpen(true) },
-                { label: t("menu.eqvar"), onSelect: () => setFactorDialog("equal_variances") },
-              ]}
-            />
-            <MenuButton
-              label={t("menu.basic")}
-              items={[
-                ...HYPOTHESIS_TYPES.map((h) => ({
-                  label: `${t(`hyp.type.${h}` as MessageKey)}…`,
-                  onSelect: () => setHypothesis(h),
-                })),
-                ...CATEGORICAL_KINDS.map((k) => ({
-                  label: `${t(`cat.type.${k}` as MessageKey)}…`,
-                  onSelect: () => setCategorical(k),
-                })),
-                ...NONPARAMETRIC_KINDS.map((k) => ({
-                  label: `${t(`np.type.${k}` as MessageKey)}…`,
-                  onSelect: () => setNpKind(k),
-                })),
-                { label: t("menu.power"), onSelect: () => setPowerOpen(true) },
-              ]}
-            />
-            <MenuButton
-              label={t("menu.quality")}
-              items={[
-                { label: t("menu.runChart"), onSelect: () => setRunOpen(true) },
-                { label: t("menu.multiVari"), onSelect: () => setMvOpen(true) },
-                { label: t("menu.controlChart"), onSelect: () => setQuality("control_chart") },
-                { label: t("menu.attributeChart"), onSelect: () => setAttrOpen(true) },
-                { label: t("menu.timeWeighted"), onSelect: () => setQuality("time_weighted") },
-                { label: t("menu.capability"), onSelect: () => setQuality("capability") },
-                { label: t("menu.capReport"), onSelect: () => setQuality("capability_report") },
-                { label: t("menu.attrCapability"), onSelect: () => setAttrCapOpen(true) },
-                { label: t("menu.tolerance"), onSelect: () => setTolOpen(true) },
-                { label: t("menu.gage"), onSelect: () => setFactorDialog("gage_rr") },
-                { label: t("menu.type1"), onSelect: () => setType1Open(true) },
-                { label: t("menu.linearity"), onSelect: () => setLinOpen(true) },
-                { label: t("menu.agreement"), onSelect: () => setAgreeOpen(true) },
-                { label: t("menu.pareto"), onSelect: () => setParetoOpen(true) },
-                { label: `${t("ce.title")}…`, onSelect: () => setCeOpen(true) },
-                { label: `${t("acc.title")}…`, onSelect: () => setAccOpen(true) },
-              ]}
-            />
-            <MenuButton
-              label={t("menu.doe")}
-              items={[
-                { label: t("menu.doeCreate"), onSelect: () => setDoeDialog("create") },
-                { label: t("menu.doeAnalyze"), onSelect: () => setDoeDialog("analyze") },
-                { label: t("menu.rsmCreate"), onSelect: () => setDoeDialog("rsmCreate") },
-                { label: t("menu.rsmAnalyze"), onSelect: () => setDoeDialog("rsmAnalyze") },
-                { label: t("menu.optimizer"), onSelect: () => setDoeDialog("optimizer") },
-              ]}
-            />
           </div>
           <select className="samples" value="" onChange={(e) => loadSample(e.target.value)} aria-label={t("menu.samples")}>
             <option value="">{t("menu.samples")}</option>
@@ -624,10 +659,19 @@ export default function App() {
           <span className="file-state" title={dirty ? t("file.unsaved") : undefined}>
             {flash ?? `${fileName ?? t("file.untitled")}${dirty ? " •" : ""}`}
           </span>
+          <select className="theme" value={theme} onChange={(e) => setTheme(e.target.value as ThemeChoice)} aria-label={t("theme.label")}>
+            {THEME_CHOICES.map((c) => (
+              <option key={c} value={c}>
+                {t(`theme.${c}`)}
+              </option>
+            ))}
+          </select>
           <button className="lang" onClick={() => setLang(lang === "tr" ? "en" : "tr")}>
             {t("menu.language")}
           </button>
         </nav>
+        <div className="workspace">
+        <Sidebar ref={searchRef} groups={analysisGroups} results={results} onShowResult={showResult} />
         <main className="panes" ref={panesRef} style={paneStyle}>
           {maxed !== "sheet" && (
             <section className="pane output-pane">
@@ -687,6 +731,7 @@ export default function App() {
             </section>
           )}
         </main>
+        </div>
         {dataKind && (
           <DataDialog
             key={dataKind}
