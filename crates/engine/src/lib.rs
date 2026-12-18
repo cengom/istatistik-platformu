@@ -38,6 +38,7 @@ pub mod multivari;
 pub mod nonparametric;
 pub mod numeric;
 pub mod optimize;
+pub mod outlier;
 pub mod power;
 pub mod project;
 pub mod regression;
