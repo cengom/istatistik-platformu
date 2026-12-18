@@ -53,7 +53,7 @@ mimari `docs/MIMARI.md`, sayısal doğrulama ve tanımlar
 - **Temel testler:** t testleri, oran testleri, ki-kare, parametrik olmayan
   testler, eşit varyans testi, tek yönlü ANOVA, güç ve örneklem büyüklüğü.
 - **Kalite araçları:** kontrol grafikleri (I-MR, X̄-R, X̄-S), nitelik kontrol
-  grafikleri (P, NP, C, U), EWMA/CUSUM, süreç yeterliliği, yeterlilik özet
+  grafikleri (P, NP, C, U, Laney P′ ve U′), EWMA/CUSUM, süreç yeterliliği, yeterlilik özet
   raporu, nitelik yeterliliği, Pareto, neden-sonuç (balık kılçığı),
   nitelik ve değişken kabul örneklemesi (plan oluşturma/karşılaştırma, OC
   ve AOQ, ölçülen lotun kararı), Gage R&R (çaprazlı ve iç içe), tip 1
@@ -61,13 +61,30 @@ mimari `docs/MIMARI.md`, sayısal doğrulama ve tanımlar
 - **Deney tasarımı:** faktöriyel tasarım oluşturma/analiz, yanıt yüzeyi
   (CCD, Box–Behnken) oluşturma/analiz, yanıt optimizasyonu.
 
-## Son oturum (17 Aralık 2026)
+## Son oturum (18 Aralık 2026)
 
-- Birleşenler: PR 42 (iç içe Gage R&R), 43 (yeterlilik özet raporu), 44 (veri
-  içe aktarma), 45 (PDF/Word dışa aktarma), 46 (kurulum paketleri).
-- İlk paket derlemesi elle başlatıldı (Actions → "Kurulum paketleri");
-  sonucu bir sonraki oturumda kontrol edilecek, hata varsa düzeltilecek.
-- **Sıradaki işi kullanıcı seçecek:** yardım sayfaları mı, sonraki aşama mı.
+- Minitab menüleriyle karşılaştırılan eksik listesi önerilen sırayla
+  kapatılıyor. Birleşenler: PR 48 ve 50 (veri işleme: sıralama, alt küme,
+  yığma, yeniden kodlama, formüller, CSV/Excel dışa aktarma, sayım tablosu,
+  geri al), PR 53 (balık kılçığı, nitelik kabul örneklemesi), PR 55
+  (değişkenlere göre kabul örneklemesi), son PR (Laney P′/U′, gruplar
+  arası/içi motoru).
+- Görünüm ve hız işi ayrı yürüyor (koyu tema, kenar çubuğu, lib/plot ile
+  hızlı çizim). Yeni grafiklerde `lib/plot.ts` (`linePath`, `maxOf`,
+  `circlesPath`) kullanılır; App.css'te renk yerine değişkenler.
+
+## Sıradaki iş (kaldığı yerden)
+
+1. I-MR-R/S arayüzü: motor hazır (`spc::charts::between_within`);
+   `AnalysisSpec` türü, iletişim kutusu (Kontrol grafikleri) ve üç
+   grafikli görünüm eklenecek; `lib/summary.ts`'e özel neden sayımı.
+2. Yeterlilik: gruplar arası/içi (σ_toplam yukarıdaki fonksiyondan) ve
+   sixpack; Johnson dönüşümü; daha çok normal olmayan dağılım.
+3. Gage R&R ve öznitelik uyuşma çalışma sayfası oluşturma.
+4. Temel grafikler ve testler (serpme, aralık, bireysel değer, çubuk,
+   pasta, zaman serisi, olasılık dağılım grafiği, grafiksel özet, aykırı
+   değer testi, işaret/Mood/Friedman, Fisher/Dunnett/Games-Howell,
+   olasılık dağılımı hesaplayıcı); sonra Ö2 ve Ö3 dalgaları.
 
 ## Kalan sıra (F1)
 
