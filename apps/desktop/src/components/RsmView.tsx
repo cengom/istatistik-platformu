@@ -4,6 +4,7 @@ import { type MessageKey, useI18n } from "../i18n";
 import { formatNumber, formatP } from "../lib/numbers";
 import type { CopyFactory } from "./ControlChartView";
 import { niceTicks } from "./ResidualPlots";
+import { minOf, maxOf } from "../lib/plot";
 
 const FONT = "-apple-system, Segoe UI, sans-serif";
 /** Açıktan koyuya sıralı renk bantları (düşük yanıt açık). */
@@ -116,8 +117,8 @@ function ContourPlot({
   const x = (v: number) => P.l + ((v - xl) / (xh - xl)) * (W - P.l - P.r);
   const y = (v: number) => P.t + (1 - (v - yl) / (yh - yl)) * (H - P.t - P.b);
   const all = grid.z.flat();
-  const zl = Math.min(...all);
-  const zh = Math.max(...all);
+  const zl = minOf(all);
+  const zh = maxOf(all);
   const nb = BANDS.length;
   const band = (v: number) => (zh > zl ? Math.min(nb - 1, Math.floor(((v - zl) / (zh - zl)) * nb)) : 0);
   const cw = (W - P.l - P.r) / (xs.length - 1);

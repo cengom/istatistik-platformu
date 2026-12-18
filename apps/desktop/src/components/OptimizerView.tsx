@@ -3,6 +3,7 @@ import type { OptimizerResult, ResponseGoal } from "../engine/types";
 import { type MessageKey, useI18n } from "../i18n";
 import { formatNumber } from "../lib/numbers";
 import type { CopyFactory } from "./ControlChartView";
+import { minOf, maxOf } from "../lib/plot";
 
 const FONT = "-apple-system, Segoe UI, sans-serif";
 const LINE = "#1f4e8c";
@@ -31,8 +32,8 @@ function Profiles({ r, copyButton }: { r: OptimizerResult; copyButton?: CopyFact
   const title = t("opt.profiles");
   // Her satırın (yanıtın) ölçeği tüm faktörlerde ortaktır.
   const range = (vals: number[]) => {
-    const lo = Math.min(...vals);
-    const hi = Math.max(...vals);
+    const lo = minOf(vals);
+    const hi = maxOf(vals);
     const pad = (hi - lo) * 0.08 || Math.abs(hi) * 0.05 || 1;
     return [lo - pad, hi + pad];
   };

@@ -3,6 +3,7 @@ import type { ParetoResult, ProbabilityPlot } from "../engine/types";
 import { useI18n } from "../i18n";
 import { formatNumber, formatP } from "../lib/numbers";
 import type { CopyFactory } from "./ControlChartView";
+import { circlesPath, MARKER_LIMIT, maxOf, minOf } from "../lib/plot";
 
 const FONT = "-apple-system, Segoe UI, sans-serif";
 
@@ -98,8 +99,8 @@ export function ProbabilityView({ result: r, title, copyButton }: { result: Prob
   const zHi = Math.max(2.6, r.z[r.z.length - 1] + 0.2);
   const lineX = (z: number) => r.mean + r.std_dev * z;
   const xs = [...r.x, lineX(zLo), lineX(zHi)];
-  const xLo = Math.min(...xs);
-  const xHi = Math.max(...xs);
+  const xLo = minOf(xs);
+  const xHi = maxOf(xs);
   const x = (v: number) => P.l + ((v - xLo) / (xHi - xLo || 1)) * (W - P.l - P.r);
   const y = (z: number) => P.t + ((zHi - z) / (zHi - zLo)) * (H - P.t - P.b);
   const ad = r.test;
@@ -120,7 +121,8 @@ export function ProbabilityView({ result: r, title, copyButton }: { result: Prob
           </g>
         ))}
         <line x1={x(lineX(zLo))} y1={y(zLo)} x2={x(lineX(zHi))} y2={y(zHi)} stroke="#b42318" strokeWidth={1.2} />
-        {r.x.map((v, i) => (
+        {r.x.length > MARKER_LIMIT && <path d={circlesPath(r.x.map((v, i) => [x(v), y(r.z[i])]), 2.2)} fill="#1f2a44" />}
+        {r.x.length <= MARKER_LIMIT && r.x.map((v, i) => (
           <circle key={i} cx={x(v)} cy={y(r.z[i])} r={2.8} fill="#1f2a44">
             <title>
               {formatNumber(v, locale)} · {formatNumber(r.p[i] * 100, locale, 3)}%

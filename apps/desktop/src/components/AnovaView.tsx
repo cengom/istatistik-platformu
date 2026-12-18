@@ -14,6 +14,7 @@ import { type MessageKey, useI18n } from "../i18n";
 import { formatNumber, formatP } from "../lib/numbers";
 import type { CopyFactory } from "./ControlChartView";
 import { ResidualPlots } from "./ResidualPlots";
+import { minOf, maxOf } from "../lib/plot";
 
 const SOURCE_LABEL: Record<Source, MessageKey> = {
   factor: "anova.source.factor",
@@ -272,8 +273,8 @@ function TwoWayInteractionPlot({
   const lb = r.levels_b.map((l) => l.level);
   const means = r.cells.map((c) => c.mean).filter((m): m is number => m !== null);
   if (means.length === 0) return null;
-  const lo = Math.min(...means);
-  const hi = Math.max(...means);
+  const lo = minOf(means);
+  const hi = maxOf(means);
   const pad = (hi - lo) * 0.1 || 1;
   const W = 620;
   const legendRows = Math.ceil(lb.length / 4);
@@ -354,8 +355,8 @@ function MainEffects({ panels, copyButton }: { panels: [string, LevelMean[]][]; 
   const { t, locale } = useI18n();
   const ref = useRef<SVGSVGElement>(null);
   const all = panels.flatMap(([, l]) => l.map((x) => x.fitted_mean));
-  const lo = Math.min(...all);
-  const hi = Math.max(...all);
+  const lo = minOf(all);
+  const hi = maxOf(all);
   const pad = (hi - lo) * 0.12 || 1;
   const pw = 260;
   const ph = 180;
@@ -537,7 +538,7 @@ export function EqualVariancesView({
   const rowH = 26;
   const P = { l: 110, r: 30, t: 14, b: 34 };
   const H = P.t + k * rowH + P.b;
-  const hi = Math.max(...r.groups.map((g) => g.ci_upper));
+  const hi = maxOf(r.groups.map((g) => g.ci_upper));
   const x = (v: number) => P.l + (v / (hi * 1.05)) * (W - P.l - P.r);
   const lev = r.levene.p_value;
   return (

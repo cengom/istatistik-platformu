@@ -6,6 +6,7 @@
 // istatistik burada hesaplanmaz.
 
 import { svgToPng } from "./clipboard";
+import { maxOf } from "./plot";
 
 export type Block =
   | { kind: "title"; text: string }
@@ -149,7 +150,7 @@ export async function buildDocx(meta: ReportMeta, blocks: Block[]): Promise<Uint
         );
         break;
       case "table": {
-        const width = Math.max(...b.rows.map((r) => r.length));
+        const width = maxOf(b.rows.map((r) => r.length));
         if (width === 0) break;
         children.push(
           new d.Table({
@@ -243,7 +244,7 @@ export function pdfDefinition(meta: ReportMeta, blocks: Block[]): Record<string,
         content.push({ text: pdfText(b.text), margin: [0, 2, 0, 4] });
         break;
       case "table": {
-        const width = Math.max(...b.rows.map((r) => r.length));
+        const width = maxOf(b.rows.map((r) => r.length));
         if (width === 0) break;
         content.push({
           table: {

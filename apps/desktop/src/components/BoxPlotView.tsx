@@ -4,6 +4,7 @@ import { useI18n } from "../i18n";
 import { formatNumber } from "../lib/numbers";
 import type { CopyFactory } from "./ControlChartView";
 import { niceTicks } from "./ResidualPlots";
+import { minOf, maxOf } from "../lib/plot";
 
 const FONT = "-apple-system, Segoe UI, sans-serif";
 
@@ -15,8 +16,8 @@ export function BoxPlotView({ boxes, title, copyButton }: { boxes: BoxStats[]; t
   // Kutular çizim alanını eşit paylaşır (tek kutu ortada durur).
   const slot = (W - P.l - P.r) / boxes.length;
   const H = 340;
-  const lo = Math.min(...boxes.map((b) => b.min));
-  const hi = Math.max(...boxes.map((b) => b.max));
+  const lo = minOf(boxes.map((b) => b.min));
+  const hi = maxOf(boxes.map((b) => b.max));
   const d = (hi - lo) * 0.06 || 1;
   const [yl, yh] = [lo - d, hi + d];
   const y = (v: number) => P.t + (1 - (v - yl) / (yh - yl)) * (H - P.t - P.b);

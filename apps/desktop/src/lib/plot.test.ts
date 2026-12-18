@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { circlesPath, linePath, stepPath } from "./plot";
+import { circlesPath, linePath, maxOf, minOf, stepPath } from "./plot";
 
 describe("linePath", () => {
   it("az noktada her noktayı yazar ve boş değerde çizgiyi böler", () => {
@@ -33,5 +33,20 @@ describe("stepPath", () => {
 describe("circlesPath", () => {
   it("her daire için iki yay yazar", () => {
     expect(circlesPath([[10, 20]], 2)).toBe("M8,20a2,2 0 1,0 4,0a2,2 0 1,0 -4,0");
+  });
+});
+
+describe("minOf / maxOf", () => {
+  it("yığın taşırmadan çok büyük dizide çalışır", () => {
+    const big = Array.from({ length: 300_000 }, (_, i) => i - 1000);
+    expect(minOf(big)).toBe(-1000);
+    expect(maxOf(big)).toBe(298_999);
+    expect(minOf([])).toBe(Infinity);
+  });
+});
+
+describe("circlesPath örtüşme", () => {
+  it("aynı yarım piksele düşen noktaları bir kez çizer", () => {
+    expect(circlesPath([[10, 20], [10.1, 20.1], [30, 20]], 2).match(/M/g)?.length).toBe(2);
   });
 });

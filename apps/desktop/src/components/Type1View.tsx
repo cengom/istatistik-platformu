@@ -4,6 +4,7 @@ import { useI18n } from "../i18n";
 import { formatNumber, formatP } from "../lib/numbers";
 import type { CopyFactory } from "./ControlChartView";
 import { niceTicks } from "./ResidualPlots";
+import { linePath, MARKER_LIMIT, maxOf, minOf } from "../lib/plot";
 
 const FONT = "-apple-system, Segoe UI, sans-serif";
 
@@ -25,8 +26,8 @@ function RunPlot({ r, copyButton }: { r: Type1Result; copyButton?: CopyFactory }
     [r.mean - spread, "#6b7280", `x̄ − ${o.spread / 2}s`, true],
   ];
   const ys = [...r.values, ...lines.map((l) => l[0])];
-  const lo = Math.min(...ys);
-  const hi = Math.max(...ys);
+  const lo = minOf(ys);
+  const hi = maxOf(ys);
   const d = (hi - lo) * 0.08 || 1;
   const [yl, yh] = [lo - d, hi + d];
   const n = r.values.length;
@@ -67,10 +68,8 @@ function RunPlot({ r, copyButton }: { r: Type1Result; copyButton?: CopyFactory }
             </text>
           </g>
         ))}
-        <polyline points={r.values.map((v, i) => `${x(i)},${y(v)}`).join(" ")} fill="none" stroke="#1f2a44" strokeWidth={1.2} />
-        {r.values.map((v, i) => (
-          <circle key={i} cx={x(i)} cy={y(v)} r={2.6} fill="#1f2a44" />
-        ))}
+        <path d={linePath(r.values.map((_, i) => x(i)), r.values.map(y), W)} fill="none" stroke="#1f2a44" strokeWidth={1.2} />
+        {r.values.length <= MARKER_LIMIT && r.values.map((v, i) => <circle key={i} cx={x(i)} cy={y(v)} r={2.6} fill="#1f2a44" />)}
       </svg>
     </figure>
   );

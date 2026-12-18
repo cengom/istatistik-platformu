@@ -4,6 +4,7 @@ import { useI18n } from "../i18n";
 import { formatNumber, formatP } from "../lib/numbers";
 import type { CopyFactory } from "./ControlChartView";
 import { niceTicks } from "./ResidualPlots";
+import { minOf, maxOf } from "../lib/plot";
 
 const FONT = "-apple-system, Segoe UI, sans-serif";
 
@@ -14,8 +15,8 @@ function Scatter({ points, xName, yName, copyButton }: { points: [number, number
   const H = 340;
   const P = { l: 58, r: 16, t: 12, b: 46 };
   const pad = (v: number[]) => {
-    const lo = Math.min(...v);
-    const hi = Math.max(...v);
+    const lo = minOf(v);
+    const hi = maxOf(v);
     const d = (hi - lo) * 0.06 || 1;
     return [lo - d, hi + d];
   };

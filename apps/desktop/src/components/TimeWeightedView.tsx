@@ -4,6 +4,7 @@ import { useI18n } from "../i18n";
 import { formatNumber } from "../lib/numbers";
 import type { CopyFactory } from "./ControlChartView";
 import { niceTicks } from "./ResidualPlots";
+import { circlesPath, linePath, MARKER_LIMIT, maxOf, minOf } from "../lib/plot";
 
 const FONT = "-apple-system, Segoe UI, sans-serif";
 const RED = "#b42318";
@@ -19,8 +20,8 @@ function TwPlot({ r, copyButton }: { r: TimeWeightedResult; copyButton?: CopyFac
   const pts = r.points;
   const n = pts.length;
   const ys = pts.flatMap((p) => [p.value, p.lcl, p.ucl, p.lower_value ?? p.value]);
-  const lo = Math.min(...ys);
-  const hi = Math.max(...ys);
+  const lo = minOf(ys);
+  const hi = maxOf(ys);
   const d = (hi - lo) * 0.08 || 1;
   const [yl, yh] = [lo - d, hi + d];
   const x = (i: number) => P.l + (n === 1 ? 0.5 : i / (n - 1)) * (W - P.l - P.r);
@@ -82,11 +83,21 @@ function TwPlot({ r, copyButton }: { r: TimeWeightedResult; copyButton?: CopyFac
         </text>
         {series.map((s) => (
           <g key={s.label}>
-            <polyline points={s.values.map((v, i) => `${x(i)},${y(v)}`).join(" ")} fill="none" stroke={s.color} strokeWidth={1.3} />
-            {s.values.map((v, i) => {
-              const out = v > pts[i].ucl || v < pts[i].lcl;
-              return <circle key={i} cx={x(i)} cy={y(v)} r={out ? 3.8 : 2.5} fill={out ? RED : s.color} />;
-            })}
+            <path d={linePath(s.values.map((_, i) => x(i)), s.values.map(y), W)} fill="none" stroke={s.color} strokeWidth={1.3} />
+            {s.values.length <= MARKER_LIMIT ? (
+              s.values.map((v, i) => {
+                const out = v > pts[i].ucl || v < pts[i].lcl;
+                return <circle key={i} cx={x(i)} cy={y(v)} r={out ? 3.8 : 2.5} fill={out ? RED : s.color} />;
+              })
+            ) : (
+              <path
+                d={circlesPath(
+                  s.values.flatMap((v, i) => (v > pts[i].ucl || v < pts[i].lcl ? [[x(i), y(v)] as [number, number]] : [])),
+                  2.5,
+                )}
+                fill={RED}
+              />
+            )}
           </g>
         ))}
         {cusum &&
