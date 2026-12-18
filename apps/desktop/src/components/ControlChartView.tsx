@@ -2,6 +2,7 @@ import { useRef, type ReactNode } from "react";
 import type { AttributeChartResult, ChartSeries, ControlChartResult } from "../engine/types";
 import { type MessageKey, useI18n } from "../i18n";
 import { formatNumber } from "../lib/numbers";
+import { circlesPath, linePath, MARKER_LIMIT, stepPath } from "../lib/plot";
 
 const W = 720;
 const H = 200;
@@ -28,8 +29,13 @@ function SeriesPlot({ series, copyButton }: { series: ChartSeries; copyButton?: 
   const svgRef = useRef<SVGSVGElement>(null);
   const pts = series.points;
   const vals = pts.flatMap((p) => [p.value, p.ucl, p.lcl, p.center]).filter((v): v is number => v !== null);
-  let lo = Math.min(...vals);
-  let hi = Math.max(...vals);
+  // Yayma (`...`) çok büyük dizilerde yığın taşırır; döngüyle bulunur.
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const v of vals) {
+    if (v < lo) lo = v;
+    if (v > hi) hi = v;
+  }
   const pad = (hi - lo) * 0.08 || 1;
   lo -= pad;
   hi += pad;
@@ -39,26 +45,20 @@ function SeriesPlot({ series, copyButton }: { series: ChartSeries; copyButton?: 
   const y = (v: number) => PAD.t + ((hi - v) / (hi - lo)) * ih;
 
   // Sınırlar alt grup büyüklüğüne göre değişebilir: basamaklı çizgi.
-  const stepLine = (get: (i: number) => number | null) => {
-    let d = "";
-    let pen = false;
-    pts.forEach((_, i) => {
-      const v = get(i);
-      if (v === null) {
-        pen = false;
-        return;
-      }
-      const x0 = i === 0 ? x(0) : (x(i - 1) + x(i)) / 2;
-      const x1 = i === pts.length - 1 ? x(i) : (x(i) + x(i + 1)) / 2;
-      d += `${pen ? "L" : "M"}${x0},${y(v)} L${x1},${y(v)} `;
-      pen = true;
-    });
-    return d;
-  };
+  // Eşit ardışık değerler tek parçada birleşir (sabit sınır tek çizgi olur).
+  const x0 = (i: number) => (i === 0 ? x(0) : (x(i - 1) + x(i)) / 2);
+  const x1 = (i: number) => (i === pts.length - 1 ? x(i) : (x(i) + x(i + 1)) / 2);
+  const stepLine = (get: (p: ChartSeries["points"][number]) => number | null) => stepPath(pts.map(get), x0, x1, y);
 
-  const line = pts
-    .map((p, i) => (p.value === null ? null : `${x(i)},${y(p.value)}`))
-    .reduce<string>((acc, s, i, arr) => (s === null ? acc : acc + (i > 0 && arr[i - 1] !== null ? " L" : " M") + s), "");
+  // Çok noktada çizgi ekran genişliğine indirgenir; noktalar yalnız az sayıdayken tek tek işaretlenir.
+  const xs = pts.map((_, i) => x(i));
+  const line = linePath(
+    xs,
+    pts.map((p) => (p.value === null ? null : y(p.value))),
+    iw,
+  );
+  const dense = pts.length > MARKER_LIMIT;
+  const failed = pts.flatMap((p, i) => (p.failed_tests.length && p.value !== null ? [i] : []));
 
   const last = pts[pts.length - 1];
   const label = (v: number | null, name: string) =>
@@ -82,26 +82,30 @@ function SeriesPlot({ series, copyButton }: { series: ChartSeries; copyButton?: 
             {formatNumber(v, locale, 4)}
           </text>
         ))}
-        <path d={stepLine((i) => pts[i].ucl)} stroke="#b42318" strokeWidth={1} fill="none" strokeDasharray="4 3" />
-        <path d={stepLine((i) => pts[i].lcl)} stroke="#b42318" strokeWidth={1} fill="none" strokeDasharray="4 3" />
-        <path d={stepLine((i) => pts[i].center)} stroke="#2f7a4b" strokeWidth={1} fill="none" />
-        <path d={line} stroke="#1f2a44" strokeWidth={1.2} fill="none" />
-        {pts.map((p, i) =>
-          p.value === null ? null : (
-            <circle key={i} cx={x(i)} cy={y(p.value)} r={p.failed_tests.length ? 4 : 2.5} fill={p.failed_tests.length ? "#b42318" : "#1f2a44"}>
-              <title>
-                {i + 1}: {formatNumber(p.value, locale)}
-                {p.failed_tests.length ? ` (test ${p.failed_tests.join(", ")})` : ""}
-              </title>
-            </circle>
-          ),
-        )}
-        {pts.map((p, i) =>
-          p.failed_tests.length && p.value !== null ? (
-            <text key={`f${i}`} x={x(i)} y={y(p.value) - 7} fontSize={10} fontWeight={600} fill="#b42318" fontFamily="-apple-system, Segoe UI, sans-serif" textAnchor="middle">
-              {p.failed_tests[0]}
-            </text>
-          ) : null,
+        <path d={stepLine((p) => p.ucl)} stroke="#b42318" strokeWidth={1} fill="none" strokeDasharray="4 3" />
+        <path d={stepLine((p) => p.lcl)} stroke="#b42318" strokeWidth={1} fill="none" strokeDasharray="4 3" />
+        <path d={stepLine((p) => p.center)} stroke="#2f7a4b" strokeWidth={1} fill="none" />
+        <path d={line} stroke="#1f2a44" strokeWidth={dense ? 0.8 : 1.2} fill="none" />
+        {dense ? (
+          <path d={circlesPath(failed.map((i) => [xs[i], y(pts[i].value!)]), 2.5)} fill="#b42318" />
+        ) : (
+          <>
+            {pts.map((p, i) =>
+              p.value === null ? null : (
+                <circle key={i} cx={x(i)} cy={y(p.value)} r={p.failed_tests.length ? 4 : 2.5} fill={p.failed_tests.length ? "#b42318" : "#1f2a44"}>
+                  <title>
+                    {i + 1}: {formatNumber(p.value, locale)}
+                    {p.failed_tests.length ? ` (test ${p.failed_tests.join(", ")})` : ""}
+                  </title>
+                </circle>
+              ),
+            )}
+            {failed.map((i) => (
+              <text key={`f${i}`} x={x(i)} y={y(pts[i].value!) - 7} fontSize={10} fontWeight={600} fill="#b42318" fontFamily="-apple-system, Segoe UI, sans-serif" textAnchor="middle">
+                {pts[i].failed_tests[0]}
+              </text>
+            ))}
+          </>
         )}
         {[0, Math.floor((pts.length - 1) / 2), pts.length - 1].map((i) => (
           <text key={`x${i}`} x={x(i)} y={H - 6} fontSize={10} fill="#6b7280" fontFamily="-apple-system, Segoe UI, sans-serif" textAnchor="middle">
@@ -116,10 +120,21 @@ function SeriesPlot({ series, copyButton }: { series: ChartSeries; copyButton?: 
   );
 }
 
+/** Uzun nokta listesinde ilk 50 nokta yazılır, kalanın sayısı eklenir. */
+const POINT_LIST_LIMIT = 50;
+export const listPoints = (pts: number[]) =>
+  pts.length <= POINT_LIST_LIMIT ? pts.join(", ") : `${pts.slice(0, POINT_LIST_LIMIT).join(", ")}, … (+${pts.length - POINT_LIST_LIMIT})`;
+
 function Failures({ series }: { series: ChartSeries }) {
   const { t } = useI18n();
   const byTest = new Map<number, number[]>();
-  series.points.forEach((p, i) => p.failed_tests.forEach((k) => byTest.set(k, [...(byTest.get(k) ?? []), i + 1])));
+  series.points.forEach((p, i) =>
+    p.failed_tests.forEach((k) => {
+      const list = byTest.get(k);
+      if (list) list.push(i + 1);
+      else byTest.set(k, [i + 1]);
+    }),
+  );
   if (byTest.size === 0) return null;
   return (
     <ul className="failures">
@@ -127,7 +142,7 @@ function Failures({ series }: { series: ChartSeries }) {
       {[...byTest.entries()]
         .sort((a, b) => a[0] - b[0])
         .map(([k, pts]) => (
-          <li key={k}>{t("chart.failedAt", { test: k, desc: t(`test.${k}` as MessageKey), points: pts.join(", ") })}</li>
+          <li key={k}>{t("chart.failedAt", { test: k, desc: t(`test.${k}` as MessageKey), points: listPoints(pts) })}</li>
         ))}
     </ul>
   );
