@@ -204,6 +204,16 @@ export default function App() {
   /** Süren analiz sayısı; hesap arka planda yapıldığı için arayüz bu sırada kullanılabilir. */
   const [running, setRunning] = useState(0);
 
+  // Motordaki çalışma sayfası bu anahtarla aynıysa yeniden gönderilmez: 100 bin
+  // satırda her analizde ~4 MB JSON ve ~50 ms tasarruf. Yeni/aç projeyi
+  // değiştirdiği için anahtar orada sıfırlanır.
+  const sentKey = useRef<string | null>(null);
+  const syncWorksheet = async () => {
+    if (sentKey.current === dataKey) return;
+    await putWorksheet(worksheet);
+    sentKey.current = dataKey;
+  };
+
   const fileError = (e: unknown) => {
     const message = describeError(e, t);
     setEntries((es) => [{ error: t("file.error", { message }), names: {}, dataKey }, ...es]);
@@ -214,7 +224,7 @@ export default function App() {
 
   const save = async (saveAs: boolean): Promise<boolean> => {
     try {
-      await putWorksheet(worksheet);
+      await syncWorksheet();
       const name = await saveProject(saveAs);
       if (!name) return false;
       setFileName(name);
@@ -230,6 +240,7 @@ export default function App() {
 
   const startNew = async () => {
     try {
+      sentKey.current = null;
       await newProject();
       const fresh = emptySheet(6, 40, t("sheet.columnDefault"));
       sheetHistory.reset(fresh);
@@ -244,6 +255,7 @@ export default function App() {
 
   const open = async () => {
     try {
+      sentKey.current = null;
       const r = await openProject();
       if (!r) return;
       const ws = r.project.worksheets[0];
@@ -323,7 +335,7 @@ export default function App() {
     const names = Object.fromEntries(worksheet.columns.map((c) => [c.id, c.name]));
     setRunning((n) => n + 1);
     try {
-      await putWorksheet(worksheet);
+      await syncWorksheet();
       const record = await runAnalysis(spec);
       setEntries((es) => [{ record, names, dataKey }, ...es]);
     } catch (e) {
