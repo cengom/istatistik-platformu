@@ -12,7 +12,7 @@ interface Props {
   onClose: () => void;
 }
 
-const CHARTS: AttributeChartType[] = ["p", "np", "c", "u"];
+const CHARTS: AttributeChartType[] = ["p", "np", "c", "u", "laney_p", "laney_u"];
 
 export function AttributeDialog({ mode = "chart", worksheet, onRun, onClose }: Props) {
   const { t } = useI18n();
@@ -93,7 +93,7 @@ export function AttributeDialog({ mode = "chart", worksheet, onRun, onClose }: P
               columns={numeric}
               selected={picked}
               onChange={setPicked}
-              label={chart === "p" || chart === "np" ? t("attr.defectives") : t("attr.defects")}
+              label={chart === "p" || chart === "np" || chart === "laney_p" ? t("attr.defectives") : t("attr.defects")}
               single
             />
             {needsSize && (

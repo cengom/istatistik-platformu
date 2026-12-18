@@ -7,6 +7,12 @@
 //! - C:  c̄ ± 3·√c̄ (her nokta bir denetim birimi).
 //! - U:  ū ± 3·√(ū/nᵢ), ū = Σc/Σn.
 //!
+//! - Laney P′ ve U′: büyük örneklemlerde aşırı (ya da eksik) yayılımı
+//!   düzeltir. Önce zᵢ = (değerᵢ − merkez)/σᵢ (P ya da U'nun σᵢ'si),
+//!   sonra σ_z = MR̄(z)/d₂ (d₂ = 1,128, ardışık iki z farkı) hesaplanır ve
+//!   sınırlar merkez ± 3·σᵢ·σ_z olur (Laney 2002, Quality Engineering
+//!   14(4), 531–537). σ_z ≈ 1 ise P/U ile aynıdır.
+//!
 //! Alt sınır sıfırın altına düşerse sınır yoktur (`None`). Özel neden
 //! testleri her noktanın kendi σ'sıyla standartlaştırılmış değere uygulanır;
 //! varsayılan olarak testler 1–4 açıktır.
@@ -25,6 +31,10 @@ pub enum AttributeChart {
     Np,
     C,
     U,
+    /// Laney P′.
+    LaneyP,
+    /// Laney U′.
+    LaneyU,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -34,6 +44,10 @@ pub struct AttributeChartResult {
     pub center: f64,
     pub total_count: f64,
     pub total_size: f64,
+    /// Laney grafiklerinde σ_z (gözlenen yayılımın binom/Poisson yayılımına
+    /// oranı).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sigma_z: Option<f64>,
     pub series: ChartSeries,
 }
 
@@ -88,9 +102,11 @@ pub fn attribute_chart(
             });
         }
     };
-    if matches!(chart, AttributeChart::P | AttributeChart::Np)
-        && counts.iter().zip(n).any(|(c, s)| c > s)
-    {
+    let binomial = matches!(
+        chart,
+        AttributeChart::P | AttributeChart::Np | AttributeChart::LaneyP
+    );
+    if binomial && counts.iter().zip(n).any(|(c, s)| c > s) {
         return Err(StatError::InvalidArgument {
             name: "defectives exceed sample size".into(),
         });
@@ -98,23 +114,48 @@ pub fn attribute_chart(
     let total_count = sum(counts.iter().copied());
     let total_size = sum(n.iter().copied());
     let center = total_count / total_size;
-    if center <= 0.0 || (matches!(chart, AttributeChart::P | AttributeChart::Np) && center >= 1.0) {
+    if center <= 0.0 || (binomial && center >= 1.0) {
         return Err(StatError::InvalidArgument {
             name: "no variation (all zero or all defective)".into(),
         });
     }
 
+    let base = |c: f64, ni: f64| match chart {
+        AttributeChart::P | AttributeChart::LaneyP => {
+            (c / ni, center, (center * (1.0 - center) / ni).sqrt())
+        }
+        AttributeChart::Np => (c, ni * center, (ni * center * (1.0 - center)).sqrt()),
+        AttributeChart::C => (c, center, center.sqrt()),
+        AttributeChart::U | AttributeChart::LaneyU => (c / ni, center, (center / ni).sqrt()),
+    };
+    let sigma_z = if matches!(chart, AttributeChart::LaneyP | AttributeChart::LaneyU) {
+        let z: Vec<f64> = counts
+            .iter()
+            .zip(n)
+            .map(|(&c, &ni)| {
+                let (v, m, s) = base(c, ni);
+                (v - m) / s
+            })
+            .collect();
+        let mr_bar = sum(z.windows(2).map(|w| (w[1] - w[0]).abs())) / (k - 1) as f64;
+        let sz = mr_bar / super::constants::d2(2)?;
+        if sz.is_nan() || sz <= 0.0 {
+            return Err(StatError::InvalidArgument {
+                name: "no variation (all zero or all defective)".into(),
+            });
+        }
+        Some(sz)
+    } else {
+        None
+    };
+
     let mut points = Vec::with_capacity(k);
     let mut z = Vec::with_capacity(k);
     for (&c, &ni) in counts.iter().zip(n) {
-        let (value, mid, sigma) = match chart {
-            AttributeChart::P => (c / ni, center, (center * (1.0 - center) / ni).sqrt()),
-            AttributeChart::Np => (c, ni * center, (ni * center * (1.0 - center)).sqrt()),
-            AttributeChart::C => (c, center, center.sqrt()),
-            AttributeChart::U => (c / ni, center, (center / ni).sqrt()),
-        };
+        let (value, mid, sigma) = base(c, ni);
+        let sigma = sigma * sigma_z.unwrap_or(1.0);
         let mut ucl = mid + 3.0 * sigma;
-        if chart == AttributeChart::P {
+        if matches!(chart, AttributeChart::P | AttributeChart::LaneyP) {
             ucl = ucl.min(1.0);
         }
         let lcl = mid - 3.0 * sigma;
@@ -132,16 +173,17 @@ pub fn attribute_chart(
         p.failed_tests = t;
     }
     let kind = match chart {
-        AttributeChart::P => SeriesKind::Proportion,
+        AttributeChart::P | AttributeChart::LaneyP => SeriesKind::Proportion,
         AttributeChart::Np => SeriesKind::Defectives,
         AttributeChart::C => SeriesKind::Defects,
-        AttributeChart::U => SeriesKind::DefectsPerUnit,
+        AttributeChart::U | AttributeChart::LaneyU => SeriesKind::DefectsPerUnit,
     };
     Ok(AttributeChartResult {
         chart,
         center,
         total_count,
         total_size,
+        sigma_z,
         series: ChartSeries { kind, points },
     })
 }
@@ -255,5 +297,62 @@ mod tests {
         assert!(attribute_chart(AttributeChart::P, &[6.0, 2.0], Some(&[5.0, 5.0]), &t).is_err());
         assert!(attribute_chart(AttributeChart::C, &[0.0, 0.0], None, &t).is_err());
         assert!(attribute_chart(AttributeChart::C, &[-1.0, 2.0], None, &t).is_err());
+    }
+
+    // Laney P′ ve U′: referanslar NumPy ile bağımsız hesaplandı
+    // (z = (p − p̄)/σ, σ_z = ortalama|Δz|/(2/√π), sınırlar p̄ ± 3σσ_z).
+    // Aşırı yayılımlı büyük örneklemler: P grafiği 7 noktayı dışarıda
+    // gösterir, P′ hiçbirini.
+    const LANEY_D: [f64; 20] = [
+        180., 231., 155., 402., 210., 265., 190., 320., 148., 275., 233., 301., 170., 255., 209.,
+        288., 195., 342., 160., 240.,
+    ];
+    const LANEY_N: [f64; 20] = [
+        2500., 2700., 2400., 3100., 2600., 2900., 2550., 3000., 2350., 2800., 2750., 2950., 2450.,
+        2850., 2650., 3050., 2500., 3200., 2400., 2700.,
+    ];
+
+    fn out_points(r: &AttributeChartResult) -> Vec<usize> {
+        r.series
+            .points
+            .iter()
+            .enumerate()
+            .filter(|(_, p)| p.failed_tests.contains(&1))
+            .map(|(i, _)| i + 1)
+            .collect()
+    }
+
+    #[test]
+    fn laney_p_prime() {
+        let t = attribute_test_defaults();
+        let p = attribute_chart(AttributeChart::P, &LANEY_D, Some(&LANEY_N), &t).unwrap();
+        assert_eq!(out_points(&p), vec![3, 4, 8, 9, 13, 18, 19]);
+        assert_eq!(p.sigma_z, None);
+        let r = attribute_chart(AttributeChart::LaneyP, &LANEY_D, Some(&LANEY_N), &t).unwrap();
+        assert!((r.center - 0.08766544117647058).abs() < 1e-15);
+        assert!((r.sigma_z.unwrap() - 4.339630524001917).abs() < 1e-9);
+        let p0 = &r.series.points[0];
+        assert!((p0.ucl - 0.16130230437612764).abs() < 1e-9);
+        assert!((p0.lcl.unwrap() - 0.01402857797681352).abs() < 1e-9);
+        assert!(out_points(&r).is_empty());
+    }
+
+    #[test]
+    fn laney_u_prime() {
+        let c = [45., 52., 38., 61., 49., 55., 42., 70., 40., 58.];
+        let n = [110., 120., 95., 130., 115., 125., 100., 140., 105., 128.];
+        let r = attribute_chart(
+            AttributeChart::LaneyU,
+            &c,
+            Some(&n),
+            &attribute_test_defaults(),
+        )
+        .unwrap();
+        assert!((r.center - 0.4366438356164384).abs() < 1e-15);
+        // σ_z < 1: Poisson'dan az yayılım, sınırlar U'dan dar.
+        assert!((r.sigma_z.unwrap() - 0.7652500750960904).abs() < 1e-9);
+        let p3 = &r.series.points[3];
+        assert!((p3.ucl - 0.569694370896291).abs() < 1e-9);
+        assert!((p3.lcl.unwrap() - 0.3035933003365857).abs() < 1e-9);
     }
 }
