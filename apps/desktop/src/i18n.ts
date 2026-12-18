@@ -1284,6 +1284,15 @@ const tr = {
   "calc.hint": "Birden çok değeri boşluk ya da noktalı virgülle ayırın. Ondalık için nokta ya da virgül kullanılabilir.",
   "calc.cumAt": "Bulunan x'te P(X ≤ x)",
   "calc.discreteNote": "Kesikli dağılımda x, birikimli olasılığı istenen değere ulaşan ya da onu aşan en küçük tamsayıdır.",
+  "ivp.title": "Bireysel değer grafiği",
+  "ivp.note": "Her nokta bir gözlemdir; kırmızı çizgi grup ortalaması. Aynı değerler yan yana açılır.",
+  "ivl.title": "Aralık grafiği",
+  "ivl.note": "Nokta grup ortalaması, çubuk ortalamanın t güven aralığıdır (grubun kendi standart sapmasıyla). Tek gözlemli grupta aralık çizilmez.",
+  "scatter.title": "Serpme grafiği",
+  "scatter.y": "Y (dikey eksen)",
+  "scatter.x": "X (yatay eksen)",
+  "scatter.withFit": "En küçük kareler doğrusunu çiz",
+  "scatter.fit": "Doğru: Y = {a} + {b}·X (en küçük kareler)",
 };
 
 export type MessageKey = keyof typeof tr;
@@ -2569,6 +2578,15 @@ const en: Record<MessageKey, string> = {
   "calc.hint": "Separate several values with spaces or semicolons. Use a dot or comma as the decimal separator.",
   "calc.cumAt": "P(X ≤ x) at the x found",
   "calc.discreteNote": "For a discrete distribution, x is the smallest integer whose cumulative probability reaches or exceeds the requested value.",
+  "ivp.title": "Individual value plot",
+  "ivp.note": "Each dot is one observation; the red line is the group mean. Equal values are spread side by side.",
+  "ivl.title": "Interval plot",
+  "ivl.note": "The dot is the group mean and the bar its t confidence interval (using the group's own standard deviation). No interval is drawn for a single-observation group.",
+  "scatter.title": "Scatterplot",
+  "scatter.y": "Y (vertical axis)",
+  "scatter.x": "X (horizontal axis)",
+  "scatter.withFit": "Draw the least-squares line",
+  "scatter.fit": "Line: Y = {a} + {b}·X (least squares)",
 };
 
 export type Lang = "tr" | "en";

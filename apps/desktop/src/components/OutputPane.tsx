@@ -7,6 +7,7 @@ import { IdentificationView } from "./IdentificationView";
 import { NonparametricView, nonparametricTitle } from "./NonparametricView";
 import { OutlierView } from "./OutlierView";
 import { CalculatorView } from "./CalculatorView";
+import { IndividualValueView, IntervalPlotView, ScatterView } from "./GroupGraphViews";
 import { PowerView } from "./PowerView";
 import { AttributeChartView, BetweenWithinView, ControlChartView, type CopyFactory } from "./ControlChartView";
 import { HistogramView } from "./HistogramView";
@@ -92,6 +93,11 @@ function observations(r: AnalysisRecord): number | null {
       return r.output.result.n;
     case "distribution_calculator":
       return null;
+    case "individual_value_plot":
+    case "interval_plot":
+      return r.output.result.groups.reduce((a, g) => a + g.n, 0);
+    case "scatter_plot":
+      return r.output.result.x.length;
     case "power_sample_size":
       return null;
     case "histogram":
@@ -173,6 +179,9 @@ const TITLES: Record<AnalysisRecord["output"]["kind"], MessageKey> = {
   nonparametric: "np.title",
   outlier_test: "outlier.title",
   distribution_calculator: "calc.title",
+  individual_value_plot: "ivp.title",
+  interval_plot: "ivl.title",
+  scatter_plot: "scatter.title",
   power_sample_size: "power.title",
   attribute_chart: "attr.title",
   attribute_capability: "acap.title",
@@ -659,6 +668,27 @@ const Entry = memo(function Entry({ e, stale, onRerun }: { e: OutputEntry; stale
       )}
       {r.output.kind === "nonparametric" && <NonparametricView result={r.output.result} />}
       {r.output.kind === "distribution_calculator" && <CalculatorView result={r.output.result} />}
+      {r.output.kind === "individual_value_plot" && r.spec.kind === "individual_value_plot" && (
+        <IndividualValueView
+          result={r.output.result}
+          title={`${t("ivp.title")}: ${r.spec.columns.map((c) => e.names[c] ?? c).join(", ")}${r.spec.group ? ` / ${e.names[r.spec.group] ?? r.spec.group}` : ""}`}
+          copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />}
+        />
+      )}
+      {r.output.kind === "interval_plot" && r.spec.kind === "interval_plot" && (
+        <IntervalPlotView
+          result={r.output.result}
+          title={`${t("ivl.title")}: ${r.spec.columns.map((c) => e.names[c] ?? c).join(", ")}${r.spec.group ? ` / ${e.names[r.spec.group] ?? r.spec.group}` : ""}`}
+          copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />}
+        />
+      )}
+      {r.output.kind === "scatter_plot" && (
+        <ScatterView
+          result={r.output.result}
+          title={`${t("scatter.title")}: ${r.output.result.y_name} – ${r.output.result.x_name}`}
+          copyButton={(svg) => <CopyButton label={t("output.copyChart")} action={() => copySvgImage(svg())} />}
+        />
+      )}
       {r.output.kind === "outlier_test" && (
         <OutlierView
           result={r.output.result}
