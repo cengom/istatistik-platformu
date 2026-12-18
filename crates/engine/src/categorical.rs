@@ -119,7 +119,7 @@ fn binom_sf_incl(k: u64, n: u64, p: f64) -> f64 {
     beta_inc(k as f64, (n - k + 1) as f64, p)
 }
 
-fn exact_binomial_p(k: u64, n: u64, p0: f64, alt: Alternative) -> f64 {
+pub(crate) fn exact_binomial_p(k: u64, n: u64, p0: f64, alt: Alternative) -> f64 {
     match alt {
         Alternative::Less => binom_cdf(k, n, p0),
         Alternative::Greater => binom_sf_incl(k, n, p0),

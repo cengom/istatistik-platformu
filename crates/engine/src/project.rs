@@ -1519,6 +1519,23 @@ impl AnalysisSpec {
                     NonparametricSpec::KruskalWallis { response, factor } => {
                         nonparametric::kruskal_wallis(&grouped(ws, response, factor)?)?
                     }
+                    NonparametricSpec::Sign { column, median0 } => nonparametric::sign_test(
+                        &col(column)?,
+                        *median0,
+                        &name(column),
+                        *alternative,
+                    )?,
+                    NonparametricSpec::MoodMedian { response, factor } => {
+                        nonparametric::mood_median(&grouped(ws, response, factor)?)?
+                    }
+                    NonparametricSpec::Friedman {
+                        response,
+                        treatment,
+                        block,
+                    } => {
+                        let (levels, table) = friedman_table(ws, response, treatment, block)?;
+                        nonparametric::friedman(&levels, &table)?
+                    }
                 };
                 Ok(AnalysisOutput::Nonparametric { result })
             }
@@ -2184,6 +2201,75 @@ pub enum NonparametricSpec {
         response: ColumnId,
         factor: ColumnId,
     },
+    /// Tek örneklem işaret testi.
+    Sign {
+        column: ColumnId,
+        #[serde(default)]
+        median0: f64,
+    },
+    /// k grup için Mood medyan testi: yanıt ve faktör sütunları.
+    MoodMedian {
+        response: ColumnId,
+        factor: ColumnId,
+    },
+    /// Friedman: yanıt, işlem ve blok sütunları; her (blok, işlem) hücresinde
+    /// bir gözlem.
+    Friedman {
+        response: ColumnId,
+        treatment: ColumnId,
+        block: ColumnId,
+    },
+}
+
+/// Friedman tablosu: işlem düzeyleri (ilk görülme sırasıyla) ve her blok
+/// için işlem sırasında yanıtlar. Eksik ya da yinelenen hücre hatadır.
+fn friedman_table(
+    ws: &Worksheet,
+    response: &ColumnId,
+    treatment: &ColumnId,
+    block: &ColumnId,
+) -> StatResult<(Vec<String>, Vec<Vec<f64>>)> {
+    let y = ws.column(response)?.as_numeric()?;
+    let tr = labels(ws, treatment)?;
+    let bl = labels(ws, block)?;
+    let mut levels: Vec<String> = Vec::new();
+    let mut blocks: Vec<String> = Vec::new();
+    let mut cells: Vec<(usize, usize, f64)> = Vec::new();
+    for ((v, t), b) in y.iter().zip(&tr).zip(&bl) {
+        let (Some(v), Some(t), Some(b)) = (v, t, b) else {
+            continue;
+        };
+        let j = match levels.iter().position(|l| l == t) {
+            Some(j) => j,
+            None => {
+                levels.push(t.clone());
+                levels.len() - 1
+            }
+        };
+        let i = match blocks.iter().position(|l| l == b) {
+            Some(i) => i,
+            None => {
+                blocks.push(b.clone());
+                blocks.len() - 1
+            }
+        };
+        cells.push((i, j, *v));
+    }
+    let mut table = vec![vec![f64::NAN; levels.len()]; blocks.len()];
+    for (i, j, v) in cells {
+        if !table[i][j].is_nan() {
+            return Err(StatError::InvalidArgument {
+                name: "more than one value in a block and treatment cell".into(),
+            });
+        }
+        table[i][j] = v;
+    }
+    if table.iter().flatten().any(|v| v.is_nan()) {
+        return Err(StatError::InvalidArgument {
+            name: "missing value in a block and treatment cell".into(),
+        });
+    }
+    Ok((levels, table))
 }
 
 /// Yanıtı faktör düzeylerine göre gruplar (ilk görülme sırasıyla).
@@ -2374,6 +2460,51 @@ mod tests {
         )
         .unwrap();
         assert!(spec.run(&p).is_ok());
+    }
+
+    /// Uzun biçimli Friedman verisi `friedman_matches_scipy` ile aynı tabloya
+    /// dönüşür (blok sırası karışık girilir); eksik hücre hata verir.
+    #[test]
+    fn friedman_from_long_columns() {
+        let t = [
+            [7.0, 9.0, 8.0],
+            [6.0, 5.0, 7.0],
+            [9.0, 7.0, 6.0],
+            [8.0, 5.0, 6.0],
+            [7.0, 7.0, 9.0],
+            [6.0, 8.0, 8.0],
+            [5.0, 6.0, 9.0],
+        ];
+        let (mut y, mut tr, mut bl) = (Vec::new(), Vec::new(), Vec::new());
+        for j in 0..3 {
+            for (i, row) in t.iter().enumerate().rev() {
+                y.push(Some(row[j]));
+                tr.push(Some(["A", "B", "C"][j].to_string()));
+                bl.push(Some(format!("b{i}")));
+            }
+        }
+        let mut p = Project::new("F", "t");
+        let mut ws = Worksheet::new("ws1", "Sayfa 1");
+        ws.columns.push(Column::numeric("y", "Yanıt", y.clone()));
+        ws.columns.push(Column::text("t", "İşlem", tr.clone()));
+        ws.columns.push(Column::text("b", "Blok", bl.clone()));
+        p.worksheets.push(ws);
+        let spec: AnalysisSpec = serde_json::from_str(
+            r#"{"kind":"nonparametric","worksheet":"ws1","test":{"type":"friedman","response":"y","treatment":"t","block":"b"}}"#,
+        )
+        .unwrap();
+        let AnalysisOutput::Nonparametric { result } = spec.run(&p).unwrap() else {
+            panic!("wrong output kind");
+        };
+        assert!((result.statistic - 1.4615384615384506).abs() < 1e-12);
+        assert_eq!(result.groups[1].label, "B");
+        // Bir hücre boşsa tablo kurulamaz.
+        p.worksheets[0].columns[0] = Column::numeric("y", "Yanıt", {
+            let mut y = y;
+            y[4] = None;
+            y
+        });
+        assert!(spec.run(&p).is_err());
     }
 
     #[test]

@@ -70,8 +70,9 @@ mimari `docs/MIMARI.md`, sayısal doğrulama ve tanımlar
   (değişkenlere göre kabul örneklemesi), 57–59 (Laney P′/U′, I-MR-R/S,
   arası/içi yeterlilik), 61 (Johnson dönüşümü), 63 (Gage R&R / öznitelik
   uyuşma çalışma sayfası oluşturma), 65 (üstel, en küçük ve en büyük
-  uç değer dağılımları: uydurma, tanılama ve normal dışı yeterlilik), son
-  PR (yeterlilik özet raporuna son 25 alt grup ve süreç yayılımı grafikleri).
+  uç değer dağılımları: uydurma, tanılama ve normal dışı yeterlilik), 66
+  (yeterlilik özet raporuna son 25 alt grup ve süreç yayılımı grafikleri),
+  son PR (işaret, Mood medyan ve Friedman testleri).
 - Görünüm ve hız işi ayrı yürüyor (koyu tema, kenar çubuğu, lib/plot ile
   hızlı çizim). Yeni grafiklerde `lib/plot.ts` (`linePath`, `maxOf`,
   `circlesPath`) kullanılır; App.css'te renk yerine değişkenler.
@@ -80,7 +81,7 @@ mimari `docs/MIMARI.md`, sayısal doğrulama ve tanımlar
 
 1. Temel grafikler ve testler (serpme, aralık, bireysel değer, çubuk,
    pasta, zaman serisi, olasılık dağılım grafiği, grafiksel özet, aykırı
-   değer testi, işaret/Mood/Friedman, Fisher/Dunnett/Games-Howell,
+   değer testi, Fisher/Dunnett/Games-Howell,
    olasılık dağılımı hesaplayıcı); sonra Ö2 ve Ö3 dalgaları.
 
 ## Hız ve arayüz (18 Aralık 2026)

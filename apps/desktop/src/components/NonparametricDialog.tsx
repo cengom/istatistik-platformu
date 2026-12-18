@@ -3,7 +3,7 @@ import type { Alternative, AnalysisSpec, NonparametricSpec, Worksheet } from "..
 import { type MessageKey, useI18n } from "../i18n";
 import { parseCell } from "../lib/numbers";
 
-export const NONPARAMETRIC_KINDS = ["mann_whitney", "wilcoxon", "wilcoxon_paired", "kruskal_wallis"] as const;
+export const NONPARAMETRIC_KINDS = ["sign", "wilcoxon", "mann_whitney", "wilcoxon_paired", "kruskal_wallis", "mood_median", "friedman"] as const;
 export type NonparametricKind = (typeof NONPARAMETRIC_KINDS)[number];
 
 interface Props {
@@ -20,26 +20,34 @@ export function NonparametricDialog({ kind, worksheet, onRun, onClose }: Props) 
   const [c1, setC1] = useState("");
   const [c2, setC2] = useState("");
   const [factor, setFactor] = useState("");
+  const [block, setBlock] = useState("");
   const [median0, setMedian0] = useState("0");
   const [alternative, setAlternative] = useState<Alternative>("two_sided");
   const m0 = parseCell(median0);
 
   const two = kind === "mann_whitney" || kind === "wilcoxon_paired";
-  const canRun =
-    kind === "wilcoxon"
-      ? c1 !== "" && typeof m0 === "number"
-      : kind === "kruskal_wallis"
-        ? c1 !== "" && factor !== "" && c1 !== factor
+  const oneSample = kind === "wilcoxon" || kind === "sign";
+  const grouped = kind === "kruskal_wallis" || kind === "mood_median";
+  // k grup testlerinde H₁ hep "en az biri farklı"dır.
+  const twoSidedOnly = grouped || kind === "friedman";
+  const canRun = oneSample
+    ? c1 !== "" && typeof m0 === "number"
+    : grouped
+      ? c1 !== "" && factor !== "" && c1 !== factor
+      : kind === "friedman"
+        ? c1 !== "" && factor !== "" && block !== "" && new Set([c1, factor, block]).size === 3
         : c1 !== "" && c2 !== "" && c1 !== c2;
 
   const run = () => {
     const test: NonparametricSpec =
-      kind === "wilcoxon"
-        ? { type: "wilcoxon", column: c1, median0: m0 as number }
-        : kind === "kruskal_wallis"
-          ? { type: "kruskal_wallis", response: c1, factor }
-          : { type: kind, column1: c1, column2: c2 };
-    onRun({ kind: "nonparametric", worksheet: worksheet.id, test, alternative: kind === "kruskal_wallis" ? "two_sided" : alternative });
+      kind === "wilcoxon" || kind === "sign"
+        ? { type: kind, column: c1, median0: m0 as number }
+        : kind === "kruskal_wallis" || kind === "mood_median"
+          ? { type: kind, response: c1, factor }
+          : kind === "friedman"
+            ? { type: "friedman", response: c1, treatment: factor, block }
+            : { type: kind, column1: c1, column2: c2 };
+    onRun({ kind: "nonparametric", worksheet: worksheet.id, test, alternative: twoSidedOnly ? "two_sided" : alternative });
   };
 
   const select = (value: string, set: (v: string) => void, label: string, cols = numeric) => (
@@ -66,10 +74,16 @@ export function NonparametricDialog({ kind, worksheet, onRun, onClose }: Props) 
         ) : (
           <>
             <div className="field-row">
-              {kind === "kruskal_wallis" ? (
+              {grouped ? (
                 <>
                   {select(c1, setC1, t("dialog.response"))}
                   {select(factor, setFactor, t("anova.factor"), worksheet.columns)}
+                </>
+              ) : kind === "friedman" ? (
+                <>
+                  {select(c1, setC1, t("dialog.response"))}
+                  {select(factor, setFactor, t("np.treatment"), worksheet.columns)}
+                  {select(block, setBlock, t("np.block"), worksheet.columns)}
                 </>
               ) : two ? (
                 <>
@@ -86,7 +100,7 @@ export function NonparametricDialog({ kind, worksheet, onRun, onClose }: Props) 
                 </>
               )}
             </div>
-            {kind !== "kruskal_wallis" && (
+            {!twoSidedOnly && (
               <div className="field-row">
                 <label className="field">
                   <span>{t("hyp.alternative")}</span>

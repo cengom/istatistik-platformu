@@ -861,7 +861,10 @@ export type NonparametricSpec =
   | { type: "mann_whitney"; column1: string; column2: string }
   | { type: "wilcoxon"; column: string; median0: number }
   | { type: "wilcoxon_paired"; column1: string; column2: string }
-  | { type: "kruskal_wallis"; response: string; factor: string };
+  | { type: "kruskal_wallis"; response: string; factor: string }
+  | { type: "sign"; column: string; median0: number }
+  | { type: "mood_median"; response: string; factor: string }
+  | { type: "friedman"; response: string; treatment: string; block: string };
 
 export interface RankGroup {
   label: string;
@@ -869,10 +872,13 @@ export interface RankGroup {
   median: number;
   mean_rank: number | null;
   z: number | null;
+  /** İşaret / Mood: ölçütün altında (Mood'da altında ya da eşit) kalanlar. */
+  below?: number;
+  above?: number;
 }
 
 export interface NonparametricResult {
-  test: "mann_whitney" | "wilcoxon" | "kruskal_wallis";
+  test: "mann_whitney" | "wilcoxon" | "kruskal_wallis" | "sign" | "mood_median" | "friedman";
   alternative: Alternative;
   statistic: number;
   z: number | null;
@@ -883,6 +889,8 @@ export interface NonparametricResult {
   hypothesized: number;
   zeros_dropped: number;
   groups: RankGroup[];
+  grand_median?: number;
+  blocks?: number;
 }
 
 export interface SigmaInterval {
